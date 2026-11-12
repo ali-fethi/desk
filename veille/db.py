@@ -15,7 +15,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS items (
   id TEXT PRIMARY KEY, source TEXT, publisher TEXT, kind TEXT, url TEXT, title TEXT, summary TEXT,
   published_at TEXT, fetched_at TEXT, cik TEXT, company TEXT, form TEXT, items TEXT,
-  status TEXT, reason TEXT, triage TEXT, event_id TEXT, cluster TEXT
+  status TEXT, reason TEXT, triage TEXT, event_id TEXT, cluster TEXT, zone TEXT
 );
 CREATE INDEX IF NOT EXISTS items_status ON items(status);
 CREATE INDEX IF NOT EXISTS items_cik ON items(cik, published_at);
@@ -56,6 +56,10 @@ def conn():
         if _conn is None:
             _conn = connect()
             _conn.executescript(SCHEMA)
+            for table, col, typ in (("items", "zone", "TEXT"), ("events", "zone", "TEXT"), ("events", "links", "TEXT"), ("events", "quality", "TEXT")):
+                if col not in {r[1] for r in _conn.execute(f"PRAGMA table_info({table})")}:
+                    _conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
+            _conn.commit()
         return _conn
 
 

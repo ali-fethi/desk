@@ -55,29 +55,39 @@ def _store(row):
 
 
 # ---------- RSS officiels ----------
+def _date(s):
+    s = (s or "").strip()
+    try:
+        dt = parsedate_to_datetime(s) if "," in s else datetime.fromisoformat(s.replace("Z", "+00:00"))
+    except Exception:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
 def rss(since: datetime):
+    """Flux RSS 2.0 et Atom. Chaque élément garde sa nature (institution, communiqué d'entreprise, presse) et sa zone."""
     n = 0
-    for sid, publisher, url, kind in RSS:
+    A = "{http://www.w3.org/2005/Atom}"
+    for sid, publisher, url, kind, zone in RSS:
         try:
             txt, _ = get(url, ttl_s=1800)
             root = etree.fromstring(txt.encode("utf-8"), parser=etree.XMLParser(recover=True))
         except Exception as e:
             print(f"  RSS {sid} : {e}")
             continue
-        for it in root.iter("item"):
-            title = clean(it.findtext("title") or "")
-            link = (it.findtext("link") or "").strip()
-            pub = it.findtext("pubDate") or it.findtext("{http://purl.org/dc/elements/1.1/}date") or ""
-            try:
-                dt = parsedate_to_datetime(pub) if "," in pub else datetime.fromisoformat(pub.replace("Z", "+00:00"))
-                if dt.tzinfo is None:
-                    dt = dt.replace(tzinfo=timezone.utc)
-            except Exception:
+        entries = [(it.findtext("title"), it.findtext("link"), it.findtext("pubDate") or it.findtext("{http://purl.org/dc/elements/1.1/}date"),
+                    it.findtext("description")) for it in root.iter("item")]
+        for e in root.iter(f"{A}entry"):
+            link = e.find(f"{A}link")
+            entries.append((e.findtext(f"{A}title"), link.get("href") if link is not None else "", e.findtext(f"{A}updated") or e.findtext(f"{A}published"),
+                            e.findtext(f"{A}summary")))
+        for title, link, pub, desc in entries:
+            dt = _date(pub)
+            link = (link or "").strip()
+            if dt is None or dt < since or not link:
                 continue
-            if dt < since or not link:
-                continue
-            n += _store({"id": _id(sid, link), "source": sid, "publisher": publisher, "kind": kind, "url": link, "title": title,
-                         "summary": clean(it.findtext("description") or "")[:800], "published_at": iso(dt)})
+            n += _store({"id": _id(sid, link), "source": sid, "publisher": publisher, "kind": kind, "zone": zone, "url": link,
+                         "title": clean(title or ""), "summary": clean(desc or "")[:800], "published_at": iso(dt)})
     return n
 
 
@@ -116,7 +126,7 @@ def edgar(since: datetime):
                 link = e.find(f"{ATOM}link").get("href")
                 summary = clean(e.findtext(f"{ATOM}summary") or "")
                 items = ",".join(re.findall(r"Item (\d+\.\d+)", summary))
-                n += _store({"id": _id("edgar", link), "source": "edgar", "publisher": "SEC EDGAR", "kind": "filing", "url": link,
+                n += _store({"id": _id("edgar", link), "source": "edgar", "publisher": "SEC EDGAR", "kind": "filing", "zone": "États-Unis", "url": link,
                              "title": f"{watch[cik]['name']} ({watch[cik]['ticker']}) : {ftype}" + (f", rubriques {items}" if items else ""),
                              "summary": summary[:800], "published_at": iso(upd), "cik": cik, "company": watch[cik]["name"],
                              "form": ftype, "items": items})
@@ -143,7 +153,7 @@ def gdelt(hours: int = 6):
                 dt = datetime.strptime(a["seendate"], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
             except Exception:
                 continue
-            n += _store({"id": _id("gdelt", a["url"]), "source": "gdelt", "publisher": a.get("domain", ""), "kind": "press",
+            n += _store({"id": _id("gdelt", a["url"]), "source": "gdelt", "publisher": a.get("domain", ""), "kind": "press", "zone": "",
                          "url": a["url"], "title": clean(a.get("title", "")), "summary": "", "published_at": iso(dt)})
     return n
 

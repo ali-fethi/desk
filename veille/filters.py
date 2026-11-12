@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from veille import db
-from veille.config import EDGAR_ITEMS_KEEP, OFFICIAL_SKIP
+from veille.config import EDGAR_ITEMS_KEEP, OFFICIAL_SKIP, WIRE_KEEP, WIRE_SKIP
 
 # émetteurs de notes structurées : des centaines de FWP par jour, sans rapport avec leur propre financement
 STRUCTURED_NOTE_ISSUERS = {"JPM", "GS", "MS", "C", "BAC", "WFC", "RY", "TD", "BMO", "BNS", "CM", "UBS", "BCS", "HSBC", "DB", "MUFG", "SMFG",
@@ -24,9 +24,9 @@ def _ticker(item):
 def run():
     stats = {"examined": 0, "filtered": 0, "duplicate": 0, "clustered": 0, "candidate": 0}
     new = db.q("SELECT * FROM items WHERE status='new' ORDER BY published_at")
-    recent = db.q("SELECT id, title, source, cik, published_at, cluster FROM items WHERE status IN ('candidate','triaged','kept','published','unverified') "
+    recent = db.q("SELECT id, title, source, kind, cik, published_at, cluster FROM items WHERE status IN ('candidate','triaged','kept','published','unverified') "
                   "AND published_at >= datetime('now','-3 days')")
-    seen_titles = [(r["id"], _tokens(r["title"])) for r in recent if r["source"] == "gdelt"]
+    seen_titles = [(r["id"], _tokens(r["title"])) for r in recent if r.get("kind") == "press"]
     clusters = {r["cluster"]: r["id"] for r in recent if r.get("cluster")}
     for it in new:
         stats["examined"] += 1
@@ -34,6 +34,10 @@ def run():
         title_l = (it["title"] or "").lower()
         if it["kind"] == "official" and any(k in title_l for k in OFFICIAL_SKIP):
             status, reason = "filtered", "communiqué de routine"
+        elif it["kind"] == "wire" and any(k in title_l for k in WIRE_SKIP):
+            status, reason = "filtered", "communiqué sans fait financier (litiges, marketing)"
+        elif it["kind"] == "wire" and not any(k in (title_l + " " + (it["summary"] or "").lower()) for k in WIRE_KEEP):
+            status, reason = "filtered", "communiqué sans vocabulaire financier"
         elif it["source"] == "edgar":
             items = set(filter(None, (it["items"] or "").split(",")))
             if it["form"] == "8-K" and not (items & EDGAR_ITEMS_KEEP):
@@ -46,7 +50,7 @@ def run():
                     status, reason = "clustered", f"même société, même jour que {clusters[cluster]}"
                 else:
                     clusters[cluster] = it["id"]
-        elif it["source"] == "gdelt":
+        elif it["kind"] == "press":
             tk = _tokens(it["title"])
             if len(tk) < 4:
                 status, reason = "filtered", "titre trop court"

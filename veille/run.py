@@ -39,7 +39,7 @@ def run(max_analyses: int = MAX_ANALYSES_PER_RUN, with_gdelt=True) -> dict:
         try:
             stats["triage"] = analyse.triage()
             stats["link"] = analyse.link_press()
-            todo = db.q("SELECT * FROM items WHERE status='kept' AND source != 'gdelt' AND published_at >= datetime('now','-4 days')")
+            todo = db.q("SELECT * FROM items WHERE status='kept' AND kind != 'press' AND published_at >= datetime('now','-4 days')")
             todo = [t for t in todo if json.loads(t["triage"] or "{}").get("importance", 0) >= PUBLISH_MIN_IMPORTANCE]
             todo.sort(key=lambda t: t["published_at"], reverse=True)
             todo.sort(key=lambda t: json.loads(t["triage"])["importance"], reverse=True)

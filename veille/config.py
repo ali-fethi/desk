@@ -35,24 +35,47 @@ LOOKBACK_HOURS = 72                 # fenêtre de collecte au premier passage
 # ---------- sources ----------
 GENERIC_UA = "Desk/0.1 (veille financiere personnelle)"
 WATCHLIST_SIZE = 400                # sociétés suivies sur EDGAR : les 400 premières du fichier SEC company_tickers (ordre ≈ capitalisation)
+# (id, éditeur, url, nature, zone). Nature : official = institution (source primaire) ; wire = communiqué de l'entreprise elle-même
+# (source primaire) ; press = presse, détection seulement (jamais publiée sans remontée à une source primaire).
 RSS = [
-    # (id, éditeur, url, type)
-    ("fed-monetary", "Réserve fédérale", "https://www.federalreserve.gov/feeds/press_monetary.xml", "official"),
-    ("fed-all", "Réserve fédérale", "https://www.federalreserve.gov/feeds/press_all.xml", "official"),
-    ("fed-speeches", "Réserve fédérale", "https://www.federalreserve.gov/feeds/speeches.xml", "official"),
-    ("ecb", "Banque centrale européenne", "https://www.ecb.europa.eu/rss/press.html", "official"),
-    ("bea", "Bureau of Economic Analysis", "https://apps.bea.gov/rss/rss.xml", "official"),
-    ("sec-press", "SEC", "https://www.sec.gov/news/pressreleases.rss", "official"),
+    ("fed-monetary", "Réserve fédérale", "https://www.federalreserve.gov/feeds/press_monetary.xml", "official", "États-Unis"),
+    ("fed-all", "Réserve fédérale", "https://www.federalreserve.gov/feeds/press_all.xml", "official", "États-Unis"),
+    ("fed-speeches", "Réserve fédérale", "https://www.federalreserve.gov/feeds/speeches.xml", "official", "États-Unis"),
+    ("bea", "Bureau of Economic Analysis", "https://apps.bea.gov/rss/rss.xml", "official", "États-Unis"),
+    ("sec-press", "SEC", "https://www.sec.gov/news/pressreleases.rss", "official", "États-Unis"),
+    ("ecb", "Banque centrale européenne", "https://www.ecb.europa.eu/rss/press.html", "official", "Europe"),
+    ("boe", "Banque d'Angleterre", "https://www.bankofengland.co.uk/rss/news", "official", "Europe"),
+    ("ec", "Commission européenne", "https://ec.europa.eu/commission/presscorner/api/rss?language=en", "official", "Europe"),
+    ("cma-uk", "CMA (Royaume-Uni)", "https://www.gov.uk/cma-cases.atom?case_type%5B%5D=mergers", "official", "Europe"),
+    ("eba", "Autorité bancaire européenne", "https://www.eba.europa.eu/rss.xml", "official", "Europe"),
+    ("esma", "ESMA", "https://www.esma.europa.eu/rss.xml", "official", "Europe"),
+    ("bis", "Banque des règlements internationaux", "https://www.bis.org/doclist/all_pressrels.rss", "official", "Monde"),
+    ("prn-ma", "PR Newswire", "https://www.prnewswire.com/rss/financial-services-latest-news/acquisitions-mergers-and-takeovers-list.rss", "wire", "Monde"),
+    ("prn-fin", "PR Newswire", "https://www.prnewswire.com/rss/financial-services-latest-news/financial-services-latest-news-list.rss", "wire", "Monde"),
+    ("prn-tech", "PR Newswire", "https://www.prnewswire.com/rss/technology-latest-news/technology-latest-news-list.rss", "wire", "Monde"),
+    ("bw", "Business Wire", "https://feed.businesswire.com/rss/home/?rss=G1QFDERJXkJeEFtRWA==", "wire", "Monde"),
+    ("thenational", "The National", "https://www.thenationalnews.com/arc/outboundfeeds/rss/category/business/?outputType=xml", "press", "Golfe"),
 ]
+# Sources officielles du Golfe essayées le 12/11/2026 et inaccessibles sans navigateur ou bloquées pour les robots (403) :
+# Banque centrale des Émirats, Tadawul (Saudi Exchange), ADX, DFM (page dynamique), CMA saoudienne, SAMA, QCB. Non contournées.
 EDGAR_FORMS = ["8-K", "FWP"]
 # rubriques 8-K qui portent un fait financier ; les autres (5.07 votes, 5.03 statuts…) sont écartées d'office
 EDGAR_ITEMS_KEEP = {"1.01", "1.02", "1.03", "2.01", "2.02", "2.03", "2.04", "2.05", "2.06", "3.01", "3.02", "3.03", "4.02",
                     "5.01", "5.02", "7.01", "8.01"}
-GDELT_DOMAINS = ["reuters.com", "cnbc.com", "apnews.com", "ft.com", "wsj.com", "bloomberg.com", "marketwatch.com", "barrons.com"]
+GDELT_DOMAINS = ["reuters.com", "cnbc.com", "apnews.com", "ft.com", "wsj.com", "bloomberg.com", "marketwatch.com", "barrons.com",
+                 "thenationalnews.com", "arabnews.com", "gulfnews.com", "khaleejtimes.com", "zawya.com", "agbi.com"]
 GDELT_QUERIES = [  # deux requêtes seulement : GDELT limite à une requête toutes les 5 s et renvoie 429 au-delà
     '("bond offering" OR "notes offering" OR "debt offering" OR "convertible" OR "to acquire" OR "acquisition of" OR "merger" OR "takeover")',
     '("cuts forecast" OR "raises forecast" OR "guidance" OR "downgrade" OR "credit rating" OR "rate decision" OR "Treasury yields")',
+    '(Saudi OR UAE OR "Abu Dhabi" OR Dubai OR Qatar OR Kuwait) ("bond" OR "sukuk" OR "IPO" OR "acquisition" OR "stake" OR "fund")',
 ]
+# communiqués de fils sans valeur financière (écartés avant tout modèle)
+WIRE_SKIP = ["class action", "securities fraud", "investors know", "law offices", "shareholder alert", "investor alert", "lawsuit",
+             "deadline", "inventhelp", "reminds investors", "encourages investors", "rosen law", "pomerantz", "bragar", "levi & korsinsky",
+             "webinar", "award", "recognized as", "named a leader", "celebrates", "anniversary", "sponsorship", "unveils", "launches app"]
+WIRE_KEEP = ["acqui", "merger", "to buy", "takeover", "stake", "private equity", "fund", "capital", "offering", "notes", "bond", "sukuk",
+             "ipo", "listing", "results", "earnings", "guidance", "revenue", "dividend", "buyback", "repurchase", "financing", "credit",
+             "loan", "investment", "invests", "raises", "valuation", "rating", "billion", "million", "debt", "spin-off", "divest"]
 # communiqués officiels sans valeur d'analyse (écartés avant tout modèle)
 OFFICIAL_SKIP = ["enforcement action", "termination of enforcement", "announces approval of", "minutes of the board's discount rate",
                  "agencies announce", "request for comment", "issues statement on", "joint press release on", "seeks comment"]

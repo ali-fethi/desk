@@ -21,13 +21,16 @@ from veille.config import ANALYSIS_MODEL, TRIAGE_MODEL
 from veille.fetch import get
 from veille.llm import call
 
-CATEGORIES = ["banques centrales et taux", "crédit et obligations", "opérations sur le capital", "fusions et acquisitions",
+CATEGORIES = ["banques centrales et taux", "crédit et obligations", "opérations sur le capital", "fusions et acquisitions", "marchés privés",
               "résultats et prévisions", "gouvernance et direction", "données macroéconomiques", "réglementation", "autre"]
 
 # =====================================================================================================
 # Tri
 # =====================================================================================================
-TRIAGE_SYSTEM = """Tu fais le tri d'une veille financière pour un analyste en banque d'affaires (fusions-acquisitions, marchés de capitaux, macro).
+TRIAGE_SYSTEM = """Tu fais le tri d'une veille financière mondiale pour un analyste en banque d'affaires basé à Dubaï (fusions-acquisitions,
+marchés de capitaux, marchés privés, macro). Zones suivies : États-Unis, Europe, pays du Golfe (GCC), et le reste du monde quand c'est significatif ;
+thèmes : opérations (M&A, private equity, levées), dette et sukuk, banques centrales et macro, technologie. Un événement du Golfe ou des
+marchés privés de taille significative vaut autant qu'un événement américain comparable.
 Pour chaque élément, décide s'il mérite une analyse : un développement financier réel, récent, qui change quelque chose pour des investisseurs,
 des émetteurs, des prêteurs ou la politique économique. Écarte le routinier : nominations mineures, dépôts administratifs, notes structurées,
 communiqués sans fait nouveau, rubriques de résultats d'une petite société sans surprise visible.
@@ -40,20 +43,20 @@ N'invente rien : juge sur le titre, le résumé et l'extrait fournis. Réponds e
 
 TRIAGE_SCHEMA = {"type": "object", "properties": {"items": {"type": "array", "items": {"type": "object", "properties": {
     "id": {"type": "string"}, "keep": {"type": "boolean"}, "importance": {"type": "integer"},
-    "category": {"type": "string", "enum": CATEGORIES}, "company": {"type": "string"},
-    "reason": {"type": "string"}}, "required": ["id", "keep", "importance", "category", "company", "reason"], "additionalProperties": False}}},
+    "category": {"type": "string", "enum": CATEGORIES}, "company": {"type": "string"}, "zone": {"type": "string", "enum": ["États-Unis", "Europe", "Golfe", "Asie", "Monde"]},
+    "reason": {"type": "string"}}, "required": ["id", "keep", "importance", "category", "company", "zone", "reason"], "additionalProperties": False}}},
     "required": ["items"], "additionalProperties": False}
 
 
 def triage(batch_size=40):
-    cands = db.q("SELECT id, source, publisher, kind, url, title, summary, published_at, company, form, items FROM items WHERE status='candidate' ORDER BY published_at DESC LIMIT 400")
+    cands = db.q("SELECT id, source, publisher, kind, zone, url, title, summary, published_at, company, form, items FROM items WHERE status='candidate' ORDER BY published_at DESC LIMIT 400")
     out = {"triaged": 0, "kept": 0, "cost": 0.0}
     for i in range(0, len(cands), batch_size):
         chunk = cands[i:i + batch_size]
         payload = [{k: v for k, v in c.items() if v and k != "url"} for c in chunk]
         for p, c in zip(payload, chunk):
             p["summary"] = (p.get("summary") or "")[:400]
-            if c["source"] != "gdelt":
+            if c["kind"] != "press":
                 p["extrait"] = peek(c)
         r = call(TRIAGE_MODEL, TRIAGE_SYSTEM, json.dumps(payload, ensure_ascii=False), max_tokens=8000, purpose="veille-tri",
                  ref=f"batch:{chunk[0]['id']}", schema=TRIAGE_SCHEMA, effort="low", thinking={"type": "disabled"})
@@ -117,16 +120,28 @@ def _match_company(text):
     return best[1] if best else None
 
 
+def _company_key(name):
+    n = SUFFIX.sub("", (name or "").lower()).replace(",", " ").replace(".", " ")
+    return re.sub(r"\s+", " ", n).strip()
+
+
 def link_press():
-    """Une détection presse retenue doit remonter à un dépôt EDGAR de la même société (± 3 jours), sinon elle reste non vérifiée."""
+    """Règle de confirmation : une détection presse retenue doit remonter à une source primaire de la même société (± 3 jours) :
+    dépôt SEC, communiqué de l'entreprise (fil de communiqués) ou communiqué d'une institution. Sinon elle reste non vérifiée."""
     stats = {"linked": 0, "unverified": 0}
-    for it in db.q("SELECT * FROM items WHERE status='kept' AND source='gdelt'"):
+    for it in db.q("SELECT * FROM items WHERE status='kept' AND kind='press'"):
         tri = json.loads(it["triage"] or "{}")
-        cik = _match_company(tri.get("company", "")) or _match_company(it["title"])
+        t0 = datetime.fromisoformat(it["published_at"].replace("Z", "+00:00"))
+        lo, hi = (t0 - timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ"), (t0 + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         primary = None
+        key = _company_key(tri.get("company", ""))
+        if len(key) >= 4:  # communiqué de l'entreprise ou d'une institution qui la nomme
+            for p in db.q("SELECT * FROM items WHERE kind IN ('wire','official','filing') AND published_at BETWEEN ? AND ? ORDER BY published_at DESC", (lo, hi)):
+                if f" {key} " in f" {_company_key(p['title'])} " or f" {key} " in f" {_company_key(p.get('company') or '')} ":
+                    primary = p
+                    break
+        cik = None if primary else (_match_company(tri.get("company", "")) or _match_company(it["title"]))
         if cik:
-            t0 = datetime.fromisoformat(it["published_at"].replace("Z", "+00:00"))
-            lo, hi = (t0 - timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ"), (t0 + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
             rows = db.q("SELECT * FROM items WHERE source='edgar' AND cik=? AND published_at BETWEEN ? AND ? ORDER BY published_at DESC", (cik, lo, hi))
             primary = rows[0] if rows else _edgar_recent(cik, t0)
         if primary:
@@ -136,7 +151,7 @@ def link_press():
                 db.x("UPDATE items SET status='kept', triage=? WHERE id=?", (json.dumps(tri2, ensure_ascii=False), primary["id"]))
             stats["linked"] += 1
         else:
-            db.x("UPDATE items SET status='unverified', reason=? WHERE id=?", ("aucune source primaire trouvée (EDGAR ± 3 jours)", it["id"]))
+            db.x("UPDATE items SET status='unverified', reason=? WHERE id=?", ("aucune source primaire trouvée (dépôt, communiqué de l'entreprise ou d'une institution, ± 3 jours)", it["id"]))
             stats["unverified"] += 1
     return stats
 
@@ -227,6 +242,9 @@ Ce qui compte :
   scenario ou comparison. Une comparaison n'a de sens qu'entre grandeurs comparables.
   Choisis « none » (params_json « {{}} ») si rien n'est adapté. Catalogue :
 {catalog}
+- Liens (« liens ») : parmi « evenements_recents », ceux qui ont un lien financier réel avec celui-ci (même secteur ou concurrent,
+  même canal de financement, effet d'une décision de banque centrale sur des émissions, même acheteur ou vendeur…). Une phrase qui dit
+  le mécanisme du lien. Aucun lien forcé : liste vide si rien de solide.
 - Trois questions qu'un analyste curieux poserait ensuite (« questions »), courtes.
 La date du jour est le {today}."""
 
@@ -284,6 +302,32 @@ def compute(calcs, figs):
     return out, refused
 
 
+JUDGE_SYSTEM = """Tu évalues la qualité d'une carte d'analyse financière écrite pour un analyste en banque d'affaires exigeant.
+Juge l'intelligence financière, pas le style. Barème 0, 1 ou 2 pour chaque critère :
+- implications : dit ce que l'événement change concrètement (prix, coût du capital, structure, concurrence, politique), au-delà du fait ;
+- pour_qui : nomme des acteurs précis et ce que chacun y gagne ou y perd ;
+- pourquoi_maintenant : explique le moment (contexte, calendrier, cycle), pas une généralité ;
+- liens : relie l'événement à un mécanisme ou à d'autres faits de façon pertinente (0 si aucun lien ou lien forcé) ;
+- pas_un_resume : 2 si la carte interprète, 0 si elle paraphrase la source.
+Un commentaire d'une phrase sur le point le plus faible."""
+JUDGE_SCHEMA = {"type": "object", "properties": {k: {"type": "integer"} for k in ("implications", "pour_qui", "pourquoi_maintenant", "liens", "pas_un_resume")}
+                | {"commentaire": {"type": "string"}},
+                "required": ["implications", "pour_qui", "pourquoi_maintenant", "liens", "pas_un_resume", "commentaire"], "additionalProperties": False}
+JUDGE_MODEL = TRIAGE_MODEL
+
+
+def judge(card, item) -> dict:
+    """Note de qualité de l'analyse (modèle léger, quelques dixièmes de centime) : sert à mesurer, jamais à bloquer."""
+    payload = {"source": {k: item.get(k) for k in ("title", "publisher", "zone")},
+               "carte": {k: card.get(k) for k in ("headline", "dek", "points", "liens", "caveat")}}
+    r = call(JUDGE_MODEL, JUDGE_SYSTEM, json.dumps(payload, ensure_ascii=False), max_tokens=1500, purpose="veille-tri", ref=item["id"] + ":juge",
+             schema=JUDGE_SCHEMA, effort="low", thinking={"type": "disabled"})
+    q = {k: max(0, min(2, int(v))) if isinstance(v, (int, float)) else v for k, v in r["data"].items()}
+    q["score"] = sum(q[k] for k in ("implications", "pour_qui", "pourquoi_maintenant", "liens", "pas_un_resume"))  # sur 10
+    q["_cost"] = r["cost"]
+    return q
+
+
 def analysis_schema():
     return {"type": "object", "properties": {
         "headline": {"type": "string"}, "dek": {"type": "string"},
@@ -301,8 +345,10 @@ def analysis_schema():
                       "required": ["type", "why", "params_json"], "additionalProperties": False},
         "questions": {"type": "array", "items": {"type": "string"}},
         "entities": {"type": "array", "items": {"type": "string"}},
+        "liens": {"type": "array", "items": {"type": "object", "properties": {"event_id": {"type": "string"}, "pourquoi": {"type": "string"}},
+                                             "required": ["event_id", "pourquoi"], "additionalProperties": False}},
         "caveat": {"type": "string"}},
-        "required": ["headline", "dek", "points", "category", "importance", "figures", "calculs", "mechanism", "questions", "entities", "caveat"],
+        "required": ["headline", "dek", "points", "category", "importance", "figures", "calculs", "mechanism", "questions", "entities", "liens", "caveat"],
         "additionalProperties": False}
 
 
@@ -370,8 +416,10 @@ def analyse(item) -> dict:
     tri = json.loads(item["triage"] or "{}")
     src = read_source(item)
     excerpt = src["text"][:60_000]
-    user = json.dumps({"element": {k: item[k] for k in ("title", "publisher", "published_at", "url", "company", "form", "items") if item.get(k)},
-                       "tri": tri}, ensure_ascii=False) + "\n\n<source>\n" + excerpt + "\n</source>"
+    recent = db.q("SELECT id, title, category, zone FROM events WHERE status='published' AND id != ? AND published_at >= datetime('now','-10 days') "
+                  "ORDER BY published_at DESC LIMIT 25", ("ev_" + item["id"],))
+    user = json.dumps({"element": {k: item[k] for k in ("title", "publisher", "kind", "zone", "published_at", "url", "company", "form", "items") if item.get(k)},
+                       "tri": tri, "evenements_recents": recent}, ensure_ascii=False) + "\n\n<source>\n" + excerpt + "\n</source>"
     system = ANALYSIS_SYSTEM.format(catalog="\n".join(f"  * {k} : {v}" for k, v in CATALOG.items()), today=time.strftime("%d/%m/%Y"),
                                     ops="; ".join(f"{k} ({v})" for k, v in OPS.items()))
     r = call(ANALYSIS_MODEL, system, user, max_tokens=12000, purpose="veille-analyse", ref=item["id"], schema=analysis_schema(), effort="medium")
@@ -406,12 +454,20 @@ def analyse(item) -> dict:
         f["id"] = f"calc{j}" if f.get("calc") else f"fig{j}"
     status = "published" if not bad else "held"
     ev_id = "ev_" + item["id"]
+    known = {e["id"]: e["title"] for e in recent}
+    links = [{"event_id": l["event_id"], "title": known[l["event_id"]], "why": l["pourquoi"][:240]} for l in card.get("liens", []) if l["event_id"] in known][:4]
+    try:
+        quality = judge(card, item)
+        r["cost"] += quality.pop("_cost", 0)
+    except Exception as e:  # le juge ne bloque jamais une publication
+        quality = {"error": f"{type(e).__name__}: {str(e)[:120]}"}
     db.upsert("events", {"id": ev_id, "item_id": item["id"], "title": card["headline"], "category": card["category"],
                          "importance": max(card["importance"], tri.get("importance", 0)) if status == "published" else card["importance"],
                          "card": {k: card[k] for k in ("headline", "dek", "points", "questions", "entities", "caveat")},
                          "figures": kept, "mechanism": mech, "sources": [{"id": src["id"], "url": item["url"], "title": item["title"], "publisher": item["publisher"],
                                                                          "published_at": item["published_at"], "role": "primaire"}],
                          "status": status, "reason": (f"chiffres sans citation vérifiée dans le texte : {', '.join(bad[:6])}" if bad else why),
+                         "zone": tri.get("zone") or item.get("zone"), "links": links, "quality": quality,
                          "source_published_at": item["published_at"], "detected_at": item["fetched_at"],
                          "published_at": db.now() if status == "published" else None, "cost_usd": r["cost"], "company": item.get("company"),
                          "rejected_figures": len(figs) - len(kept) + len(refused_calcs)})
