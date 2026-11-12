@@ -5,7 +5,8 @@ import { get } from '../api'
 import { fr } from '../proto/kit'
 import { analytics, price, type Bond } from '../desk3/bond'
 
-export type Fig = { id: string; label: string; value: number; unit: string; period?: string; quote: string; raw?: string }
+export type Fig = { id: string; label: string; value: number; unit: string; period?: string; quote: string; raw?: string
+  calc?: { op: string; formula: string; inputs: { label: string; value: number; unit: string; quote: string }[] } }
 export type Mechanism = { type: string; params: any; why?: string }
 const sg = (v: number, d = 1) => (Math.abs(v) < 0.5 * 10 ** -d ? fr(0, d) : (v > 0 ? '+' : '') + fr(v, d))
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))

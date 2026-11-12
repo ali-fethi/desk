@@ -97,3 +97,24 @@ def test_cost_uses_cache_prices():
     u = {"input_tokens": 1000, "output_tokens": 1000, "cache_read_input_tokens": 10_000, "cache_creation_input_tokens": 2000}
     # Sonnet 5.5 : 2 $ entrée, 10 $ sortie, 0,20 $ lecture de cache, 2,50 $ écriture
     assert abs(llm.cost("claude-sonnet-5-5", u) - (1000 * 2 + 1000 * 10 + 10_000 * 0.2 + 2000 * 2.5) / 1e6) < 1e-12
+
+
+def test_value_may_be_expressed_in_unit_scale():
+    src = "Aggregate Gross Proceeds to the Issuer: | $3,995,715,000"
+    f = verify_figures([fig("total", "3,995,715,000", 3995.715, "M$", "Aggregate Gross Proceeds to the Issuer: | $3,995,715,000")], src)
+    assert f[0]["verified"]
+    card = {"headline": "Qualcomm lève près de 4 Md$", "dek": "", "points": [], "caveat": ""}
+    assert _unsourced_numbers(card, f) == []      # 4 Md$ ≈ 3 995,7 M$ (arrondi admis à 5 %)
+
+
+def test_calculated_figures_are_traced_and_need_verified_inputs():
+    from veille.analyse import compute
+    figs = [{"label": "2028", "value": 750, "unit": "M$", "quote": "q", "verified": True},
+            {"label": "2031", "value": 1000, "unit": "M$", "quote": "q", "verified": True},
+            {"label": "coupon", "value": 5.8, "unit": "%", "quote": "q", "verified": True},
+            {"label": "faux", "value": 9, "unit": "M$", "quote": "q", "verified": False}]
+    out, refused = compute([{"label": "total", "op": "somme", "inputs": [0, 1]}, {"label": "coupon annuel", "op": "applique_pct", "inputs": [2, 1]},
+                            {"label": "x", "op": "somme", "inputs": [0, 3]}, {"label": "y", "op": "ratio", "inputs": [0, 2]}], figs)
+    assert [(c["label"], c["value"], c["unit"]) for c in out] == [("total", 1750, "M$"), ("coupon annuel", 58, "M$")]
+    assert out[0]["calc"]["formula"] == "750 M$ + 1000 M$" and len(out[0]["calc"]["inputs"]) == 2
+    assert len(refused) == 2

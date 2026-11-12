@@ -213,7 +213,10 @@ Ce qui compte :
     qui le contient, et « raw » = le nombre tel qu'il est écrit dans la citation (ex. « 2.5 », « 4.75 », « 1,250 »). « value » = ce nombre
     sans séparateur de milliers. « unit » parmi : %, pb, $, M$, Md$, €, M€, Md€, actions, M actions, Md actions, x, jours, ans, autre.
     Exemple : citation « aggregate principal amount of $2.5 billion », raw « 2.5 », value 2.5, unit « Md$ ».
-  * N'écris dans la carte AUCUN chiffre absent de « figures ». Pas de chiffre de mémoire, pas de contexte chiffré extérieur à la source.
+  * Un total, un écart, un ratio ou une variation que la source n'écrit pas (ex. somme de cinq tranches) : déclare-le dans « calculs »
+    (opération + indices des chiffres d'entrée) ; le Desk le calcule lui-même à partir des chiffres vérifiés. Tu peux alors l'écrire,
+    arrondi, dans la carte (« près de 4 Md$ » si le calcul donne 3,996). Opérations : {ops}.
+  * N'écris dans la carte AUCUN chiffre absent de « figures » ou de « calculs ». Pas de chiffre de mémoire, pas de contexte chiffré extérieur à la source.
   * Le raisonnement financier général est permis (mécanismes, conséquences probables), présenté comme tel, jamais comme un fait sourcé.
   * Si la source ne permet pas de conclure, dis-le dans « caveat ».
 - Mécanisme : choisis dans le catalogue celui qui aide le plus à comprendre. « params_json » est un objet JSON écrit en texte avec ses
@@ -229,7 +232,7 @@ La date du jour est le {today}."""
 
 
 REPAIR_SYSTEM = """Tu corriges une carte d'événement financier écrite en français. Certains nombres du texte ne figurent pas parmi les chiffres
-vérifiés (citation exacte retrouvée dans la source). Réécris le titre, le chapeau, les trois points et la mise en garde pour que CHAQUE
+vérifiés (citation exacte retrouvée dans la source, ou calcul du Desk marqué « calcule »). Réécris le titre, le chapeau, les trois points et la mise en garde pour que CHAQUE
 nombre écrit soit l'un des chiffres vérifiés (même valeur, éventuellement arrondie) ; sinon remplace-le par une formulation sans nombre
 (« plusieurs tranches », « environ un dixième », « près de quatre milliards » est INTERDIT : pas de nombre en lettres non plus).
 Ne fais aucun calcul, n'ajoute aucune information. Garde le sens, la précision et le ton ; mêmes titres de points."""
@@ -238,6 +241,47 @@ REPAIR_SCHEMA = {"type": "object", "properties": {
     "points": {"type": "array", "items": {"type": "object", "properties": {"title": {"type": "string", "enum": ["Ce qui change", "Pour qui", "Pourquoi maintenant"]},
                                                                           "text": {"type": "string"}}, "required": ["title", "text"], "additionalProperties": False}}},
     "required": ["headline", "dek", "points", "caveat"], "additionalProperties": False}
+
+
+OPS = {"somme": "somme des chiffres (même unité)", "difference": "premier moins second (même unité)", "ratio": "premier divisé par second (même unité) → x",
+       "part_pct": "premier en % du second (même unité)", "variation_pct": "variation en % du second (ancien) au premier (nouveau)",
+       "applique_pct": "un taux en % appliqué à un montant (ex. coupon × nominal)"}
+
+
+def compute(calcs, figs):
+    """Chiffres calculés par le Desk à partir de chiffres vérifiés uniquement ; le calcul est tracé (opération, entrées, formule)."""
+    out, refused = [], []
+    for c in calcs or []:
+        try:
+            ins = [figs[i] for i in c["inputs"]]
+            if not ins or not all(f["verified"] for f in ins):
+                raise ValueError("entrée non vérifiée")
+            us = {f["unit"] for f in ins}
+            op = c["op"]
+            fmt = lambda f: f"{f['value']:g} {f['unit']}"
+            if op == "somme":
+                if len(us) != 1 or len(ins) < 2: raise ValueError("unités différentes")
+                v, unit, formula = sum(f["value"] for f in ins), ins[0]["unit"], " + ".join(fmt(f) for f in ins)
+            elif op in ("difference", "ratio", "part_pct", "variation_pct"):
+                if len(ins) != 2 or len(us) != 1: raise ValueError("deux chiffres de même unité")
+                a, b = ins[0]["value"], ins[1]["value"]
+                if op != "difference" and b == 0: raise ValueError("division par zéro")
+                v, unit, formula = {"difference": (a - b, ins[0]["unit"], f"{fmt(ins[0])} − {fmt(ins[1])}"),
+                                    "ratio": (a / b if b else 0, "x", f"{fmt(ins[0])} ÷ {fmt(ins[1])}"),
+                                    "part_pct": (a / b * 100 if b else 0, "%", f"{fmt(ins[0])} ÷ {fmt(ins[1])} × 100"),
+                                    "variation_pct": ((a / b - 1) * 100 if b else 0, "%", f"({fmt(ins[0])} ÷ {fmt(ins[1])} − 1) × 100")}[op]
+            elif op == "applique_pct":
+                pct = [f for f in ins if f["unit"] == "%"]
+                amt = [f for f in ins if f["unit"] != "%"]
+                if len(ins) != 2 or len(pct) != 1: raise ValueError("un taux et un montant")
+                v, unit, formula = pct[0]["value"] / 100 * amt[0]["value"], amt[0]["unit"], f"{fmt(pct[0])} × {fmt(amt[0])}"
+            else:
+                raise ValueError("opération inconnue")
+            out.append({"label": c["label"], "value": round(v, 6), "unit": unit, "period": "", "quote": "", "raw": "", "verified": True,
+                        "calc": {"op": op, "formula": formula, "inputs": [{"label": f["label"], "value": f["value"], "unit": f["unit"], "quote": f["quote"]} for f in ins]}})
+        except (ValueError, KeyError, IndexError, TypeError) as e:
+            refused.append(f"{c.get('label')} : {e}")
+    return out, refused
 
 
 def analysis_schema():
@@ -249,13 +293,16 @@ def analysis_schema():
         "figures": {"type": "array", "items": {"type": "object", "properties": {
             "label": {"type": "string"}, "raw": {"type": "string"}, "value": {"type": "number"}, "unit": {"type": "string"},
             "period": {"type": "string"}, "quote": {"type": "string"}}, "required": ["label", "raw", "value", "unit", "period", "quote"], "additionalProperties": False}},
+        "calculs": {"type": "array", "items": {"type": "object", "properties": {
+            "label": {"type": "string"}, "op": {"type": "string", "enum": list(OPS)}, "inputs": {"type": "array", "items": {"type": "integer"}}},
+            "required": ["label", "op", "inputs"], "additionalProperties": False}},
         "mechanism": {"type": "object", "properties": {"type": {"type": "string", "enum": TYPES + ["none"]}, "why": {"type": "string"},
                                                        "params_json": {"type": "string"}},
                       "required": ["type", "why", "params_json"], "additionalProperties": False},
         "questions": {"type": "array", "items": {"type": "string"}},
         "entities": {"type": "array", "items": {"type": "string"}},
         "caveat": {"type": "string"}},
-        "required": ["headline", "dek", "points", "category", "importance", "figures", "mechanism", "questions", "entities", "caveat"],
+        "required": ["headline", "dek", "points", "category", "importance", "figures", "calculs", "mechanism", "questions", "entities", "caveat"],
         "additionalProperties": False}
 
 
@@ -274,6 +321,9 @@ def _num(raw):
         return None
 
 
+SCALE = {"k$": 1e3, "M$": 1e6, "Md$": 1e9, "M€": 1e6, "Md€": 1e9, "M actions": 1e6, "Md actions": 1e9}
+
+
 def verify_figures(figs, text):
     """Un chiffre est vérifié si sa citation figure telle quelle dans la source et contient le nombre annoncé."""
     nt = _norm(text)
@@ -281,7 +331,10 @@ def verify_figures(figs, text):
     for i, f in enumerate(figs):
         q, raw = _norm(f["quote"]), f["raw"].strip()
         n = _num(raw)
-        ok = bool(q) and len(q) >= 12 and q in nt and raw.lower() in q and n is not None and abs(n - float(f["value"])) <= 1e-9 * max(1, abs(n))
+        v = float(f["value"])
+        # la valeur peut être exprimée dans l'échelle de l'unité : « $3,995,715,000 » noté 3 995,715 M$ ou 3,995715 Md$
+        same = n is not None and any(abs(n - v * k) <= 1e-9 * max(1, abs(n)) for k in (1, SCALE.get(f["unit"], 1)))
+        ok = bool(q) and len(q) >= 12 and q in nt and raw.lower() in q and same
         out.append({**f, "id": f"fig{i}", "verified": ok})
     return out
 
@@ -291,7 +344,10 @@ DIGITS = re.compile(r"\d[\d,.   ]*\d|\d")
 
 def _unsourced_numbers(card, figs):
     """Chiffres présents dans le texte de la carte mais absents des chiffres vérifiés (hors années et petits ordinaux)."""
-    ok = {round(f["value"], 6) for f in figs if f["verified"]}
+    ok = set()
+    for f in figs:
+        if f["verified"]:  # un montant peut s'écrire en M$ ou en Md$ dans le texte
+            ok |= {round(f["value"] * k, 6) for k in ((1, 1e-3, 1e3) if f.get("unit") in SCALE else (1,))}
     text = " ".join([card["headline"], card["dek"], *[p["text"] for p in card["points"]], card.get("caveat", "")])
     bad = []
     for m in DIGITS.finditer(text):
@@ -316,10 +372,13 @@ def analyse(item) -> dict:
     excerpt = src["text"][:60_000]
     user = json.dumps({"element": {k: item[k] for k in ("title", "publisher", "published_at", "url", "company", "form", "items") if item.get(k)},
                        "tri": tri}, ensure_ascii=False) + "\n\n<source>\n" + excerpt + "\n</source>"
-    system = ANALYSIS_SYSTEM.format(catalog="\n".join(f"  * {k} : {v}" for k, v in CATALOG.items()), today=time.strftime("%d/%m/%Y"))
+    system = ANALYSIS_SYSTEM.format(catalog="\n".join(f"  * {k} : {v}" for k, v in CATALOG.items()), today=time.strftime("%d/%m/%Y"),
+                                    ops="; ".join(f"{k} ({v})" for k, v in OPS.items()))
     r = call(ANALYSIS_MODEL, system, user, max_tokens=12000, purpose="veille-analyse", ref=item["id"], schema=analysis_schema(), effort="medium")
     card = r["data"]
     figs = verify_figures(card["figures"], src["text"])
+    calcs, refused_calcs = compute(card.get("calculs"), figs)
+    figs = figs + calcs
     try:
         params = json.loads(card["mechanism"].get("params_json") or "{}")
     except ValueError:
@@ -328,7 +387,7 @@ def analyse(item) -> dict:
     bad = _unsourced_numbers(card, figs)
     if bad:  # une passe de réécriture : retirer ou remplacer les nombres non sourcés, sans rien ajouter
         fix = call(ANALYSIS_MODEL, REPAIR_SYSTEM, json.dumps({"carte": {k: card[k] for k in ("headline", "dek", "points", "caveat")},
-                                                              "chiffres_verifies": [{"label": f["label"], "value": f["value"], "unit": f["unit"]} for f in figs if f["verified"]],
+                                                              "chiffres_verifies": [{"label": f["label"], "value": f["value"], "unit": f["unit"], **({"calcule": True} if f.get("calc") else {})} for f in figs if f["verified"]],
                                                               "nombres_non_sources": bad}, ensure_ascii=False),
                    max_tokens=3000, purpose="veille-analyse", ref=item["id"] + ":repair", schema=REPAIR_SCHEMA, effort="low")
         r["cost"] += fix["cost"]
@@ -344,7 +403,7 @@ def analyse(item) -> dict:
             if k == "items":
                 mech["params"][k] = [{**i, "fig": remap[i["fig"]]} for i in v]
     for j, f in enumerate(kept):
-        f["id"] = f"fig{j}"
+        f["id"] = f"calc{j}" if f.get("calc") else f"fig{j}"
     status = "published" if not bad else "held"
     ev_id = "ev_" + item["id"]
     db.upsert("events", {"id": ev_id, "item_id": item["id"], "title": card["headline"], "category": card["category"],
@@ -355,7 +414,7 @@ def analyse(item) -> dict:
                          "status": status, "reason": (f"chiffres sans citation vérifiée dans le texte : {', '.join(bad[:6])}" if bad else why),
                          "source_published_at": item["published_at"], "detected_at": item["fetched_at"],
                          "published_at": db.now() if status == "published" else None, "cost_usd": r["cost"], "company": item.get("company"),
-                         "rejected_figures": len(figs) - len(kept)})
+                         "rejected_figures": len(figs) - len(kept) + len(refused_calcs)})
     db.x("UPDATE items SET status=?, event_id=? WHERE id=?", ("published" if status == "published" else "held", ev_id, item["id"]))
     # les détections presse rattachées deviennent des sources secondaires
     for p in db.q("SELECT url, title, publisher, published_at FROM items WHERE status='corroborates' AND event_id=?", (item["id"],)):

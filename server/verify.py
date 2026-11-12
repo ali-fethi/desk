@@ -247,7 +247,7 @@ YEAR_RE = re.compile(r"(?<!\d)(19\d{2}|20\d{2})(?!\d)")
 
 def _period_conflict(context: str, m) -> str | None:
     """Une année citée autour du chiffre doit correspondre à la période de la métrique."""
-    name_years = set(YEAR_RE.findall(m.get("label") or ""))      # « obligation 2046 » : l'année nomme l'instrument
+    name_years = set(YEAR_RE.findall(m.get("label") or "")) | set(YEAR_RE.findall(str(m.get("key") or "")))  # « obligation 2046 », o_b2046_* : l'année nomme l'instrument
     years = set(YEAR_RE.findall(context)) - name_years
     my = set(YEAR_RE.findall(m.get("period") or ""))
     if years and my and not (years & my):
@@ -279,7 +279,7 @@ def _context_before(text, n, prev_end):
     return seg[cut + 1:] if cut >= 0 else seg
 
 
-def verify_metrics(answer: str, tool_results: list):
+def verify_metrics(answer: str, tool_results: list, lookup=None):
     """Pour chaque chiffre : statut verified | mismatch | unattached | unverified, avec la métrique rattachée.
 
     - verified    : la valeur correspond à une métrique citée (ou rattachée sans ambiguïté par le contexte) et la définition concorde
@@ -287,9 +287,18 @@ def verify_metrics(answer: str, tool_results: list):
     - unattached  : la valeur existe dans les résultats d'outils, mais aucune métrique n'est citée ni déductible du contexte
     - unverified  : la valeur n'apparaît dans aucun résultat d'outil
     """
+    nums = extract_numbers(answer)
+    if lookup:  # un fait cité par son identifiant mais pas relu dans ce tour : on le relit dans la base, à la même date
+        cited_ids = {k.strip() for c in CITE_RE.findall(answer) for k in re.split(r",|;", c)}
+        known = {m["key"] for m in collect_metrics(tool_results)}
+        extra = [i for i in cited_ids if re.fullmatch(r"[a-z]_[a-z0-9_]+", i) and i not in known]
+        if extra:
+            try:
+                tool_results = list(tool_results) + [{"facts": lookup(extra), "relu": "base de faits, même instantané"}]
+            except Exception:
+                pass
     metrics = collect_metrics(tool_results)
     pool = collect_numbers(tool_results)
-    nums = extract_numbers(answer)
     out = []
     for i, n in enumerate(nums):
         nxt = nums[i + 1]["start"] if i + 1 < len(nums) else None
@@ -297,6 +306,10 @@ def verify_metrics(answer: str, tool_results: list):
         cite = _citation_after(answer, n, nxt)
         before = _context_before(answer, n, prev_end)
         ctx_terms = _terms(before)
+        if i:  # le contexte d'un chiffre commence après la citation qui suit le chiffre précédent
+            pc = CITE_RE.search(answer, nums[i - 1]["end"], n["start"])
+            if pc:
+                prev_end = max(prev_end, pc.end())
         sent = answer[max(prev_end, n["start"] - 120): n["start"]]
         cut = max(sent.rfind("."), sent.rfind("\n"), sent.rfind(";"))
         around = CITE_RE.sub(" ", sent[cut + 1:] if cut >= 0 else sent) + " " + _context_after(answer, n, nxt)

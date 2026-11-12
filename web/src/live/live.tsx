@@ -95,8 +95,12 @@ function FigChip({ f, evId }: { f: Fig; evId: string }) {
   const [open, setOpen] = useState(false)
   return (
     <span className="lv-fig">
-      <button onClick={() => setOpen(o => !o)} aria-expanded={open}><b>{figTxt(f)}</b> <span>{f.label}</span></button>
-      {open && <span className="lv-quote" role="note">« {f.quote} »<a href={`#/e/${evId}/source?q=${encodeURIComponent(f.quote.slice(0, 80))}`}>Voir dans la source</a></span>}
+      <button className={f.calc ? 'calc' : ''} onClick={() => setOpen(o => !o)} aria-expanded={open}><b>{figTxt(f, f.calc ? (Math.abs(f.value) >= 100 ? 0 : 2) : undefined)}</b> <span>{f.label}{f.calc ? ' (calcul)' : ''}</span></button>
+      {open && (f.calc
+        ? <span className="lv-quote calc" role="note"><b>Calculé par le Desk</b> : {f.calc.formula.replace(/\./g, ',')}
+            {f.calc.inputs.map((i, k) => <span key={k} className="in">{i.label} : « {i.quote} »</span>)}
+            <a href={`#/e/${evId}/source?q=${encodeURIComponent(f.calc.inputs[0].quote.slice(0, 80))}`}>Voir les entrées dans la source</a></span>
+        : <span className="lv-quote" role="note">« {f.quote} »<a href={`#/e/${evId}/source?q=${encodeURIComponent(f.quote.slice(0, 80))}`}>Voir dans la source</a></span>)}
     </span>
   )
 }

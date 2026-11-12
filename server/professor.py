@@ -303,7 +303,7 @@ class Professor:
             yield {"type": "error", "error": str(e), "turn": turn}
             return
         turn["answer"] = answer
-        turn["numbers"] = verify_metrics(answer, tool_results)
+        turn["numbers"] = verify_metrics(answer, tool_results, lookup=lambda ids: [_slim_fact(f) for f in self.ev.facts(snap, ids=set(ids))])
         turn["leaks"] = [] if event_id else leak_check(answer, s["date"])
         turn["cited_ids"] = sorted(set(re.findall(r"\[([a-z]_[a-z0-9_]+|[A-Z0-9]+ \d{4}-\d{2}-\d{2})\]", answer)))
         turn["provider"] = f"{self.provider.name}"
