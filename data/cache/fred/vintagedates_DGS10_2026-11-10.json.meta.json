@@ -1,0 +1,8 @@
+{
+  "url": "https://api.stlouisfed.org/fred/series/vintagedates?series_id=DGS10&api_key=REDACTED&file_type=json&realtime_start=2021-06-01&realtime_end=2026-11-10",
+  "retrieved_at": "2026-11-12T12:02:42Z",
+  "http_status": 200,
+  "content_type": "application/json; charset=UTF-8",
+  "sha256": "0beff2b54a618396cbbf249c769a4f7496b1d23fe87b7b3de431851df8912c8a",
+  "bytes": 17736
+}

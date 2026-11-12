@@ -1,0 +1,130 @@
+[
+ {
+  "id": "fomc-2022-03-16",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2022-03-16T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220316a.htm",
+  "title": "Déclaration du FOMC — 16 mars 2022"
+ },
+ {
+  "id": "fomc-2022-05-04",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2022-05-04T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220504a.htm",
+  "title": "Déclaration du FOMC — 4 mai 2022"
+ },
+ {
+  "id": "fomc-2022-06-15",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2022-06-15T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220615a.htm",
+  "title": "Déclaration du FOMC — 15 juin 2022"
+ },
+ {
+  "id": "fomc-2022-07-27",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2022-07-27T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220727a.htm",
+  "title": "Déclaration du FOMC — 27 juillet 2022"
+ },
+ {
+  "id": "fomc-2022-09-21",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2022-09-21T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220921a.htm",
+  "title": "Déclaration du FOMC — 21 septembre 2022"
+ },
+ {
+  "id": "fomc-2022-11-02",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2022-11-02T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20221102a.htm",
+  "title": "Déclaration du FOMC — 2 novembre 2022"
+ },
+ {
+  "id": "fomc-2022-12-14",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2022-12-14T14:00:00-05:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20221214a.htm",
+  "title": "Déclaration du FOMC — 14 décembre 2022"
+ },
+ {
+  "id": "fomc-2023-02-01",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2023-02-01T14:00:00-05:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20230201a.htm",
+  "title": "Déclaration du FOMC — 1er février 2023"
+ },
+ {
+  "id": "fdic-pr23016",
+  "issuer": "FDIC",
+  "kind": "Press release",
+  "published_at": "2023-03-10",
+  "published_at_precision": "day",
+  "url": "https://www.fdic.gov/news/press-releases/2023/pr23016.html",
+  "title": "FDIC — Création de la DINB de Santa Clara (10 mars 2023)",
+  "archive_ts": "20230310235721"
+ },
+ {
+  "id": "joint-2023-03-12",
+  "issuer": "Treasury, Federal Reserve, FDIC (publié par la FDIC, PR-17-2023)",
+  "kind": "Joint statement",
+  "published_at": "2023-03-12",
+  "url": "https://www.fdic.gov/news/press-releases/2023/pr23017.html",
+  "title": "Déclaration conjointe Trésor, Fed, FDIC (12 mars 2023)",
+  "archive_ts": "20230312230149",
+  "published_at_precision": "day",
+  "alt_url": "https://home.treasury.gov/news/press-releases/jy1337"
+ },
+ {
+  "id": "fed-btfp-2023-03-12",
+  "issuer": "Federal Reserve",
+  "kind": "Press release",
+  "published_at": "2023-03-12T18:15:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20230312a.htm",
+  "title": "Fed — Annonce de la Bank Term Funding Program (12 mars 2023)",
+  "archive_ts": "20230312235540"
+ },
+ {
+  "id": "fdic-pr23019",
+  "issuer": "FDIC",
+  "kind": "Press release",
+  "published_at": "2023-03-13",
+  "published_at_precision": "day",
+  "url": "https://www.fdic.gov/news/press-releases/2023/pr23019.html",
+  "title": "FDIC — Transfert de tous les dépôts à la bridge bank (13 mars 2023)",
+  "archive_ts": "20230313232433"
+ },
+ {
+  "id": "fomc-2026-07-29",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2026-07-29T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260729a.htm",
+  "title": "Déclaration du FOMC — 29 juillet 2026"
+ },
+ {
+  "id": "fomc-2026-09-16",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2026-09-16T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916a.htm",
+  "title": "Déclaration du FOMC — 16 septembre 2026"
+ },
+ {
+  "id": "fomc-2026-10-28",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2026-10-28T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm",
+  "title": "Déclaration du FOMC — 28 octobre 2026"
+ }
+]

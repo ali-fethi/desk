@@ -1,0 +1,101 @@
+[
+ {
+  "id": "DGS2",
+  "expected_title": "Market Yield on U.S. Treasury Securities at 2-Year Constant Maturity, Quoted on an Investment Basis",
+  "unit": "%",
+  "label": "UST 2 ans",
+  "definition": "Rendement de marché des Treasuries à maturité constante 2 ans, base cotée sur investissement (H.15).",
+  "start": "2021-06-01",
+  "entity": "ust2y"
+ },
+ {
+  "id": "DGS10",
+  "expected_title": "Market Yield on U.S. Treasury Securities at 10-Year Constant Maturity, Quoted on an Investment Basis",
+  "unit": "%",
+  "label": "UST 10 ans",
+  "definition": "Rendement de marché des Treasuries à maturité constante 10 ans (H.15).",
+  "start": "2021-06-01",
+  "entity": "ust2y"
+ },
+ {
+  "id": "DFEDTARU",
+  "expected_title": "Federal Funds Target Range - Upper Limit",
+  "unit": "%",
+  "label": "Fed funds, borne haute",
+  "definition": "Borne supérieure de la fourchette cible du taux des fonds fédéraux fixée par le FOMC.",
+  "start": "2021-06-01",
+  "entity": "fed"
+ },
+ {
+  "id": "DFEDTARL",
+  "expected_title": "Federal Funds Target Range - Lower Limit",
+  "unit": "%",
+  "label": "Fed funds, borne basse",
+  "definition": "Borne inférieure de la fourchette cible du taux des fonds fédéraux fixée par le FOMC.",
+  "start": "2021-06-01",
+  "entity": "fed"
+ },
+ {
+  "id": "DPSACBW027SBOG",
+  "expected_title": "Deposits, All Commercial Banks",
+  "unit": "Md$",
+  "label": "Dépôts, banques commerciales US",
+  "definition": "Dépôts de toutes les banques commerciales domestiques, données hebdomadaires désaisonnalisées (H.8), en milliards de dollars. Série révisée.",
+  "start": "2021-06-01",
+  "entity": "bank-run"
+ },
+ {
+  "id": "WLCFLPCL",
+  "expected_title": "Assets: Liquidity and Credit Facilities: Loans: Primary Credit: Wednesday Level",
+  "unit": "M$",
+  "label": "Discount window (primary credit)",
+  "definition": "Encours des prêts primary credit du guichet d'escompte de la Fed, niveau du mercredi (H.4.1), en millions de dollars.",
+  "start": "2022-06-01",
+  "entity": "fed"
+ },
+ {
+  "id": "H41RESPPALDKNWW",
+  "expected_title": "Assets: Liquidity and Credit Facilities: Loans: Bank Term Funding Program, Net: Wednesday Level",
+  "unit": "M$",
+  "label": "BTFP, encours",
+  "definition": "Encours net des prêts du Bank Term Funding Program, niveau du mercredi (H.4.1), en millions de dollars.",
+  "start": "2022-06-01",
+  "entity": "fed"
+ },
+ {
+  "id": "CPIAUCSL",
+  "expected_title": "Consumer Price Index for All Urban Consumers: All Items in U.S. City Average",
+  "unit": "indice",
+  "label": "Indice des prix à la consommation (CPI)",
+  "definition": "Indice des prix à la consommation, tous ménages urbains, tous postes, désaisonnalisé (BLS), base 1982-84 = 100. Série révisée.",
+  "start": "2024-01-01",
+  "entity": "fed"
+ },
+ {
+  "id": "PCEPILFE",
+  "expected_title": "Personal Consumption Expenditures Excluding Food and Energy (Chain-Type Price Index)",
+  "unit": "indice",
+  "label": "Prix PCE hors alimentation et énergie",
+  "definition": "Indice de prix des dépenses de consommation des ménages, hors alimentation et énergie (BEA), base 2017 = 100. Mesure d'inflation suivie par la Fed. Série révisée.",
+  "start": "2024-01-01",
+  "entity": "fed"
+ },
+ {
+  "id": "UNRATE",
+  "expected_title": "Unemployment Rate",
+  "unit": "%",
+  "label": "Taux de chômage",
+  "definition": "Taux de chômage, 16 ans et plus, désaisonnalisé (BLS, enquête auprès des ménages).",
+  "start": "2024-01-01",
+  "entity": "fed"
+ },
+ {
+  "id": "PAYEMS",
+  "expected_title": "All Employees, Total Nonfarm",
+  "unit": "milliers",
+  "label": "Emploi salarié non agricole",
+  "definition": "Nombre de salariés non agricoles, en milliers, désaisonnalisé (BLS, enquête auprès des entreprises). Série fortement révisée.",
+  "start": "2024-01-01",
+  "entity": "fed"
+ }
+]

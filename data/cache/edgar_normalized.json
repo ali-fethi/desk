@@ -1,0 +1,375 @@
+{
+ "companies": {
+  "0000719739": {
+   "name": "SVB FINANCIAL GROUP",
+   "cik": "0000719739",
+   "tickers": [],
+   "submissions_provenance": {
+    "url": "https://data.sec.gov/submissions/CIK0000719739.json",
+    "retrieved_at": "2026-11-11T11:53:29Z",
+    "http_status": 200,
+    "content_type": "application/json",
+    "sha256": "62d0ac49636f4f618d5479f3aeb5560aa4311abff4e096c1cb9092851a565ad0",
+    "bytes": 165308
+   },
+   "companyfacts_provenance": {
+    "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000719739.json",
+    "retrieved_at": "2026-11-11T11:53:47Z",
+    "http_status": 200,
+    "content_type": "application/json",
+    "sha256": "2b1278480cfaa1439509ba399dcff93565427be053b9b9f43e4c27f581a15c31",
+    "bytes": 4282477
+   },
+   "submissions_key": "submissions.json",
+   "companyfacts_key": "companyfacts.json"
+  },
+  "0001341439": {
+   "name": "ORACLE CORP",
+   "cik": "0001341439",
+   "tickers": [
+    "ORCL",
+    "ORCL-PD"
+   ],
+   "submissions_provenance": {
+    "url": "https://data.sec.gov/submissions/CIK0001341439.json",
+    "retrieved_at": "2026-11-12T11:59:01Z",
+    "http_status": 200,
+    "content_type": "application/json",
+    "sha256": "5364c4ec08e6aca1823b81257780b0b69290fe38e98ab9f48ca7268d0b4d14dc",
+    "bytes": 158530
+   },
+   "companyfacts_provenance": {
+    "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001341439.json",
+    "retrieved_at": "2026-11-12T11:59:02Z",
+    "http_status": 200,
+    "content_type": "application/json",
+    "sha256": "fe93b258bc0ba8f3076ddebb5d8bb91c46deaa1f7b06d2ff2e3eaed85fee8a63",
+    "bytes": 3964639
+   },
+   "submissions_key": "submissions_0001341439.json",
+   "companyfacts_key": "companyfacts_0001341439.json"
+  }
+ },
+ "filings": [
+  {
+   "id": "10k-2022",
+   "accession": "0000719739-23-000021",
+   "form": "10-K",
+   "title": "SVB Financial Group \u2014 Rapport annuel 2022 (10-K)",
+   "docs": [
+    "primary"
+   ],
+   "cik": "0000719739",
+   "filingDate": "2023-02-24",
+   "acceptanceDateTime": "2023-02-24T21:43:08.000Z",
+   "items": "",
+   "reportDate": "2022-12-31",
+   "index_url": "https://www.sec.gov/Archives/edgar/data/719739/000071973923000021/0000719739-23-000021-index.htm",
+   "documents": [
+    {
+     "role": "primary",
+     "filename": "sivb-20221231.htm",
+     "provenance": {
+      "url": "https://www.sec.gov/Archives/edgar/data/719739/000071973923000021/sivb-20221231.htm",
+      "retrieved_at": "2026-11-11T11:53:37Z",
+      "http_status": 200,
+      "content_type": "text/html",
+      "sha256": "96584263cd40e56f310fb3f6d0d8c5042ec56b16010b59afc15dde5c2491bfbf",
+      "bytes": 9797349
+     },
+     "cache_key": "000071973923000021_sivb-20221231.htm"
+    }
+   ]
+  },
+  {
+   "id": "8k-2023-03-08",
+   "accession": "0001193125-23-064680",
+   "form": "8-K",
+   "title": "SVB \u2014 8-K du 8 mars 2023 (strategic actions, mid-quarter update)",
+   "docs": [
+    "primary",
+    "EX-99.1",
+    "EX-99.2",
+    "EX-99.3"
+   ],
+   "cik": "0000719739",
+   "filingDate": "2023-03-08",
+   "acceptanceDateTime": "2023-03-08T22:16:05.000Z",
+   "items": "7.01,9.01",
+   "reportDate": "2023-03-08",
+   "index_url": "https://www.sec.gov/Archives/edgar/data/719739/000119312523064680/0001193125-23-064680-index.htm",
+   "documents": [
+    {
+     "role": "primary",
+     "filename": "d430920d8k.htm",
+     "provenance": {
+      "url": "https://www.sec.gov/Archives/edgar/data/719739/000119312523064680/d430920d8k.htm",
+      "retrieved_at": "2026-11-11T11:53:41Z",
+      "http_status": 200,
+      "content_type": "text/html",
+      "sha256": "415c73b9d42d669dcb912b2e443ae134056591620097be004fc8eabb3edce677",
+      "bytes": 32548
+     },
+     "cache_key": "000119312523064680_d430920d8k.htm"
+    },
+    {
+     "role": "EX-99.1",
+     "filename": "d430920dex991.htm",
+     "provenance": {
+      "url": "https://www.sec.gov/Archives/edgar/data/719739/000119312523064680/d430920dex991.htm",
+      "retrieved_at": "2026-11-11T11:53:41Z",
+      "http_status": 200,
+      "content_type": "text/html",
+      "sha256": "8a7602b1fdbd767ca16b5279569699b7ab76d216caef7c1c4ce2203b87362723",
+      "bytes": 9152
+     },
+     "cache_key": "000119312523064680_d430920dex991.htm"
+    },
+    {
+     "role": "EX-99.2",
+     "filename": "d430920dex992.htm",
+     "provenance": {
+      "url": "https://www.sec.gov/Archives/edgar/data/719739/000119312523064680/d430920dex992.htm",
+      "retrieved_at": "2026-11-11T11:53:42Z",
+      "http_status": 200,
+      "content_type": "text/html",
+      "sha256": "30753ad53c30b1a362700b9fbea91d915f331b87babfa1542c0591e2dba88243",
+      "bytes": 56874
+     },
+     "cache_key": "000119312523064680_d430920dex992.htm"
+    },
+    {
+     "role": "EX-99.3",
+     "filename": "d430920dex993.htm",
+     "provenance": {
+      "url": "https://www.sec.gov/Archives/edgar/data/719739/000119312523064680/d430920dex993.htm",
+      "retrieved_at": "2026-11-11T11:53:42Z",
+      "http_status": 200,
+      "content_type": "text/html",
+      "sha256": "0a5fad80f583c1a0f7aba192b9d6513c9a727a0a227bf7b18b9ac48f45506b22",
+      "bytes": 25497
+     },
+     "cache_key": "000119312523064680_d430920dex993.htm"
+    }
+   ]
+  },
+  {
+   "id": "8k-2023-03-10",
+   "accession": "0001193125-23-067777",
+   "form": "8-K",
+   "title": "SVB \u2014 8-K du 10 mars 2023 (mise sous administration de la banque)",
+   "docs": [
+    "primary"
+   ],
+   "cik": "0000719739",
+   "filingDate": "2023-03-10",
+   "acceptanceDateTime": "2023-03-10T22:23:03.000Z",
+   "items": "1.03,8.01",
+   "reportDate": "2023-03-10",
+   "index_url": "https://www.sec.gov/Archives/edgar/data/719739/000119312523067777/0001193125-23-067777-index.htm",
+   "documents": [
+    {
+     "role": "primary",
+     "filename": "d450664d8k.htm",
+     "provenance": {
+      "url": "https://www.sec.gov/Archives/edgar/data/719739/000119312523067777/d450664d8k.htm",
+      "retrieved_at": "2026-11-11T11:53:44Z",
+      "http_status": 200,
+      "content_type": "text/html",
+      "sha256": "abd260e93d1e842c52932e9acc0688a72b3b808416e0715e8dfc893e09199c26",
+      "bytes": 24712
+     },
+     "cache_key": "000119312523067777_d450664d8k.htm"
+    }
+   ]
+  },
+  {
+   "id": "8k-2023-03-17",
+   "accession": "0001193125-23-073665",
+   "form": "8-K",
+   "title": "SVB Financial Group \u2014 8-K du 17 mars 2023 (Chapter 11)",
+   "docs": [
+    "primary"
+   ],
+   "cik": "0000719739",
+   "filingDate": "2023-03-17",
+   "acceptanceDateTime": "2023-03-17T17:46:56.000Z",
+   "items": "1.03,3.01,5.02,9.01",
+   "reportDate": "2023-03-16",
+   "index_url": "https://www.sec.gov/Archives/edgar/data/719739/000119312523073665/0001193125-23-073665-index.htm",
+   "documents": [
+    {
+     "role": "primary",
+     "filename": "d485308d8k.htm",
+     "provenance": {
+      "url": "https://www.sec.gov/Archives/edgar/data/719739/000119312523073665/d485308d8k.htm",
+      "retrieved_at": "2026-11-11T11:53:46Z",
+      "http_status": 200,
+      "content_type": "text/html",
+      "sha256": "57fd0899b144daa4b4342bd20b166745342596872fe9fb094b88208c6fe2358f",
+      "bytes": 33358
+     },
+     "cache_key": "000119312523073665_d485308d8k.htm"
+    }
+   ]
+  },
+  {
+   "id": "orcl-424b5-prelim",
+   "cik": "0001341439",
+   "accession": "0001193125-26-442729",
+   "form": "424B5",
+   "title": "Oracle \u2014 Prospectus pr\u00e9liminaire, offre d'actions (2 nov. 2026)",
+   "docs": [
+    "primary"
+   ],
+   "filingDate": "2026-11-02",
+   "acceptanceDateTime": "2026-11-02T13:16:06.000Z",
+   "items": "",
+   "reportDate": "",
+   "index_url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526442729/0001193125-26-442729-index.htm",
+   "documents": [
+    {
+     "role": "primary",
+     "filename": "d181425d424b5.htm",
+     "provenance": {
+      "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526442729/d181425d424b5.htm",
+      "retrieved_at": "2026-11-12T11:59:03Z",
+      "http_status": 200,
+      "content_type": "text/html",
+      "sha256": "be00d15746970a6febe071167d81625c01444fc53dd77e8f3d717057f8feca51",
+      "bytes": 418539
+     },
+     "cache_key": "000119312526442729_d181425d424b5.htm"
+    }
+   ]
+  },
+  {
+   "id": "orcl-424b2-prelim",
+   "cik": "0001341439",
+   "accession": "0001193125-26-442722",
+   "form": "424B2",
+   "title": "Oracle \u2014 Prospectus pr\u00e9liminaire, obligations (2 nov. 2026)",
+   "docs": [
+    "primary"
+   ],
+   "filingDate": "2026-11-02",
+   "acceptanceDateTime": "2026-11-02T13:12:55.000Z",
+   "items": "",
+   "reportDate": "",
+   "index_url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526442722/0001193125-26-442722-index.htm",
+   "documents": [
+    {
+     "role": "primary",
+     "filename": "d181336d424b2.htm",
+     "provenance": {
+      "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526442722/d181336d424b2.htm",
+      "retrieved_at": "2026-11-12T11:59:05Z",
+      "http_status": 200,
+      "content_type": "text/html",
+      "sha256": "c54e612f16d6eae1cc7cb2472ddcd1bc011affae1c2869327db28c6b20595775",
+      "bytes": 570748
+     },
+     "cache_key": "000119312526442722_d181336d424b2.htm"
+    }
+   ]
+  },
+  {
+   "id": "orcl-424b5",
+   "cik": "0001341439",
+   "accession": "0001193125-26-445847",
+   "form": "424B5",
+   "title": "Oracle \u2014 Prospectus d\u00e9finitif, offre d'actions (4 nov. 2026)",
+   "docs": [
+    "primary"
+   ],
+   "filingDate": "2026-11-04",
+   "acceptanceDateTime": "2026-11-04T00:52:48.000Z",
+   "items": "",
+   "reportDate": "",
+   "index_url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526445847/0001193125-26-445847-index.htm",
+   "documents": [
+    {
+     "role": "primary",
+     "filename": "d181425d424b5.htm",
+     "provenance": {
+      "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526445847/d181425d424b5.htm",
+      "retrieved_at": "2026-11-12T11:59:06Z",
+      "http_status": 200,
+      "content_type": "text/html",
+      "sha256": "ccf74c9508b76abdba3be4413da44a5a6a0156a3136711a8b722531ead5ecba7",
+      "bytes": 428018
+     },
+     "cache_key": "000119312526445847_d181425d424b5.htm"
+    }
+   ]
+  },
+  {
+   "id": "orcl-424b2",
+   "cik": "0001341439",
+   "accession": "0001193125-26-445846",
+   "form": "424B2",
+   "title": "Oracle \u2014 Prospectus d\u00e9finitif, obligations (4 nov. 2026)",
+   "docs": [
+    "primary"
+   ],
+   "filingDate": "2026-11-04",
+   "acceptanceDateTime": "2026-11-04T00:50:21.000Z",
+   "items": "",
+   "reportDate": "",
+   "index_url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526445846/0001193125-26-445846-index.htm",
+   "documents": [
+    {
+     "role": "primary",
+     "filename": "d181336d424b2.htm",
+     "provenance": {
+      "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526445846/d181336d424b2.htm",
+      "retrieved_at": "2026-11-12T11:59:07Z",
+      "http_status": 200,
+      "content_type": "text/html",
+      "sha256": "b85073c0b415e97dad42299e38e940645e9f3ad7139f421d405d71f0ab5217f7",
+      "bytes": 511030
+     },
+     "cache_key": "000119312526445846_d181336d424b2.htm"
+    }
+   ]
+  },
+  {
+   "id": "orcl-fwp",
+   "cik": "0001341439",
+   "accession": "0001193125-26-443918",
+   "form": "FWP",
+   "title": "Oracle \u2014 Free writing prospectus, termes des obligations (2026)",
+   "docs": [
+    "primary"
+   ],
+   "filingDate": "2026-11-02",
+   "acceptanceDateTime": "2026-11-02T22:28:31.000Z",
+   "items": "",
+   "reportDate": "",
+   "index_url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526443918/0001193125-26-443918-index.htm",
+   "documents": [
+    {
+     "role": "primary",
+     "filename": "d87441dfwp.htm",
+     "provenance": {
+      "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526443918/d87441dfwp.htm",
+      "retrieved_at": "2026-11-12T11:59:28Z",
+      "http_status": 200,
+      "content_type": "text/html",
+      "sha256": "4594040befbad7649b951dd84975ebb0240264170deeefe571faa9cd4a93f69a",
+      "bytes": 65161
+     },
+     "cache_key": "000119312526443918_d87441dfwp.htm"
+    }
+   ]
+  }
+ ],
+ "companyfacts_provenance": {
+  "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000719739.json",
+  "retrieved_at": "2026-11-11T11:53:47Z",
+  "http_status": 200,
+  "content_type": "application/json",
+  "sha256": "2b1278480cfaa1439509ba399dcff93565427be053b9b9f43e4c27f581a15c31",
+  "bytes": 4282477
+ }
+}

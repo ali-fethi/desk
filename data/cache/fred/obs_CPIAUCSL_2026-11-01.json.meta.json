@@ -1,0 +1,8 @@
+{
+  "url": "https://api.stlouisfed.org/fred/series/observations?series_id=CPIAUCSL&api_key=REDACTED&file_type=json&observation_start=2024-01-01&realtime_start=2026-11-01&realtime_end=2026-11-01",
+  "retrieved_at": "2026-11-12T12:03:17Z",
+  "http_status": 200,
+  "content_type": "application/json; charset=UTF-8",
+  "sha256": "a069248c558d3a90fac469bd0fbf809ffd538a9ee5595557aff049845cd5930b",
+  "bytes": 3503
+}

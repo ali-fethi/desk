@@ -1,0 +1,8 @@
+{
+  "url": "https://api.stlouisfed.org/fred/series/observations?series_id=UNRATE&api_key=REDACTED&file_type=json&observation_start=2024-01-01&realtime_start=2023-03-09&realtime_end=2023-03-09",
+  "retrieved_at": "2026-11-12T12:03:25Z",
+  "http_status": 200,
+  "content_type": "application/json; charset=UTF-8",
+  "sha256": "cb9208fe03aa36009bd73b3062b7bcde6c6a9770773b3d3a050b6ce4c7c15a5e",
+  "bytes": 275
+}

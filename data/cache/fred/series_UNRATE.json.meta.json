@@ -1,0 +1,8 @@
+{
+  "url": "https://api.stlouisfed.org/fred/series?series_id=UNRATE&api_key=REDACTED&file_type=json",
+  "retrieved_at": "2026-11-12T12:03:24Z",
+  "http_status": 200,
+  "content_type": "application/json; charset=UTF-8",
+  "sha256": "66f219d551e3aa916dd2b4802a1ddee9e31f59bb506395e107011ec17f236a0b",
+  "bytes": 1036
+}

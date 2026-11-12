@@ -1,0 +1,8 @@
+{
+  "url": "https://api.stlouisfed.org/fred/series/vintagedates?series_id=WLCFLPCL&api_key=REDACTED&file_type=json&realtime_start=2022-06-01&realtime_end=2026-11-10",
+  "retrieved_at": "2026-11-12T12:02:57Z",
+  "http_status": 200,
+  "content_type": "application/json; charset=UTF-8",
+  "sha256": "e123965a08865fddd24db3c21b3f831f42a8abb702f559e5f02852b07865994a",
+  "bytes": 3175
+}

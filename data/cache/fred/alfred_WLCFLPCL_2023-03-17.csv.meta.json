@@ -1,0 +1,8 @@
+{
+  "url": "https://alfred.stlouisfed.org/graph/alfredgraph.csv?id=WLCFLPCL&vintage_date=2023-03-17&cosd=2022-06-01",
+  "retrieved_at": "2026-11-11T11:52:47Z",
+  "http_status": 200,
+  "content_type": "application/csv",
+  "sha256": "82119a5d2796d5045d937aa15360763dfa407935d5010f60e7038e63d09638ac",
+  "bytes": 709
+}

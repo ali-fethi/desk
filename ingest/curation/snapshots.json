@@ -1,0 +1,58 @@
+[
+ {
+  "id": "A",
+  "label": "A — après le 10-K",
+  "cutoff": "2023-02-27T23:59:59-05:00",
+  "date": "2023-02-27",
+  "description": "Ce qui était connu juste après la publication du rapport annuel 2022 de SVB (10-K déposé le 24 février 2023)."
+ },
+ {
+  "id": "A2",
+  "label": "A′ — après l'annonce du 8 mars",
+  "cutoff": "2023-03-09T23:59:59-05:00",
+  "date": "2023-03-09",
+  "description": "Ce qui était connu après l'annonce par SVB de la vente de ses titres AFS et de sa levée de capital (8-K du 8 mars 2023)."
+ },
+ {
+  "id": "B",
+  "label": "B — après la fermeture",
+  "cutoff": "2023-03-17T23:59:59-04:00",
+  "date": "2023-03-17",
+  "description": "Ce qui était connu après la fermeture de la banque (10 mars), la déclaration conjointe et la BTFP (12 mars), le H.4.1 du 16 mars et le Chapter 11 de la holding (17 mars)."
+ },
+ {
+  "id": "F1",
+  "label": "Veille du FOMC de juillet 2026",
+  "cutoff": "2026-07-28T23:59:59-04:00",
+  "date": "2026-07-28",
+  "description": "Ce qui était connu la veille de la réunion du FOMC des 28-29 juillet 2026."
+ },
+ {
+  "id": "F2",
+  "label": "Soir de la hausse du 16 septembre 2026",
+  "cutoff": "2026-09-16T23:59:59-04:00",
+  "date": "2026-09-16",
+  "description": "Ce qui était connu le soir de la hausse de 25 pb décidée par le FOMC le 16 septembre 2026."
+ },
+ {
+  "id": "O1",
+  "label": "Avant l'émission d'Oracle",
+  "cutoff": "2026-11-01T23:59:59-05:00",
+  "date": "2026-11-01",
+  "description": "Ce qui était connu avant l'annonce de l'émission d'actions et d'obligations d'Oracle (prospectus préliminaires du 2 novembre 2026)."
+ },
+ {
+  "id": "O2",
+  "label": "Après le pricing d'Oracle",
+  "cutoff": "2026-11-04T23:59:59-05:00",
+  "date": "2026-11-04",
+  "description": "Ce qui était connu après le pricing des obligations (2 novembre) et des actions (3 novembre), prospectus définitifs du 4 novembre 2026."
+ },
+ {
+  "id": "F3",
+  "label": "Après les données d'octobre 2026",
+  "cutoff": "2026-11-10T23:59:59-05:00",
+  "date": "2026-11-10",
+  "description": "Ce qui était connu le 10 novembre 2026, après le maintien du 28 octobre et les données de l'emploi d'octobre."
+ }
+]

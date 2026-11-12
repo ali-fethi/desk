@@ -1,0 +1,91 @@
+[
+ {
+  "id": "10k-2022",
+  "accession": "0000719739-23-000021",
+  "form": "10-K",
+  "title": "SVB Financial Group — Rapport annuel 2022 (10-K)",
+  "docs": [
+   "primary"
+  ]
+ },
+ {
+  "id": "8k-2023-03-08",
+  "accession": "0001193125-23-064680",
+  "form": "8-K",
+  "title": "SVB — 8-K du 8 mars 2023 (strategic actions, mid-quarter update)",
+  "docs": [
+   "primary",
+   "EX-99.1",
+   "EX-99.2",
+   "EX-99.3"
+  ]
+ },
+ {
+  "id": "8k-2023-03-10",
+  "accession": "0001193125-23-067777",
+  "form": "8-K",
+  "title": "SVB — 8-K du 10 mars 2023 (mise sous administration de la banque)",
+  "docs": [
+   "primary"
+  ]
+ },
+ {
+  "id": "8k-2023-03-17",
+  "accession": "0001193125-23-073665",
+  "form": "8-K",
+  "title": "SVB Financial Group — 8-K du 17 mars 2023 (Chapter 11)",
+  "docs": [
+   "primary"
+  ]
+ },
+ {
+  "id": "orcl-424b5-prelim",
+  "cik": "0001341439",
+  "accession": "0001193125-26-442729",
+  "form": "424B5",
+  "title": "Oracle — Prospectus préliminaire, offre d'actions (2 nov. 2026)",
+  "docs": [
+   "primary"
+  ]
+ },
+ {
+  "id": "orcl-424b2-prelim",
+  "cik": "0001341439",
+  "accession": "0001193125-26-442722",
+  "form": "424B2",
+  "title": "Oracle — Prospectus préliminaire, obligations (2 nov. 2026)",
+  "docs": [
+   "primary"
+  ]
+ },
+ {
+  "id": "orcl-424b5",
+  "cik": "0001341439",
+  "accession": "0001193125-26-445847",
+  "form": "424B5",
+  "title": "Oracle — Prospectus définitif, offre d'actions (4 nov. 2026)",
+  "docs": [
+   "primary"
+  ]
+ },
+ {
+  "id": "orcl-424b2",
+  "cik": "0001341439",
+  "accession": "0001193125-26-445846",
+  "form": "424B2",
+  "title": "Oracle — Prospectus définitif, obligations (4 nov. 2026)",
+  "docs": [
+   "primary"
+  ]
+ },
+ {
+  "id": "orcl-fwp",
+  "cik": "0001341439",
+  "accession": "0001193125-26-443918",
+  "form": "FWP",
+  "title": "Oracle — Free writing prospectus, termes des obligations (2026)",
+  "docs": [
+   "primary"
+  ]
+ }
+]

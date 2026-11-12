@@ -1,0 +1,8 @@
+{
+  "url": "https://api.stlouisfed.org/fred/series/observations?series_id=DGS2&api_key=REDACTED&file_type=json&observation_start=2021-06-01&realtime_start=2023-02-27&realtime_end=2023-02-27",
+  "retrieved_at": "2026-11-11T12:44:43Z",
+  "http_status": 200,
+  "content_type": "application/json; charset=UTF-8",
+  "sha256": "778ba112b1c19f5c824e75507b8402a084ccaa6938d6821a451ce4bcc69cee22",
+  "bytes": 43346
+}

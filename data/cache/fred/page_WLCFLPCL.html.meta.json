@@ -1,0 +1,8 @@
+{
+  "url": "https://fred.stlouisfed.org/series/WLCFLPCL",
+  "retrieved_at": "2026-11-11T11:52:45Z",
+  "http_status": 200,
+  "content_type": "text/html; charset=UTF-8",
+  "sha256": "73defacd57ee694a6413983fb306db4101ae0f396c25cf90c04df25b70fb3dec",
+  "bytes": 78529
+}

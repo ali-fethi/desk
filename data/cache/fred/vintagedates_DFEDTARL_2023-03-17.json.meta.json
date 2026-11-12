@@ -1,0 +1,8 @@
+{
+  "url": "https://api.stlouisfed.org/fred/series/vintagedates?series_id=DFEDTARL&api_key=REDACTED&file_type=json&realtime_start=2021-06-01&realtime_end=2023-03-17",
+  "retrieved_at": "2026-11-11T12:46:07Z",
+  "http_status": 200,
+  "content_type": "application/json; charset=UTF-8",
+  "sha256": "ed4a469f689d8083f06f6d3a96bdf505ffe6605fa2410eb4807df563cd08fd65",
+  "bytes": 8661
+}

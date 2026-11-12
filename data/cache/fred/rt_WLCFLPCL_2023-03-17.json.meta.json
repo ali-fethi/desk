@@ -1,0 +1,8 @@
+{
+  "url": "https://api.stlouisfed.org/fred/series/observations?series_id=WLCFLPCL&api_key=REDACTED&file_type=json&observation_start=2022-06-01&realtime_start=2022-06-02&realtime_end=2023-03-17",
+  "retrieved_at": "2026-11-11T12:46:35Z",
+  "http_status": 200,
+  "content_type": "application/json; charset=UTF-8",
+  "sha256": "a9f771b7683e56997fe254cbf729c9247ae6bd0c8e711e82a4c3a616d7f8115d",
+  "bytes": 4351
+}

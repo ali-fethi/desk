@@ -1,0 +1,8 @@
+{
+  "url": "https://api.stlouisfed.org/fred/series?series_id=DGS2&api_key=REDACTED&file_type=json",
+  "retrieved_at": "2026-11-11T12:44:42Z",
+  "http_status": 200,
+  "content_type": "application/json; charset=UTF-8",
+  "sha256": "ce0a95097040d9efebeacf3e083c942c482d2965a02115a22f5a1b9c8f54b92c",
+  "bytes": 1076
+}

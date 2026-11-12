@@ -1,0 +1,8 @@
+{
+  "url": "https://api.stlouisfed.org/fred/series/observations?series_id=PCEPILFE&api_key=REDACTED&file_type=json&observation_start=2024-01-01&realtime_start=2024-01-26&realtime_end=2026-11-10",
+  "retrieved_at": "2026-11-12T12:03:24Z",
+  "http_status": 200,
+  "content_type": "application/json; charset=UTF-8",
+  "sha256": "da0726843e74099b8516b96b9c8940ada39e11ae2df1c3a427f525d78c5c9685",
+  "bytes": 16920
+}

@@ -1,0 +1,8 @@
+{
+  "url": "https://api.stlouisfed.org/fred/series?series_id=PAYEMS&api_key=REDACTED&file_type=json",
+  "retrieved_at": "2026-11-12T12:03:30Z",
+  "http_status": 200,
+  "content_type": "application/json; charset=UTF-8",
+  "sha256": "f16617a056daf7e48b49d27715541b632c688bfa23a7c7984b8118a42a0b1bad",
+  "bytes": 2179
+}

@@ -1,0 +1,17 @@
+# secrets et configuration locale
+.env
+.env.*
+!.env.example
+# environnements et dépendances
+.venv/
+web/node_modules/
+web/dist/
+web/.vite/
+# mémoire personnelle (notes, positions, dossiers, conversations)
+data/memory/
+# artefacts
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+*.log

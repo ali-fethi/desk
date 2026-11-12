@@ -1,0 +1,8 @@
+{
+  "url": "https://api.stlouisfed.org/fred/series/vintagedates?series_id=H41RESPPALDKNWW&api_key=REDACTED&file_type=json&realtime_start=2022-06-01&realtime_end=2023-03-17",
+  "retrieved_at": "2026-11-11T12:46:09Z",
+  "http_status": 200,
+  "content_type": "application/json; charset=UTF-8",
+  "sha256": "df63502f4d6ab661f899964fb8c465133cd29ee4a27e842c1e3966a36990f57d",
+  "bytes": 170
+}

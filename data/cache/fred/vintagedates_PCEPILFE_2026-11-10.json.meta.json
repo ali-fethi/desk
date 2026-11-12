@@ -1,0 +1,8 @@
+{
+  "url": "https://api.stlouisfed.org/fred/series/vintagedates?series_id=PCEPILFE&api_key=REDACTED&file_type=json&realtime_start=2024-01-01&realtime_end=2026-11-10",
+  "retrieved_at": "2026-11-12T12:03:23Z",
+  "http_status": 200,
+  "content_type": "application/json; charset=UTF-8",
+  "sha256": "ac73f1692958df40cadd9a2bd6f5787de5f550a0ecd62d5f501bc7dc5596c1f9",
+  "bytes": 600
+}

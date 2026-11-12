@@ -1,0 +1,8 @@
+{
+  "url": "https://alfred.stlouisfed.org/graph/alfredgraph.csv?id=DPSACBW027SBOG&vintage_date=2023-03-09&cosd=2021-06-01",
+  "retrieved_at": "2026-11-11T11:52:44Z",
+  "http_status": 200,
+  "content_type": "application/csv",
+  "sha256": "a7ac27da4edb5c479692b71427ed2557602497908809ea2aec6494b38c09d402",
+  "bytes": 2043
+}

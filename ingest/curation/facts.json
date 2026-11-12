@@ -1,0 +1,1644 @@
+{
+ "_doc": "Faits extraits. Chaque fait est retrouvé par script dans son document source (block_regex localise le paragraphe ou la ligne, value_regex capture la valeur). Si xbrl est indiqué, la valeur est recoupée avec le fait XBRL du même dépôt. Les faits 'xbrl' sont lus dans l'API companyfacts de la SEC. Les faits 'calc' sont calculés par script à partir d'autres faits.",
+ "doc_facts": [
+  {
+   "id": "k_htm_duration",
+   "source": "10k-2022",
+   "label": "Duration moyenne pondérée, portefeuille HTM",
+   "unit": "ans",
+   "entities": [
+    "svb",
+    "duration",
+    "htm-afs"
+   ],
+   "block_regex": "weighted-average duration of our HTM securities portfolio",
+   "value_regex": "HTM securities portfolio was ([\\d.]+) years at December 31, 2022",
+   "period": "31/12/2022",
+   "definition": "Duration moyenne pondérée estimée du portefeuille de titres détenus jusqu'à l'échéance (HTM), telle que publiée par SVB (estimation du management, intègre les hypothèses de remboursement anticipé des MBS)."
+  },
+  {
+   "id": "k_afs_duration",
+   "source": "10k-2022",
+   "label": "Duration moyenne pondérée, portefeuille AFS",
+   "unit": "ans",
+   "entities": [
+    "svb",
+    "duration",
+    "htm-afs"
+   ],
+   "block_regex": "weighted-average duration of our AFS securities portfolio",
+   "value_regex": "duration of our AFS securities portfolio was ([\\d.]+) years at December 31, 2022",
+   "period": "31/12/2022",
+   "definition": "Duration moyenne pondérée estimée du portefeuille de titres disponibles à la vente (AFS), hors effet des swaps de couverture de juste valeur."
+  },
+  {
+   "id": "k_total_duration",
+   "source": "10k-2022",
+   "label": "Duration moyenne pondérée, portefeuille obligataire total",
+   "unit": "ans",
+   "entities": [
+    "svb",
+    "duration"
+   ],
+   "block_regex": "Portfolio duration is a standard measure",
+   "value_regex": "fixed income investment securities portfolio was ([\\d.]+) and [\\d.]+ years",
+   "period": "31/12/2022",
+   "definition": "Duration moyenne pondérée estimée de l'ensemble du portefeuille de titres à revenu fixe (HTM + AFS), hors swaps."
+  },
+  {
+   "id": "k_cet1_ratio",
+   "source": "10k-2022",
+   "label": "Ratio CET1, SVB Financial Group",
+   "unit": "%",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "block_regex": "CET1 risk-based capital ratio of",
+   "value_regex": "CET1 risk-based capital ratio of ([\\d.]+)%",
+   "period": "31/12/2022",
+   "definition": "Common Equity Tier 1 rapporté aux actifs pondérés par les risques, au niveau de la holding SVB Financial Group."
+  },
+  {
+   "id": "k_cet1_ratio_bank",
+   "source": "10k-2022",
+   "label": "Ratio CET1, Silicon Valley Bank (banque)",
+   "unit": "%",
+   "entities": [
+    "svb"
+   ],
+   "block_regex": "CET1 risk-based capital ratio of",
+   "value_regex": "CET1 risk-based capital ratio of [\\d.]+% and ([\\d.]+)",
+   "period": "31/12/2022",
+   "definition": "Common Equity Tier 1 rapporté aux actifs pondérés par les risques, au niveau de la banque Silicon Valley Bank."
+  },
+  {
+   "id": "k_cet1_capital",
+   "source": "10k-2022",
+   "label": "CET1 capital, SVB Financial Group",
+   "unit": "M$",
+   "entities": [
+    "svb"
+   ],
+   "row_regex": "^CET1 Capital \\|",
+   "col": 1,
+   "period": "31/12/2022",
+   "definition": "Montant de fonds propres Common Equity Tier 1 de la holding, après ajustements et déductions réglementaires (tableau Capital, Item 7)."
+  },
+  {
+   "id": "k_cet1_adjustments",
+   "source": "10k-2022",
+   "label": "Ajustements et déductions du CET1, SVB Financial Group",
+   "unit": "M$",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "row_regex": "^Total adjustments and deductions from CET1 capital \\|",
+   "col": 1,
+   "period": "31/12/2022",
+   "definition": "Total des ajustements et déductions réglementaires appliqués au CET1 de la holding (valeur négative entre parenthèses dans le document = réduction)."
+  },
+  {
+   "id": "k_htm_fv",
+   "source": "10k-2022",
+   "label": "Titres HTM, juste valeur (bilan)",
+   "unit": "M$",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "row_regex": "^Held-to-maturity securities, at amortized cost",
+   "value_regex": "fair value of \\$ ([\\d,]+) and",
+   "period": "31/12/2022",
+   "xbrl": "HeldToMaturitySecuritiesFairValue",
+   "definition": "Juste valeur des titres HTM, indiquée entre parenthèses au bilan consolidé (les HTM sont comptabilisés au coût amorti)."
+  },
+  {
+   "id": "k_htm_carrying",
+   "source": "10k-2022",
+   "label": "Titres HTM, valeur nette au bilan (après provision pour pertes de crédit)",
+   "unit": "M$",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "row_regex": "^Held-to-maturity securities, at amortized cost",
+   "col": 1,
+   "period": "31/12/2022",
+   "definition": "Valeur des titres HTM inscrite au bilan consolidé : coût amorti brut diminué de la provision pour pertes de crédit."
+  },
+  {
+   "id": "k_afs_fv",
+   "source": "10k-2022",
+   "label": "Titres AFS, juste valeur (bilan)",
+   "unit": "M$",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "row_regex": "^Available-for-sale securities, at fair value",
+   "col": 1,
+   "period": "31/12/2022",
+   "xbrl": "AvailableForSaleSecuritiesDebtSecurities",
+   "definition": "Titres disponibles à la vente, comptabilisés à la juste valeur au bilan consolidé."
+  },
+  {
+   "id": "k_afs_cost",
+   "source": "10k-2022",
+   "label": "Titres AFS, coût amorti",
+   "unit": "M$",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "row_regex": "^Available-for-sale securities, at fair value",
+   "value_regex": "cost of \\$ ([\\d,]+) and",
+   "period": "31/12/2022",
+   "xbrl": "AvailableForSaleDebtSecuritiesAmortizedCostBasis",
+   "definition": "Coût amorti des titres AFS, indiqué entre parenthèses au bilan consolidé."
+  },
+  {
+   "id": "k_deposits",
+   "source": "10k-2022",
+   "label": "Dépôts totaux, SVB Financial Group (consolidé)",
+   "unit": "M$",
+   "entities": [
+    "svb",
+    "bank-run",
+    "deposit-beta"
+   ],
+   "row_regex": "^Total deposits \\| 173",
+   "col": 1,
+   "period": "31/12/2022",
+   "xbrl": "Deposits",
+   "definition": "Total des dépôts au bilan consolidé de la holding SVB Financial Group."
+  },
+  {
+   "id": "k_equity",
+   "source": "10k-2022",
+   "label": "Capitaux propres part du groupe, SVB Financial Group",
+   "unit": "M$",
+   "entities": [
+    "svb"
+   ],
+   "row_regex": "^Total SVBFG stockholders. equity \\|",
+   "col": 1,
+   "period": "31/12/2022",
+   "xbrl": "StockholdersEquity",
+   "definition": "Total des capitaux propres attribuables aux actionnaires de SVB Financial Group (hors intérêts minoritaires)."
+  },
+  {
+   "id": "k_total_assets",
+   "source": "10k-2022",
+   "label": "Total de l'actif, SVB Financial Group",
+   "unit": "M$",
+   "entities": [
+    "svb"
+   ],
+   "row_regex": "^Total assets \\| 211,793",
+   "col": 1,
+   "period": "31/12/2022",
+   "xbrl": "Assets",
+   "definition": "Total de l'actif au bilan consolidé de la holding."
+  },
+  {
+   "id": "k_uninsured_us",
+   "source": "10k-2022",
+   "label": "Dépôts non assurés estimés (bureaux US, au-delà du plafond FDIC)",
+   "unit": "Md$",
+   "entities": [
+    "svb",
+    "bank-run"
+   ],
+   "block_regex": "estimated uninsured deposits in U.S. offices",
+   "value_regex": "exceed the FDIC insurance limit were \\$([\\d.]+) billion",
+   "period": "31/12/2022",
+   "definition": "Montant estimé des dépôts dans les bureaux américains excédant le plafond d'assurance de la FDIC (estimation publiée par SVB)."
+  },
+  {
+   "id": "k_foreign_uninsured",
+   "source": "10k-2022",
+   "label": "Dépôts étrangers non couverts par une assurance fédérale ou d'État US",
+   "unit": "Md$",
+   "entities": [
+    "svb",
+    "bank-run"
+   ],
+   "block_regex": "estimated uninsured deposits in U.S. offices",
+   "value_regex": "foreign deposits of \\$([\\d.]+) billion",
+   "period": "31/12/2022",
+   "definition": "Dépôts étrangers non soumis à un régime d'assurance des dépôts fédéral ou d'État américain."
+  },
+  {
+   "id": "k_deposit_beta_assumption",
+   "source": "10k-2022",
+   "label": "Hypothèse de répercussion des taux sur les dépôts rémunérés (deposit beta) utilisée par SVB",
+   "unit": "%",
+   "entities": [
+    "svb",
+    "deposit-beta"
+   ],
+   "block_regex": "commonly referred to as deposit beta",
+   "value_regex": "deposit products of approximately ([\\d.]+) percent",
+   "period": "31/12/2022",
+   "definition": "Hypothèse de répricing des dépôts rémunérés retenue par SVB dans ses simulations de NII à 12 mois (paramètre de modèle du management, pas une observation)."
+  },
+  {
+   "id": "k_nii_plus200",
+   "source": "10k-2022",
+   "label": "Sensibilité du NII à 12 mois, choc +200 pb",
+   "unit": "%",
+   "entities": [
+    "svb",
+    "deposit-beta"
+   ],
+   "row_regex": "^\\+200 \\|",
+   "col": 1,
+   "period": "31/12/2022",
+   "definition": "Variation estimée en % du NII projeté à 12 mois pour un choc parallèle instantané et durable de +200 pb (simulation du management)."
+  },
+  {
+   "id": "k_nii_minus200",
+   "source": "10k-2022",
+   "label": "Sensibilité du NII à 12 mois, choc −200 pb",
+   "unit": "%",
+   "entities": [
+    "svb",
+    "deposit-beta"
+   ],
+   "row_regex": "^-200 \\|",
+   "col": 1,
+   "period": "31/12/2022",
+   "definition": "Variation estimée en % du NII projeté à 12 mois pour un choc parallèle de −200 pb (simulation du management ; valeur négative entre parenthèses)."
+  },
+  {
+   "id": "e_afs_sold",
+   "source": "8k-2023-03-08:EX-99.1",
+   "label": "Titres AFS vendus par SVB",
+   "unit": "Md$",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "block_regex": "SVB sold approximately",
+   "value_regex": "SVB sold approximately \\$([\\d.]+) billion of securities",
+   "period": "mars 2023",
+   "definition": "Montant approximatif des titres AFS vendus, annoncé par SVB le 8 mars 2023."
+  },
+  {
+   "id": "e_afs_loss",
+   "source": "8k-2023-03-08:EX-99.1",
+   "label": "Perte après impôt sur la vente des AFS",
+   "unit": "Md$",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "block_regex": "SVB sold approximately",
+   "value_regex": "after tax loss of approximately \\$([\\d.]+) billion",
+   "period": "T1 2023",
+   "definition": "Perte après impôt annoncée, à comptabiliser au premier trimestre 2023, liée à la vente du portefeuille AFS."
+  },
+  {
+   "id": "e_raise_total",
+   "source": "8k-2023-03-08:EX-99.3",
+   "label": "Levée de capital totale visée",
+   "unit": "Md$",
+   "entities": [
+    "svb"
+   ],
+   "block_regex": "for a total raise of",
+   "value_regex": "for a total raise of \\$([\\d.]+) billion",
+   "period": "mars 2023",
+   "definition": "Montant total de la levée annoncée (offre publique d'actions et d'actions de préférence convertibles + placement privé General Atlantic)."
+  },
+  {
+   "id": "e_ga_commit",
+   "source": "8k-2023-03-08:EX-99.3",
+   "label": "Engagement de General Atlantic",
+   "unit": "M$",
+   "entities": [
+    "svb"
+   ],
+   "block_regex": "for a total raise of",
+   "value_regex": "committed to invest \\$([\\d.]+) million",
+   "period": "mars 2023",
+   "definition": "Montant que General Atlantic s'est engagé à investir aux mêmes conditions que l'offre d'actions ordinaires."
+  },
+  {
+   "id": "e_term_borrow_target",
+   "source": "8k-2023-03-08:EX-99.3",
+   "label": "Emprunts à terme visés après repositionnement",
+   "unit": "Md$",
+   "entities": [
+    "svb"
+   ],
+   "block_regex": "increase our term borrowings",
+   "value_regex": "increase our term borrowings from \\$[\\d.]+ billion to \\$([\\d.]+) billion",
+   "period": "mars 2023",
+   "definition": "Montant cible des emprunts à terme annoncé par SVB."
+  },
+  {
+   "id": "f_bank_assets",
+   "source": "fdic-pr23016",
+   "label": "Total de l'actif de Silicon Valley Bank (banque), selon la FDIC",
+   "unit": "Md$",
+   "entities": [
+    "svb",
+    "fdic"
+   ],
+   "block_regex": "As of December 31, 2022, Silicon Valley Bank had",
+   "value_regex": "approximately \\$([\\d.]+) billion in total assets",
+   "period": "31/12/2022",
+   "definition": "Total de l'actif de la banque (et non de la holding) au 31/12/2022, indiqué par la FDIC dans son communiqué de fermeture."
+  },
+  {
+   "id": "f_bank_deposits",
+   "source": "fdic-pr23016",
+   "label": "Dépôts totaux de Silicon Valley Bank (banque), selon la FDIC",
+   "unit": "Md$",
+   "entities": [
+    "svb",
+    "fdic",
+    "bank-run"
+   ],
+   "block_regex": "As of December 31, 2022, Silicon Valley Bank had",
+   "value_regex": "about \\$([\\d.]+) billion in total deposits",
+   "period": "31/12/2022",
+   "definition": "Dépôts de la banque au 31/12/2022 selon la FDIC. Périmètre banque : diffère des dépôts consolidés de la holding."
+  },
+  {
+   "id": "b_esf_backstop",
+   "source": "fed-btfp-2023-03-12",
+   "label": "Garantie du Trésor (Exchange Stabilization Fund) pour la BTFP",
+   "unit": "Md$",
+   "entities": [
+    "fed",
+    "btfp"
+   ],
+   "block_regex": "Exchange Stabilization Fund",
+   "value_regex": "up to \\$([\\d.]+) billion from the Exchange Stabilization Fund",
+   "period": "mars 2023",
+   "definition": "Montant maximal mis à disposition par le Trésor via l'ESF comme protection de la BTFP."
+  },
+  {
+   "id": "f_insurance_limit",
+   "source": "fdic-pr23016",
+   "label": "Seuil au-delà duquel la FDIC invite les clients à la contacter (plafond d'assurance)",
+   "unit": "$",
+   "entities": [
+    "fdic",
+    "bank-run"
+   ],
+   "block_regex": "Customers with accounts in excess of",
+   "value_regex": "in excess of \\$([\\d,]+)",
+   "period": "mars 2023",
+   "definition": "Montant cité par la FDIC dans son communiqué de fermeture : les clients dont les comptes dépassent ce seuil (plafond standard d'assurance) doivent la contacter."
+  },
+  {
+   "id": "k_htm_allowance",
+   "source": "10k-2022",
+   "label": "Titres HTM, provision pour pertes de crédit",
+   "unit": "M$",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "row_regex": "^Held-to-maturity securities, at amortized cost",
+   "value_regex": "net of allowance for credit losses of \\$ ([\\d,]+) and",
+   "period": "31/12/2022",
+   "definition": "Provision pour pertes de crédit attendues (CECL) déduite du coût amorti des titres HTM au bilan."
+  },
+  {
+   "id": "o_b2029_principal",
+   "label": "Oracle, obligation 2029 : montant émis",
+   "unit": "Md$",
+   "row_regex": "^Principal Amount: \\|",
+   "value_regex": "\\$([\\d,]+)",
+   "scale": 1e-09,
+   "definition": "Montant nominal de la tranche à échéance 2029.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 0
+  },
+  {
+   "id": "o_b2029_coupon",
+   "label": "Oracle, obligation 2029 : coupon",
+   "unit": "%",
+   "row_regex": "^Coupon: \\|",
+   "value_regex": "([\\d.]+)%",
+   "definition": "Taux d'intérêt nominal annuel de la tranche 2029, payé semestriellement (30/360). Ce n'est pas le rendement.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 0
+  },
+  {
+   "id": "o_b2029_price",
+   "label": "Oracle, obligation 2029 : prix d'émission",
+   "unit": "% du nominal",
+   "row_regex": "^Price to Public: \\|",
+   "value_regex": "([\\d.]+)% of the principal",
+   "definition": "Prix payé par les investisseurs à l'émission, en % du nominal, tranche 2029.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 0
+  },
+  {
+   "id": "o_b2029_tsy",
+   "label": "Oracle, obligation 2029 : rendement du Treasury de référence",
+   "unit": "%",
+   "row_regex": "^Benchmark Treasury Yield: \\|",
+   "value_regex": "([\\d.]+)%",
+   "definition": "Rendement du Treasury de référence retenu au pricing de la tranche 2029 (taux sans risque de maturité proche).",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 0
+  },
+  {
+   "id": "o_b2029_spread",
+   "label": "Oracle, obligation 2029 : spread sur le Treasury de référence",
+   "unit": "pb",
+   "row_regex": "^Spread to Benchmark Treasury: \\|",
+   "value_regex": "\\+(\\d+) basis points",
+   "definition": "Écart de rendement payé par Oracle au-dessus du Treasury de référence, tranche 2029 (prime de crédit et de liquidité).",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 0
+  },
+  {
+   "id": "o_b2029_ytm",
+   "label": "Oracle, obligation 2029 : rendement à l'échéance à l'émission",
+   "unit": "%",
+   "row_regex": "^Yield to Maturity: \\|",
+   "value_regex": "([\\d.]+)%",
+   "definition": "Rendement actuariel à l'émission, tranche 2029 : Treasury de référence + spread. Il diffère du coupon parce que le prix d'émission n'est pas exactement 100 %.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 0
+  },
+  {
+   "id": "o_b2031_principal",
+   "label": "Oracle, obligation 2031 : montant émis",
+   "unit": "Md$",
+   "row_regex": "^Principal Amount: \\|",
+   "value_regex": "\\$([\\d,]+)",
+   "scale": 1e-09,
+   "definition": "Montant nominal de la tranche à échéance 2031.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 1
+  },
+  {
+   "id": "o_b2031_coupon",
+   "label": "Oracle, obligation 2031 : coupon",
+   "unit": "%",
+   "row_regex": "^Coupon: \\|",
+   "value_regex": "([\\d.]+)%",
+   "definition": "Taux d'intérêt nominal annuel de la tranche 2031, payé semestriellement (30/360). Ce n'est pas le rendement.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 1
+  },
+  {
+   "id": "o_b2031_price",
+   "label": "Oracle, obligation 2031 : prix d'émission",
+   "unit": "% du nominal",
+   "row_regex": "^Price to Public: \\|",
+   "value_regex": "([\\d.]+)% of the principal",
+   "definition": "Prix payé par les investisseurs à l'émission, en % du nominal, tranche 2031.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 1
+  },
+  {
+   "id": "o_b2031_tsy",
+   "label": "Oracle, obligation 2031 : rendement du Treasury de référence",
+   "unit": "%",
+   "row_regex": "^Benchmark Treasury Yield: \\|",
+   "value_regex": "([\\d.]+)%",
+   "definition": "Rendement du Treasury de référence retenu au pricing de la tranche 2031 (taux sans risque de maturité proche).",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 1
+  },
+  {
+   "id": "o_b2031_spread",
+   "label": "Oracle, obligation 2031 : spread sur le Treasury de référence",
+   "unit": "pb",
+   "row_regex": "^Spread to Benchmark Treasury: \\|",
+   "value_regex": "\\+(\\d+) basis points",
+   "definition": "Écart de rendement payé par Oracle au-dessus du Treasury de référence, tranche 2031 (prime de crédit et de liquidité).",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 1
+  },
+  {
+   "id": "o_b2031_ytm",
+   "label": "Oracle, obligation 2031 : rendement à l'échéance à l'émission",
+   "unit": "%",
+   "row_regex": "^Yield to Maturity: \\|",
+   "value_regex": "([\\d.]+)%",
+   "definition": "Rendement actuariel à l'émission, tranche 2031 : Treasury de référence + spread. Il diffère du coupon parce que le prix d'émission n'est pas exactement 100 %.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 1
+  },
+  {
+   "id": "o_b2033_principal",
+   "label": "Oracle, obligation 2033 : montant émis",
+   "unit": "Md$",
+   "row_regex": "^Principal Amount: \\|",
+   "value_regex": "\\$([\\d,]+)",
+   "scale": 1e-09,
+   "definition": "Montant nominal de la tranche à échéance 2033.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 2
+  },
+  {
+   "id": "o_b2033_coupon",
+   "label": "Oracle, obligation 2033 : coupon",
+   "unit": "%",
+   "row_regex": "^Coupon: \\|",
+   "value_regex": "([\\d.]+)%",
+   "definition": "Taux d'intérêt nominal annuel de la tranche 2033, payé semestriellement (30/360). Ce n'est pas le rendement.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 2
+  },
+  {
+   "id": "o_b2033_price",
+   "label": "Oracle, obligation 2033 : prix d'émission",
+   "unit": "% du nominal",
+   "row_regex": "^Price to Public: \\|",
+   "value_regex": "([\\d.]+)% of the principal",
+   "definition": "Prix payé par les investisseurs à l'émission, en % du nominal, tranche 2033.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 2
+  },
+  {
+   "id": "o_b2033_tsy",
+   "label": "Oracle, obligation 2033 : rendement du Treasury de référence",
+   "unit": "%",
+   "row_regex": "^Benchmark Treasury Yield: \\|",
+   "value_regex": "([\\d.]+)%",
+   "definition": "Rendement du Treasury de référence retenu au pricing de la tranche 2033 (taux sans risque de maturité proche).",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 2
+  },
+  {
+   "id": "o_b2033_spread",
+   "label": "Oracle, obligation 2033 : spread sur le Treasury de référence",
+   "unit": "pb",
+   "row_regex": "^Spread to Benchmark Treasury: \\|",
+   "value_regex": "\\+(\\d+) basis points",
+   "definition": "Écart de rendement payé par Oracle au-dessus du Treasury de référence, tranche 2033 (prime de crédit et de liquidité).",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 2
+  },
+  {
+   "id": "o_b2033_ytm",
+   "label": "Oracle, obligation 2033 : rendement à l'échéance à l'émission",
+   "unit": "%",
+   "row_regex": "^Yield to Maturity: \\|",
+   "value_regex": "([\\d.]+)%",
+   "definition": "Rendement actuariel à l'émission, tranche 2033 : Treasury de référence + spread. Il diffère du coupon parce que le prix d'émission n'est pas exactement 100 %.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 2
+  },
+  {
+   "id": "o_b2037_principal",
+   "label": "Oracle, obligation 2037 : montant émis",
+   "unit": "Md$",
+   "row_regex": "^Principal Amount: \\|",
+   "value_regex": "\\$([\\d,]+)",
+   "scale": 1e-09,
+   "definition": "Montant nominal de la tranche à échéance 2037.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 3
+  },
+  {
+   "id": "o_b2037_coupon",
+   "label": "Oracle, obligation 2037 : coupon",
+   "unit": "%",
+   "row_regex": "^Coupon: \\|",
+   "value_regex": "([\\d.]+)%",
+   "definition": "Taux d'intérêt nominal annuel de la tranche 2037, payé semestriellement (30/360). Ce n'est pas le rendement.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 3
+  },
+  {
+   "id": "o_b2037_price",
+   "label": "Oracle, obligation 2037 : prix d'émission",
+   "unit": "% du nominal",
+   "row_regex": "^Price to Public: \\|",
+   "value_regex": "([\\d.]+)% of the principal",
+   "definition": "Prix payé par les investisseurs à l'émission, en % du nominal, tranche 2037.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 3
+  },
+  {
+   "id": "o_b2037_tsy",
+   "label": "Oracle, obligation 2037 : rendement du Treasury de référence",
+   "unit": "%",
+   "row_regex": "^Benchmark Treasury Yield: \\|",
+   "value_regex": "([\\d.]+)%",
+   "definition": "Rendement du Treasury de référence retenu au pricing de la tranche 2037 (taux sans risque de maturité proche).",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 3
+  },
+  {
+   "id": "o_b2037_spread",
+   "label": "Oracle, obligation 2037 : spread sur le Treasury de référence",
+   "unit": "pb",
+   "row_regex": "^Spread to Benchmark Treasury: \\|",
+   "value_regex": "\\+(\\d+) basis points",
+   "definition": "Écart de rendement payé par Oracle au-dessus du Treasury de référence, tranche 2037 (prime de crédit et de liquidité).",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 3
+  },
+  {
+   "id": "o_b2037_ytm",
+   "label": "Oracle, obligation 2037 : rendement à l'échéance à l'émission",
+   "unit": "%",
+   "row_regex": "^Yield to Maturity: \\|",
+   "value_regex": "([\\d.]+)%",
+   "definition": "Rendement actuariel à l'émission, tranche 2037 : Treasury de référence + spread. Il diffère du coupon parce que le prix d'émission n'est pas exactement 100 %.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 3
+  },
+  {
+   "id": "o_b2046_principal",
+   "label": "Oracle, obligation 2046 : montant émis",
+   "unit": "Md$",
+   "row_regex": "^Principal Amount: \\|",
+   "value_regex": "\\$([\\d,]+)",
+   "scale": 1e-09,
+   "definition": "Montant nominal de la tranche à échéance 2046.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 4
+  },
+  {
+   "id": "o_b2046_coupon",
+   "label": "Oracle, obligation 2046 : coupon",
+   "unit": "%",
+   "row_regex": "^Coupon: \\|",
+   "value_regex": "([\\d.]+)%",
+   "definition": "Taux d'intérêt nominal annuel de la tranche 2046, payé semestriellement (30/360). Ce n'est pas le rendement.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 4
+  },
+  {
+   "id": "o_b2046_price",
+   "label": "Oracle, obligation 2046 : prix d'émission",
+   "unit": "% du nominal",
+   "row_regex": "^Price to Public: \\|",
+   "value_regex": "([\\d.]+)% of the principal",
+   "definition": "Prix payé par les investisseurs à l'émission, en % du nominal, tranche 2046.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 4
+  },
+  {
+   "id": "o_b2046_tsy",
+   "label": "Oracle, obligation 2046 : rendement du Treasury de référence",
+   "unit": "%",
+   "row_regex": "^Benchmark Treasury Yield: \\|",
+   "value_regex": "([\\d.]+)%",
+   "definition": "Rendement du Treasury de référence retenu au pricing de la tranche 2046 (taux sans risque de maturité proche).",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 4
+  },
+  {
+   "id": "o_b2046_spread",
+   "label": "Oracle, obligation 2046 : spread sur le Treasury de référence",
+   "unit": "pb",
+   "row_regex": "^Spread to Benchmark Treasury: \\|",
+   "value_regex": "\\+(\\d+) basis points",
+   "definition": "Écart de rendement payé par Oracle au-dessus du Treasury de référence, tranche 2046 (prime de crédit et de liquidité).",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 4
+  },
+  {
+   "id": "o_b2046_ytm",
+   "label": "Oracle, obligation 2046 : rendement à l'échéance à l'émission",
+   "unit": "%",
+   "row_regex": "^Yield to Maturity: \\|",
+   "value_regex": "([\\d.]+)%",
+   "definition": "Rendement actuariel à l'émission, tranche 2046 : Treasury de référence + spread. Il diffère du coupon parce que le prix d'émission n'est pas exactement 100 %.",
+   "source": "orcl-fwp:primary",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "period": "émission du 2 nov. 2026",
+   "occurrence": 4
+  },
+  {
+   "id": "o_eq_shares",
+   "source": "orcl-424b5:primary",
+   "label": "Oracle, actions nouvelles émises",
+   "unit": "M actions",
+   "block_regex": "We are offering [\\d,]+ shares",
+   "value_regex": "We are offering ([\\d,]+) shares",
+   "scale": 1e-06,
+   "period": "émission du 3 nov. 2026",
+   "entities": [
+    "oracle",
+    "equity"
+   ],
+   "definition": "Nombre d'actions ordinaires nouvelles offertes (hors option de surallocation éventuelle)."
+  },
+  {
+   "id": "o_eq_price",
+   "source": "orcl-424b5:primary",
+   "label": "Oracle, prix d'émission des actions",
+   "unit": "$",
+   "row_regex": "^Price to Public \\|",
+   "col": 1,
+   "period": "émission du 3 nov. 2026",
+   "entities": [
+    "oracle",
+    "equity"
+   ],
+   "definition": "Prix par action payé par le public dans l'offre."
+  },
+  {
+   "id": "o_eq_gross",
+   "source": "orcl-424b5:primary",
+   "label": "Oracle, produit brut de l'offre d'actions",
+   "unit": "Md$",
+   "row_regex": "^Price to Public \\|",
+   "col": 2,
+   "scale": 1e-09,
+   "period": "émission du 3 nov. 2026",
+   "entities": [
+    "oracle",
+    "equity"
+   ],
+   "definition": "Montant total payé par le public (prix × nombre d'actions)."
+  },
+  {
+   "id": "o_eq_ref_oct30",
+   "source": "orcl-424b5:primary",
+   "label": "Oracle, cours de clôture du 30 octobre 2026 (cité au prospectus)",
+   "unit": "$",
+   "block_regex": "last reported sale price of our common stock on October 30, 2026",
+   "value_regex": "was \\$([\\d.]+) per share",
+   "period": "30 oct. 2026",
+   "entities": [
+    "oracle",
+    "equity"
+   ],
+   "definition": "Dernier cours de clôture cité par le prospectus, sur le NYSE."
+  },
+  {
+   "id": "o_shares_out",
+   "source": "orcl-424b5:primary",
+   "label": "Oracle, actions ordinaires en circulation au 31 août 2026",
+   "unit": "M actions",
+   "block_regex": "As of August 31, 2026, there were [\\d,]+ shares of common stock",
+   "value_regex": "there were ([\\d,]+) shares of common stock",
+   "scale": 1e-06,
+   "period": "31 août 2026",
+   "entities": [
+    "oracle",
+    "equity"
+   ],
+   "definition": "Actions ordinaires émises et en circulation avant l'offre."
+  },
+  {
+   "id": "o_pref_shares",
+   "source": "orcl-424b5:primary",
+   "label": "Oracle, actions de préférence Series D en circulation",
+   "unit": "actions",
+   "block_regex": "On February 5, 2026, we issued [\\d,]+ shares of Series D",
+   "value_regex": "we issued ([\\d,]+) shares",
+   "period": "émises le 5 févr. 2026",
+   "entities": [
+    "oracle",
+    "equity",
+    "mandatory-convertible"
+   ],
+   "definition": "Nombre d'actions de préférence Series D obligatoirement convertibles (chacune représentée par 2 000 certificats de dépôt)."
+  },
+  {
+   "id": "o_pref_liq",
+   "source": "orcl-424b5:primary",
+   "label": "Series D : préférence de liquidation par action",
+   "unit": "$",
+   "block_regex": "liquidation preference of \\$[\\d,]+ per share",
+   "value_regex": "liquidation preference of \\$([\\d,]+) per share",
+   "period": "émises le 5 févr. 2026",
+   "entities": [
+    "oracle",
+    "mandatory-convertible"
+   ],
+   "definition": "Montant de référence par action de préférence (base du dividende)."
+  },
+  {
+   "id": "o_pref_div",
+   "source": "orcl-424b5:primary",
+   "label": "Series D : taux de dividende",
+   "unit": "%",
+   "block_regex": "dividends accumulate at a rate of",
+   "value_regex": "at a rate of ([\\d.]+)% per annum",
+   "period": "émises le 5 févr. 2026",
+   "entities": [
+    "oracle",
+    "mandatory-convertible"
+   ],
+   "definition": "Dividende annuel cumulatif sur la préférence de liquidation, payable trimestriellement en numéraire ou en actions."
+  },
+  {
+   "id": "o_pref_conv_min",
+   "source": "orcl-424b5:primary",
+   "label": "Series D : taux de conversion minimal (actions ordinaires par action de préférence)",
+   "unit": "actions",
+   "block_regex": "into between [\\d.]+ and [\\d.]+ shares",
+   "value_regex": "into between ([\\d.]+) and",
+   "period": "conversion attendue le 15 janv. 2029",
+   "entities": [
+    "oracle",
+    "mandatory-convertible"
+   ],
+   "definition": "Nombre minimal d'actions ordinaires reçues à la conversion obligatoire (si le cours est élevé)."
+  },
+  {
+   "id": "o_pref_conv_max",
+   "source": "orcl-424b5:primary",
+   "label": "Series D : taux de conversion maximal (actions ordinaires par action de préférence)",
+   "unit": "actions",
+   "block_regex": "into between [\\d.]+ and [\\d.]+ shares",
+   "value_regex": "into between [\\d.]+ and ([\\d.]+) shares",
+   "period": "conversion attendue le 15 janv. 2029",
+   "entities": [
+    "oracle",
+    "mandatory-convertible"
+   ],
+   "definition": "Nombre maximal d'actions ordinaires reçues à la conversion obligatoire (si le cours est bas)."
+  },
+  {
+   "id": "o_pref_max_shares",
+   "source": "orcl-424b5:primary",
+   "label": "Series D : actions ordinaires émises au maximum à la conversion",
+   "unit": "M actions",
+   "block_regex": "up to [\\d,]+ shares of common stock issuable upon conversion",
+   "value_regex": "up to ([\\d,]+) shares",
+   "scale": 1e-06,
+   "period": "conversion attendue le 15 janv. 2029",
+   "entities": [
+    "oracle",
+    "mandatory-convertible"
+   ],
+   "definition": "Plafond d'actions ordinaires à émettre pour convertir toutes les actions Series D, au taux maximal."
+  },
+  {
+   "id": "f_vote_for_0729",
+   "source": "fomc-2026-07-29",
+   "label": "FOMC du 29 juillet 2026 : voix pour",
+   "unit": "voix",
+   "entities": [
+    "fed",
+    "fomc"
+   ],
+   "block_regex": "approved the following statement for release by a",
+   "value_regex": "by a (\\d+) – \\d+ vote",
+   "period": "29 juillet 2026",
+   "definition": "Nombre de membres votants du FOMC favorables à la décision du 29 juillet 2026."
+  },
+  {
+   "id": "f_vote_against_0729",
+   "source": "fomc-2026-07-29",
+   "label": "FOMC du 29 juillet 2026 : voix contre",
+   "unit": "voix",
+   "entities": [
+    "fed",
+    "fomc"
+   ],
+   "block_regex": "approved the following statement for release by a",
+   "value_regex": "by a \\d+ – (\\d+) vote",
+   "period": "29 juillet 2026",
+   "definition": "Nombre de membres votants du FOMC opposés à la décision du 29 juillet 2026."
+  },
+  {
+   "id": "f_vote_for_0916",
+   "source": "fomc-2026-09-16",
+   "label": "FOMC du 16 septembre 2026 : voix pour",
+   "unit": "voix",
+   "entities": [
+    "fed",
+    "fomc"
+   ],
+   "block_regex": "approved the following statement for release by a",
+   "value_regex": "by a (\\d+) – \\d+ vote",
+   "period": "16 septembre 2026",
+   "definition": "Nombre de membres votants du FOMC favorables à la décision du 16 septembre 2026."
+  },
+  {
+   "id": "f_vote_against_0916",
+   "source": "fomc-2026-09-16",
+   "label": "FOMC du 16 septembre 2026 : voix contre",
+   "unit": "voix",
+   "entities": [
+    "fed",
+    "fomc"
+   ],
+   "block_regex": "approved the following statement for release by a",
+   "value_regex": "by a \\d+ – (\\d+) vote",
+   "period": "16 septembre 2026",
+   "definition": "Nombre de membres votants du FOMC opposés à la décision du 16 septembre 2026."
+  },
+  {
+   "id": "f_vote_for_1028",
+   "source": "fomc-2026-10-28",
+   "label": "FOMC du 28 octobre 2026 : voix pour",
+   "unit": "voix",
+   "entities": [
+    "fed",
+    "fomc"
+   ],
+   "block_regex": "approved the following statement for release by a",
+   "value_regex": "by a (\\d+) – \\d+ vote",
+   "period": "28 octobre 2026",
+   "definition": "Nombre de membres votants du FOMC favorables à la décision du 28 octobre 2026."
+  },
+  {
+   "id": "f_vote_against_1028",
+   "source": "fomc-2026-10-28",
+   "label": "FOMC du 28 octobre 2026 : voix contre",
+   "unit": "voix",
+   "entities": [
+    "fed",
+    "fomc"
+   ],
+   "block_regex": "approved the following statement for release by a",
+   "value_regex": "by a \\d+ – (\\d+) vote",
+   "period": "28 octobre 2026",
+   "definition": "Nombre de membres votants du FOMC opposés à la décision du 28 octobre 2026."
+  }
+ ],
+ "xbrl_facts": [
+  {
+   "id": "x_htm_amortized_cost",
+   "concept": "HeldToMaturitySecurities",
+   "label": "Titres HTM, coût amorti brut (avant provision)",
+   "unit": "M$",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "end": "2022-12-31",
+   "form": "10-K",
+   "definition": "Concept us-gaap:HeldToMaturitySecurities (Debt Securities, Held-to-maturity) — coût amorti avant provision pour pertes de crédit."
+  },
+  {
+   "id": "x_htm_fv",
+   "concept": "HeldToMaturitySecuritiesFairValue",
+   "label": "Titres HTM, juste valeur (XBRL)",
+   "unit": "M$",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "end": "2022-12-31",
+   "form": "10-K",
+   "definition": "Concept us-gaap:HeldToMaturitySecuritiesFairValue — juste valeur des titres HTM."
+  },
+  {
+   "id": "x_afs_fv",
+   "concept": "AvailableForSaleSecuritiesDebtSecurities",
+   "label": "Titres AFS, juste valeur (XBRL)",
+   "unit": "M$",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "end": "2022-12-31",
+   "form": "10-K",
+   "definition": "Concept us-gaap:AvailableForSaleSecuritiesDebtSecurities — titres AFS à la juste valeur."
+  },
+  {
+   "id": "x_afs_cost",
+   "concept": "AvailableForSaleDebtSecuritiesAmortizedCostBasis",
+   "label": "Titres AFS, coût amorti (XBRL)",
+   "unit": "M$",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "end": "2022-12-31",
+   "form": "10-K",
+   "definition": "Concept us-gaap:AvailableForSaleDebtSecuritiesAmortizedCostBasis — coût amorti des titres AFS."
+  },
+  {
+   "id": "x_deposits",
+   "concept": "Deposits",
+   "label": "Dépôts totaux (XBRL)",
+   "unit": "M$",
+   "entities": [
+    "svb"
+   ],
+   "end": "2022-12-31",
+   "form": "10-K",
+   "definition": "Concept us-gaap:Deposits — total des dépôts consolidés."
+  },
+  {
+   "id": "x_equity",
+   "concept": "StockholdersEquity",
+   "label": "Capitaux propres part du groupe (XBRL)",
+   "unit": "M$",
+   "entities": [
+    "svb"
+   ],
+   "end": "2022-12-31",
+   "form": "10-K",
+   "definition": "Concept us-gaap:StockholdersEquity — capitaux propres attribuables à la société mère."
+  },
+  {
+   "id": "o_capex_fy25",
+   "cik": "0001341439",
+   "concept": "PaymentsToAcquirePropertyPlantAndEquipment",
+   "start": "2024-06-01",
+   "end": "2025-05-31",
+   "form": "10-K",
+   "label": "Oracle, capex, exercice 2025 (juin 2024 → mai 2025)",
+   "unit": "Md$",
+   "entities": [
+    "oracle"
+   ],
+   "definition": "Décaissements pour acquisitions d'immobilisations corporelles (us-gaap:PaymentsToAcquirePropertyPlantAndEquipment), tableau des flux de trésorerie."
+  },
+  {
+   "id": "o_capex_fy26",
+   "cik": "0001341439",
+   "concept": "PaymentsToAcquirePropertyPlantAndEquipment",
+   "start": "2025-06-01",
+   "end": "2026-05-31",
+   "form": "10-K",
+   "label": "Oracle, capex, exercice 2026 (juin 2025 → mai 2026)",
+   "unit": "Md$",
+   "entities": [
+    "oracle"
+   ],
+   "definition": "Décaissements pour acquisitions d'immobilisations corporelles, exercice clos le 31 mai 2026."
+  },
+  {
+   "id": "o_capex_ytd_q1fy26",
+   "cik": "0001341439",
+   "concept": "PaymentsToAcquirePropertyPlantAndEquipment",
+   "start": "2025-06-01",
+   "end": "2025-08-31",
+   "form": "10-Q",
+   "label": "Oracle, capex, T1 exercice 2026 (juin → août 2025)",
+   "unit": "Md$",
+   "entities": [
+    "oracle"
+   ],
+   "definition": "Capex du premier trimestre de l'exercice 2026."
+  },
+  {
+   "id": "o_capex_ytd_q2fy26",
+   "cik": "0001341439",
+   "concept": "PaymentsToAcquirePropertyPlantAndEquipment",
+   "start": "2025-06-01",
+   "end": "2025-11-30",
+   "form": "10-Q",
+   "label": "Oracle, capex cumulé, S1 exercice 2026 (juin → nov. 2025)",
+   "unit": "Md$",
+   "entities": [
+    "oracle"
+   ],
+   "definition": "Capex cumulé depuis le début de l'exercice, au 30 novembre 2025 (donnée en cumul, comme publiée)."
+  },
+  {
+   "id": "o_capex_ytd_q3fy26",
+   "cik": "0001341439",
+   "concept": "PaymentsToAcquirePropertyPlantAndEquipment",
+   "start": "2025-06-01",
+   "end": "2026-02-28",
+   "form": "10-Q",
+   "label": "Oracle, capex cumulé, 9 mois exercice 2026 (juin 2025 → fév. 2026)",
+   "unit": "Md$",
+   "entities": [
+    "oracle"
+   ],
+   "definition": "Capex cumulé depuis le début de l'exercice, au 28 février 2026."
+  },
+  {
+   "id": "o_capex_q1fy27",
+   "cik": "0001341439",
+   "concept": "PaymentsToAcquirePropertyPlantAndEquipment",
+   "start": "2026-06-01",
+   "end": "2026-08-31",
+   "form": "10-Q",
+   "label": "Oracle, capex, T1 exercice 2027 (juin → août 2026)",
+   "unit": "Md$",
+   "entities": [
+    "oracle"
+   ],
+   "definition": "Capex du premier trimestre de l'exercice 2027 (dernier publié avant l'émission)."
+  },
+  {
+   "id": "o_cfo_fy25",
+   "cik": "0001341439",
+   "concept": "NetCashProvidedByUsedInOperatingActivities",
+   "start": "2024-06-01",
+   "end": "2025-05-31",
+   "form": "10-K",
+   "label": "Oracle, flux de trésorerie d'exploitation, exercice 2025",
+   "unit": "Md$",
+   "entities": [
+    "oracle"
+   ],
+   "definition": "Flux net de trésorerie lié à l'exploitation (us-gaap:NetCashProvidedByUsedInOperatingActivities)."
+  },
+  {
+   "id": "o_cfo_fy26",
+   "cik": "0001341439",
+   "concept": "NetCashProvidedByUsedInOperatingActivities",
+   "start": "2025-06-01",
+   "end": "2026-05-31",
+   "form": "10-K",
+   "label": "Oracle, flux de trésorerie d'exploitation, exercice 2026",
+   "unit": "Md$",
+   "entities": [
+    "oracle"
+   ],
+   "definition": "Flux net de trésorerie lié à l'exploitation, exercice clos le 31 mai 2026."
+  },
+  {
+   "id": "o_cfo_ytd_q1fy26",
+   "cik": "0001341439",
+   "concept": "NetCashProvidedByUsedInOperatingActivities",
+   "start": "2025-06-01",
+   "end": "2025-08-31",
+   "form": "10-Q",
+   "label": "Oracle, flux d'exploitation, T1 exercice 2026",
+   "unit": "Md$",
+   "entities": [
+    "oracle"
+   ],
+   "definition": "Flux d'exploitation du premier trimestre de l'exercice 2026."
+  },
+  {
+   "id": "o_cfo_ytd_q2fy26",
+   "cik": "0001341439",
+   "concept": "NetCashProvidedByUsedInOperatingActivities",
+   "start": "2025-06-01",
+   "end": "2025-11-30",
+   "form": "10-Q",
+   "label": "Oracle, flux d'exploitation cumulé, S1 exercice 2026",
+   "unit": "Md$",
+   "entities": [
+    "oracle"
+   ],
+   "definition": "Flux d'exploitation cumulé au 30 novembre 2025."
+  },
+  {
+   "id": "o_cfo_ytd_q3fy26",
+   "cik": "0001341439",
+   "concept": "NetCashProvidedByUsedInOperatingActivities",
+   "start": "2025-06-01",
+   "end": "2026-02-28",
+   "form": "10-Q",
+   "label": "Oracle, flux d'exploitation cumulé, 9 mois exercice 2026",
+   "unit": "Md$",
+   "entities": [
+    "oracle"
+   ],
+   "definition": "Flux d'exploitation cumulé au 28 février 2026."
+  },
+  {
+   "id": "o_cfo_q1fy27",
+   "cik": "0001341439",
+   "concept": "NetCashProvidedByUsedInOperatingActivities",
+   "start": "2026-06-01",
+   "end": "2026-08-31",
+   "form": "10-Q",
+   "label": "Oracle, flux d'exploitation, T1 exercice 2027",
+   "unit": "Md$",
+   "entities": [
+    "oracle"
+   ],
+   "definition": "Flux d'exploitation du premier trimestre de l'exercice 2027."
+  },
+  {
+   "id": "o_rev_fy26",
+   "cik": "0001341439",
+   "concept": "Revenues",
+   "start": "2025-06-01",
+   "end": "2026-05-31",
+   "form": "10-K",
+   "label": "Oracle, chiffre d'affaires, exercice 2026",
+   "unit": "Md$",
+   "entities": [
+    "oracle"
+   ],
+   "definition": "Chiffre d'affaires total (us-gaap:Revenues), exercice clos le 31 mai 2026."
+  },
+  {
+   "id": "o_rev_fy25",
+   "cik": "0001341439",
+   "concept": "Revenues",
+   "start": "2024-06-01",
+   "end": "2025-05-31",
+   "form": "10-K",
+   "label": "Oracle, chiffre d'affaires, exercice 2025",
+   "unit": "Md$",
+   "entities": [
+    "oracle"
+   ],
+   "definition": "Chiffre d'affaires total, exercice clos le 31 mai 2025."
+  }
+ ],
+ "calc_facts": [
+  {
+   "id": "c_htm_unrealized_loss",
+   "label": "Perte latente sur titres HTM",
+   "unit": "M$",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "formula": "x_htm_amortized_cost - x_htm_fv",
+   "period": "31/12/2022",
+   "definition": "Coût amorti moins juste valeur des titres HTM. Non comptabilisée en résultat ni en capitaux propres, puisque les HTM restent au coût amorti."
+  },
+  {
+   "id": "c_afs_unrealized_loss",
+   "label": "Perte latente sur titres AFS",
+   "unit": "M$",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "formula": "x_afs_cost - x_afs_fv",
+   "period": "31/12/2022",
+   "definition": "Coût amorti moins juste valeur des titres AFS (avant impôt). Passe par l'AOCI dans les capitaux propres comptables."
+  },
+  {
+   "id": "c_total_unrealized_loss",
+   "label": "Perte latente totale sur titres (HTM + AFS)",
+   "unit": "M$",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "formula": "c_htm_unrealized_loss + c_afs_unrealized_loss",
+   "period": "31/12/2022",
+   "definition": "Somme des pertes latentes avant impôt sur les portefeuilles HTM et AFS."
+  },
+  {
+   "id": "c_htm_loss_to_equity",
+   "label": "Perte latente HTM rapportée aux capitaux propres",
+   "unit": "%",
+   "entities": [
+    "svb",
+    "htm-afs"
+   ],
+   "formula": "100 * c_htm_unrealized_loss / x_equity",
+   "period": "31/12/2022",
+   "definition": "Perte latente HTM (avant impôt) divisée par les capitaux propres part du groupe. Ratio descriptif, pas une mesure réglementaire."
+  },
+  {
+   "id": "c_uninsured_share",
+   "label": "Dépôts non assurés estimés (US) rapportés aux dépôts totaux",
+   "unit": "%",
+   "entities": [
+    "svb",
+    "bank-run"
+   ],
+   "formula": "100 * k_uninsured_us * 1000 / x_deposits",
+   "period": "31/12/2022",
+   "definition": "Dépôts non assurés estimés des bureaux US divisés par les dépôts totaux consolidés. Rapport approché : les deux périmètres ne coïncident pas exactement (les dépôts étrangers sont exclus du numérateur)."
+  },
+  {
+   "id": "c_o_disc_oct30",
+   "label": "Décote du prix d'émission par rapport à la clôture du 30 octobre",
+   "unit": "%",
+   "entities": [
+    "oracle",
+    "equity"
+   ],
+   "formula": "100 * (1 - o_eq_price / o_eq_ref_oct30)",
+   "period": "émission du 3 nov. 2026",
+   "definition": "1 − prix d'émission / cours de référence du prospectus (30 octobre, avant l'annonce)."
+  },
+  {
+   "id": "c_o_disc_nov2",
+   "label": "Décote du prix d'émission par rapport à la clôture du 2 novembre",
+   "unit": "%",
+   "entities": [
+    "oracle",
+    "equity"
+   ],
+   "formula": "100 * (1 - o_eq_price / o_eq_ref_nov2)",
+   "period": "émission du 3 nov. 2026",
+   "definition": "1 − prix d'émission / cours de clôture du 2 novembre, jour de l'annonce (le cours avait déjà baissé). Repose sur une saisie manuelle."
+  },
+  {
+   "id": "c_o_dilution",
+   "label": "Dilution immédiate : actions nouvelles / actions en circulation",
+   "unit": "%",
+   "entities": [
+    "oracle",
+    "equity"
+   ],
+   "formula": "100 * o_eq_shares / o_shares_out",
+   "period": "émission du 3 nov. 2026",
+   "definition": "Actions émises rapportées aux actions en circulation au 31 août 2026."
+  },
+  {
+   "id": "c_o_pref_dilution",
+   "label": "Dilution maximale à venir de la Series D / actions en circulation",
+   "unit": "%",
+   "entities": [
+    "oracle",
+    "mandatory-convertible"
+   ],
+   "formula": "100 * o_pref_max_shares / o_shares_out",
+   "period": "conversion attendue le 15 janv. 2029",
+   "definition": "Actions ordinaires à émettre au plus à la conversion de la Series D, rapportées aux actions en circulation au 31 août 2026."
+  },
+  {
+   "id": "c_o_fcf_fy26",
+   "label": "Oracle, flux de trésorerie disponible, exercice 2026 (CFO − capex)",
+   "unit": "Md$",
+   "entities": [
+    "oracle",
+    "fcf"
+   ],
+   "formula": "o_cfo_fy26 - o_capex_fy26",
+   "period": "exercice 2026",
+   "definition": "Flux d'exploitation moins capex. Définition simple, sans les contrats de location ni les acquisitions."
+  },
+  {
+   "id": "c_o_fcf_fy25",
+   "label": "Oracle, flux de trésorerie disponible, exercice 2025 (CFO − capex)",
+   "unit": "Md$",
+   "entities": [
+    "oracle",
+    "fcf"
+   ],
+   "formula": "o_cfo_fy25 - o_capex_fy25",
+   "period": "exercice 2025",
+   "definition": "Flux d'exploitation moins capex."
+  },
+  {
+   "id": "c_o_fcf_q1fy27",
+   "label": "Oracle, flux de trésorerie disponible, T1 exercice 2027 (CFO − capex)",
+   "unit": "Md$",
+   "entities": [
+    "oracle",
+    "fcf"
+   ],
+   "formula": "o_cfo_q1fy27 - o_capex_q1fy27",
+   "period": "T1 exercice 2027",
+   "definition": "Flux d'exploitation moins capex, premier trimestre de l'exercice 2027."
+  },
+  {
+   "id": "c_o_capex_q2fy26",
+   "label": "Oracle, capex, T2 exercice 2026 (déduit du cumul)",
+   "unit": "Md$",
+   "entities": [
+    "oracle",
+    "fcf"
+   ],
+   "formula": "o_capex_ytd_q2fy26 - o_capex_ytd_q1fy26",
+   "period": "sept. → nov. 2025",
+   "definition": "Capex du trimestre, obtenu par différence de deux cumuls publiés."
+  },
+  {
+   "id": "c_o_capex_q3fy26",
+   "label": "Oracle, capex, T3 exercice 2026 (déduit du cumul)",
+   "unit": "Md$",
+   "entities": [
+    "oracle",
+    "fcf"
+   ],
+   "formula": "o_capex_ytd_q3fy26 - o_capex_ytd_q2fy26",
+   "period": "déc. 2025 → fév. 2026",
+   "definition": "Capex du trimestre, obtenu par différence de deux cumuls publiés."
+  },
+  {
+   "id": "c_o_capex_q4fy26",
+   "label": "Oracle, capex, T4 exercice 2026 (déduit du cumul)",
+   "unit": "Md$",
+   "entities": [
+    "oracle",
+    "fcf"
+   ],
+   "formula": "o_capex_fy26 - o_capex_ytd_q3fy26",
+   "period": "mars → mai 2026",
+   "definition": "Capex du trimestre, obtenu par différence entre l'exercice et le cumul à 9 mois."
+  },
+  {
+   "id": "c_o_cfo_q2fy26",
+   "label": "Oracle, flux d'exploitation, T2 exercice 2026 (déduit du cumul)",
+   "unit": "Md$",
+   "entities": [
+    "oracle",
+    "fcf"
+   ],
+   "formula": "o_cfo_ytd_q2fy26 - o_cfo_ytd_q1fy26",
+   "period": "sept. → nov. 2025",
+   "definition": "Flux d'exploitation du trimestre, par différence de cumuls."
+  },
+  {
+   "id": "c_o_cfo_q3fy26",
+   "label": "Oracle, flux d'exploitation, T3 exercice 2026 (déduit du cumul)",
+   "unit": "Md$",
+   "entities": [
+    "oracle",
+    "fcf"
+   ],
+   "formula": "o_cfo_ytd_q3fy26 - o_cfo_ytd_q2fy26",
+   "period": "déc. 2025 → fév. 2026",
+   "definition": "Flux d'exploitation du trimestre, par différence de cumuls."
+  },
+  {
+   "id": "c_o_cfo_q4fy26",
+   "label": "Oracle, flux d'exploitation, T4 exercice 2026 (déduit du cumul)",
+   "unit": "Md$",
+   "entities": [
+    "oracle",
+    "fcf"
+   ],
+   "formula": "o_cfo_fy26 - o_cfo_ytd_q3fy26",
+   "period": "mars → mai 2026",
+   "definition": "Flux d'exploitation du trimestre, par différence de cumuls."
+  },
+  {
+   "id": "c_o_bonds_total",
+   "label": "Oracle, total des obligations émises le 2 novembre",
+   "unit": "Md$",
+   "entities": [
+    "oracle",
+    "credit"
+   ],
+   "formula": "o_b2029_principal + o_b2031_principal + o_b2033_principal + o_b2037_principal + o_b2046_principal",
+   "period": "émission du 2 nov. 2026",
+   "definition": "Somme des cinq tranches."
+  },
+  {
+   "id": "c_o_cfo_cover_fy26",
+   "label": "Part du capex couverte par le flux d'exploitation, exercice 2026",
+   "unit": "%",
+   "entities": [
+    "oracle",
+    "fcf"
+   ],
+   "formula": "100 * o_cfo_fy26 / o_capex_fy26",
+   "period": "exercice 2026",
+   "definition": "Flux d'exploitation divisé par le capex de l'exercice. En dessous de 100 %, l'investissement doit être financé autrement."
+  }
+ ],
+ "manual_facts": [
+  {
+   "id": "o_eq_ref_nov2",
+   "label": "Oracle, cours de clôture du 2 novembre 2026",
+   "value": 119.22,
+   "unit": "$",
+   "period": "2 nov. 2026",
+   "published_at": "2026-11-02T16:00:00-05:00",
+   "entities": [
+    "oracle",
+    "equity"
+   ],
+   "source_note": "Clôture NYSE du 2 novembre 2026, fournie par l'utilisateur ; absente des dépôts SEC consultés",
+   "definition": "Cours de clôture de l'action Oracle le jour de l'annonce de l'offre (après la publication du prospectus préliminaire)."
+  }
+ ]
+}

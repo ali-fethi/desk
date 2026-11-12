@@ -1,0 +1,269 @@
+[
+ {
+  "id": "fomc-2022-03-16",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2022-03-16T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220316a.htm",
+  "title": "D\u00e9claration du FOMC \u2014 16 mars 2022",
+  "provenance": {
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220316a.htm",
+   "retrieved_at": "2026-11-11T11:54:05Z",
+   "http_status": 200,
+   "content_type": "text/html",
+   "sha256": "2d8ffbce64a8f71a829508869b024583bf238c4d998651bedb68ca9f8f7e3fa4",
+   "bytes": 82416
+  },
+  "cache_key": "fomc-2022-03-16.html"
+ },
+ {
+  "id": "fomc-2022-05-04",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2022-05-04T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220504a.htm",
+  "title": "D\u00e9claration du FOMC \u2014 4 mai 2022",
+  "provenance": {
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220504a.htm",
+   "retrieved_at": "2026-11-11T11:54:06Z",
+   "http_status": 200,
+   "content_type": "text/html",
+   "sha256": "ace38935775abd54e3f69d2fe34d95ed3447bca1f88e7d581b801ce3b01f026c",
+   "bytes": 82931
+  },
+  "cache_key": "fomc-2022-05-04.html"
+ },
+ {
+  "id": "fomc-2022-06-15",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2022-06-15T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220615a.htm",
+  "title": "D\u00e9claration du FOMC \u2014 15 juin 2022",
+  "provenance": {
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220615a.htm",
+   "retrieved_at": "2026-11-11T11:54:06Z",
+   "http_status": 200,
+   "content_type": "text/html",
+   "sha256": "4c895255e0d4d76ca5f1653bbc5119b3b768f06b17e61cf4d41916ce02225564",
+   "bytes": 82561
+  },
+  "cache_key": "fomc-2022-06-15.html"
+ },
+ {
+  "id": "fomc-2022-07-27",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2022-07-27T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220727a.htm",
+  "title": "D\u00e9claration du FOMC \u2014 27 juillet 2022",
+  "provenance": {
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220727a.htm",
+   "retrieved_at": "2026-11-11T11:54:07Z",
+   "http_status": 200,
+   "content_type": "text/html",
+   "sha256": "bcd135305c6ce0a7471a688ea2e2e4f5ca467649be7ca3850d24a556302d918f",
+   "bytes": 82222
+  },
+  "cache_key": "fomc-2022-07-27.html"
+ },
+ {
+  "id": "fomc-2022-09-21",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2022-09-21T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220921a.htm",
+  "title": "D\u00e9claration du FOMC \u2014 21 septembre 2022",
+  "provenance": {
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20220921a.htm",
+   "retrieved_at": "2026-11-11T11:54:08Z",
+   "http_status": 200,
+   "content_type": "text/html",
+   "sha256": "98ee27a3e66c391537560ce19ac4df69576ae6bb27540e16b96a8421d47f6288",
+   "bytes": 82229
+  },
+  "cache_key": "fomc-2022-09-21.html"
+ },
+ {
+  "id": "fomc-2022-11-02",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2022-11-02T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20221102a.htm",
+  "title": "D\u00e9claration du FOMC \u2014 2 novembre 2022",
+  "provenance": {
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20221102a.htm",
+   "retrieved_at": "2026-11-11T11:54:08Z",
+   "http_status": 200,
+   "content_type": "text/html",
+   "sha256": "e81589f082c15a969981054f49154049416461923269019290a0e1e5882531cd",
+   "bytes": 82863
+  },
+  "cache_key": "fomc-2022-11-02.html"
+ },
+ {
+  "id": "fomc-2022-12-14",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2022-12-14T14:00:00-05:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20221214a.htm",
+  "title": "D\u00e9claration du FOMC \u2014 14 d\u00e9cembre 2022",
+  "provenance": {
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20221214a.htm",
+   "retrieved_at": "2026-11-11T11:54:09Z",
+   "http_status": 200,
+   "content_type": "text/html",
+   "sha256": "9dc4588dc7755e10f266000c07eac7842b65c852e494d931ea3c92af507bac67",
+   "bytes": 82864
+  },
+  "cache_key": "fomc-2022-12-14.html"
+ },
+ {
+  "id": "fomc-2023-02-01",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2023-02-01T14:00:00-05:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20230201a.htm",
+  "title": "D\u00e9claration du FOMC \u2014 1er f\u00e9vrier 2023",
+  "provenance": {
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20230201a.htm",
+   "retrieved_at": "2026-11-11T11:54:09Z",
+   "http_status": 200,
+   "content_type": "text/html",
+   "sha256": "310cdd91138ac8d993c529ee98006a2c0f71c570d9271e94ad8b3f2117ff7480",
+   "bytes": 82610
+  },
+  "cache_key": "fomc-2023-02-01.html"
+ },
+ {
+  "id": "fdic-pr23016",
+  "issuer": "FDIC",
+  "kind": "Press release",
+  "published_at": "2023-03-10",
+  "published_at_precision": "day",
+  "url": "https://www.fdic.gov/news/press-releases/2023/pr23016.html",
+  "title": "FDIC \u2014 Cr\u00e9ation de la DINB de Santa Clara (10 mars 2023)",
+  "archive_ts": "20230310235721",
+  "provenance": {
+   "url": "https://web.archive.org/web/20230310235721id_/https://www.fdic.gov/news/press-releases/2023/pr23016.html",
+   "retrieved_at": "2026-11-11T11:57:06Z",
+   "http_status": 200,
+   "content_type": "text/html",
+   "sha256": "54a8720dba3530d9490e60ed26f213330693d96141de5c0c934a8d58b993d4a9",
+   "bytes": 86608,
+   "archived_at": "20230310235721"
+  },
+  "cache_key": "fdic-pr23016.html"
+ },
+ {
+  "id": "joint-2023-03-12",
+  "issuer": "Treasury, Federal Reserve, FDIC (publi\u00e9 par la FDIC, PR-17-2023)",
+  "kind": "Joint statement",
+  "published_at": "2023-03-12",
+  "url": "https://www.fdic.gov/news/press-releases/2023/pr23017.html",
+  "title": "D\u00e9claration conjointe Tr\u00e9sor, Fed, FDIC (12 mars 2023)",
+  "archive_ts": "20230312230149",
+  "published_at_precision": "day",
+  "alt_url": "https://home.treasury.gov/news/press-releases/jy1337",
+  "provenance": {
+   "url": "https://web.archive.org/web/20230312230149id_/https://www.fdic.gov/news/press-releases/2023/pr23017.html",
+   "retrieved_at": "2026-11-11T11:57:10Z",
+   "http_status": 200,
+   "content_type": "text/html",
+   "sha256": "a78d7d8585c8bc3bd405d30705d394121a215c8400af45b357252beb59fbf528",
+   "bytes": 83755,
+   "archived_at": "20230312230149"
+  },
+  "cache_key": "joint-2023-03-12.html"
+ },
+ {
+  "id": "fed-btfp-2023-03-12",
+  "issuer": "Federal Reserve",
+  "kind": "Press release",
+  "published_at": "2023-03-12T18:15:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20230312a.htm",
+  "title": "Fed \u2014 Annonce de la Bank Term Funding Program (12 mars 2023)",
+  "archive_ts": "20230312235540",
+  "provenance": {
+   "url": "https://web.archive.org/web/20230312235540id_/https://www.federalreserve.gov/newsevents/pressreleases/monetary20230312a.htm",
+   "retrieved_at": "2026-11-11T11:57:14Z",
+   "http_status": 200,
+   "content_type": "text/html",
+   "sha256": "9bc3f0e112f7b2e2d63b06d1bee7b8454ed3c29de32ab3dce2609ddaf1ec0160",
+   "bytes": 79604,
+   "archived_at": "20230312235540"
+  },
+  "cache_key": "fed-btfp-2023-03-12.html"
+ },
+ {
+  "id": "fdic-pr23019",
+  "issuer": "FDIC",
+  "kind": "Press release",
+  "published_at": "2023-03-13",
+  "published_at_precision": "day",
+  "url": "https://www.fdic.gov/news/press-releases/2023/pr23019.html",
+  "title": "FDIC \u2014 Transfert de tous les d\u00e9p\u00f4ts \u00e0 la bridge bank (13 mars 2023)",
+  "archive_ts": "20230313232433",
+  "provenance": {
+   "url": "https://web.archive.org/web/20230313232433id_/https://www.fdic.gov/news/press-releases/2023/pr23019.html",
+   "retrieved_at": "2026-11-11T11:57:18Z",
+   "http_status": 200,
+   "content_type": "text/html",
+   "sha256": "74a2decbdfde6e51fbdc23ea8b71cd256b866a698f431beef8a0cc7beae63e1d",
+   "bytes": 84440,
+   "archived_at": "20230313232433"
+  },
+  "cache_key": "fdic-pr23019.html"
+ },
+ {
+  "id": "fomc-2026-07-29",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2026-07-29T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260729a.htm",
+  "title": "D\u00e9claration du FOMC \u2014 29 juillet 2026",
+  "provenance": {
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260729a.htm",
+   "retrieved_at": "2026-11-12T12:02:34Z",
+   "http_status": 200,
+   "content_type": "text/html",
+   "sha256": "6f624ec2e3381bd4f2e6c2e8fb84505470875dc65a8fb6bbbb6f95bd09b17b95",
+   "bytes": 81389
+  },
+  "cache_key": "fomc-2026-07-29.html"
+ },
+ {
+  "id": "fomc-2026-09-16",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2026-09-16T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916a.htm",
+  "title": "D\u00e9claration du FOMC \u2014 16 septembre 2026",
+  "provenance": {
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916a.htm",
+   "retrieved_at": "2026-11-12T12:02:35Z",
+   "http_status": 200,
+   "content_type": "text/html",
+   "sha256": "a24d9333b46e73724e90e055346e53b3c709a58da9c46a09fc7e2b138fd96560",
+   "bytes": 82812
+  },
+  "cache_key": "fomc-2026-09-16.html"
+ },
+ {
+  "id": "fomc-2026-10-28",
+  "issuer": "Federal Reserve",
+  "kind": "FOMC statement",
+  "published_at": "2026-10-28T14:00:00-04:00",
+  "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm",
+  "title": "D\u00e9claration du FOMC \u2014 28 octobre 2026",
+  "provenance": {
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm",
+   "retrieved_at": "2026-11-12T12:02:35Z",
+   "http_status": 200,
+   "content_type": "text/html",
+   "sha256": "c9953eef62c436200030b8a82173bf636702513b75c5afcd00a6cd4c8ce45152",
+   "bytes": 83055
+  },
+  "cache_key": "fomc-2026-10-28.html"
+ }
+]

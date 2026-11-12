@@ -1,0 +1,8 @@
+{
+  "url": "https://fred.stlouisfed.org/series/DFEDTARL",
+  "retrieved_at": "2026-11-11T11:52:39Z",
+  "http_status": 200,
+  "content_type": "text/html; charset=UTF-8",
+  "sha256": "827d67e7959b80f73b39585a0ac63af277a63e5510443e1da68d71626a194327",
+  "bytes": 77630
+}

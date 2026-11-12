@@ -1,0 +1,8 @@
+{
+  "url": "https://fred.stlouisfed.org/series/DGS2",
+  "retrieved_at": "2026-11-11T11:52:16Z",
+  "http_status": 200,
+  "content_type": "text/html; charset=UTF-8",
+  "sha256": "3969291b8d83b5a8180b991a8127f14c7a1da6226f3306c85ff03295b2ad3d64",
+  "bytes": 79769
+}
