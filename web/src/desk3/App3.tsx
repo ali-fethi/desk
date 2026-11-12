@@ -12,6 +12,7 @@ import { axisStyle, Fresh, fr, N, useEChart, useFacts, useSeries } from './lib'
 import { ORACLE } from './oracle'
 import Pilot from './pilot'
 import { LabCause, LabEffet } from './lab'
+import { EventPage, Fil, Quality, Saved, SourcePage } from '../live/live'
 import type { Chapter, Subject } from './types'
 
 const SUBJECTS: Record<string, Subject> = { fed: FED, oracle: ORACLE }
@@ -36,7 +37,7 @@ export default function App3({ seg, params }: { seg: string[]; params: URLSearch
     if (subject && !subject.snapshots.includes(prefs.snapshot)) setPrefs({ snapshot: subject.defaultSnap })
     if (!subject && seg.length === 0 && prefs.snapshot !== 'F3') setPrefs({ snapshot: 'F3' })
   }, [subject?.id, seg.join('/'), prefs.snapshot, !!meta])
-  const prof = useProfessor(() => ({ sujet: subject?.title || 'la Une', chapitre: seg[0] === 'lab' ? `Prototype ${seg[1] === 'cause' ? 'B (la cause : les flux dans le temps)' : 'A (l\'effet : la courbe prix/rendement)'}, tranches Oracle 2029 et 2046 face à un même choc de taux` : seg[2] === 'coupon' ? 'Le coupon n\'est pas le rendement (chapitre pilote)' : params.get('c'), scene: seg[2] === 'coupon' || seg[0] === 'lab' ? (window as any).__deskScene : sceneState.current }))
+  const prof = useProfessor(() => ({ sujet: subject?.title || 'la Une', chapitre: seg[0] === 'lab' ? `Prototype ${seg[1] === 'cause' ? 'B (la cause : les flux dans le temps)' : 'A (l\'effet : la courbe prix/rendement)'}, tranches Oracle 2029 et 2046 face à un même choc de taux` : seg[2] === 'coupon' ? 'Le coupon n\'est pas le rendement (chapitre pilote)' : params.get('c'), scene: seg[2] === 'coupon' || seg[0] === 'lab' || seg[0] === 'e' ? (window as any).__deskScene : sceneState.current }), seg[0] === 'e' ? seg[1] : null)
   useEffect(() => { if (seed) { setDrawer(true); prof.ask(seed.q, seed.a); setSeed(null) } }, [seed])
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -56,10 +57,9 @@ export default function App3({ seg, params }: { seg: string[]; params: URLSearch
     <div className="d3">
       <header className="d3-mast">
         <nav aria-label="Rubriques">
-          <a href="#/" className={!seg.length ? 'on' : ''}>La Une</a>
-          <a href="#/s/fed" className={subject?.id === 'fed' ? 'on' : ''}>Macro</a>
-          <a href="#/s/oracle" className={subject?.id === 'oracle' ? 'on' : ''}>Entreprises</a>
-          <a href="#/a/research">Mes recherches</a>
+          <a href="#/" className={!seg.length || seg[0] === 'e' ? 'on' : ''}>Le fil</a>
+          <a href="#/r" className={seg[0] === 'r' ? 'on' : ''}>Mes recherches</a>
+          <a href="#/veille" className={seg[0] === 'veille' ? 'on' : ''}>Veille</a>
         </nav>
         <a className="wordmark" href="#/">Desk</a>
         <div className="right">
@@ -68,8 +68,14 @@ export default function App3({ seg, params }: { seg: string[]; params: URLSearch
           <ThemeToggle />
         </div>
       </header>
-      <div className="d3-dateline"><span>{meta?.snapshots.find(s => s.id === prefs.snapshot) ? `Données connues au ${fmtDate(meta.snapshots.find(s => s.id === prefs.snapshot)!.date)}` : ''}</span><span>Sources primaires : SEC, Réserve fédérale, BLS, BEA, FRED. Aucune donnée en temps réel.</span></div>
-      {seg[0] === 'f' ? <FactPage id={seg[1]} /> : seg[0] === 'd' ? <DocPage source={seg[1]} block={params.get('b') || undefined} />
+      {(!seg.length || ['e', 'r', 'veille'].includes(seg[0])) ? <div className="d3-dateline"><span>Veille en continu</span><span>Sources primaires : SEC EDGAR, Réserve fédérale, BCE, BEA ; presse pour la détection seulement. Chaque chiffre est cité dans sa source.</span></div>
+      : <div className="d3-dateline"><span>{meta?.snapshots.find(s => s.id === prefs.snapshot) ? `Données connues au ${fmtDate(meta.snapshots.find(s => s.id === prefs.snapshot)!.date)}` : ''}</span><span>Sources primaires : SEC, Réserve fédérale, BLS, BEA, FRED. Aucune donnée en temps réel.</span></div>}
+      {!seg.length ? <Fil />
+        : seg[0] === 'e' ? (seg[2] === 'source' ? <SourcePage id={seg[1]} q={params.get('q') || undefined} /> : <EventPage key={seg[1]} id={seg[1]} />)
+        : seg[0] === 'r' ? <Saved />
+        : seg[0] === 'veille' ? <Quality />
+        : seg[0] === 'une' ? <Une ask={ask} />
+        : seg[0] === 'f' ? <FactPage id={seg[1]} /> : seg[0] === 'd' ? <DocPage source={seg[1]} block={params.get('b') || undefined} />
         : seg[0] === 'lab' ? (seg[1] === 'cause' ? <LabCause key={params.toString()} initial={Number(params.get('bp')) || 0} fromA={params.get('from') === 'a'} /> : <LabEffet />)
         : seg[0] === 's' && seg[2] === 'coupon' ? <><Pilot /><SelectionActions scope=".pilot" onAct={(p, a) => ask(`ce passage : « ${p} »`, a)} /><ParagraphActions scope=".pilot" ask={ask} /></>
         : work ? <WorkMode subject={subject!} chapterId={params.get('c') || subject!.chapters[0].id} block={params.get('b') || undefined} onScene={s => (sceneState.current = s)} prof={prof} />

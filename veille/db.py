@@ -1,0 +1,97 @@
+"""Stockage de la veille (SQLite) : éléments bruts, sources, événements, appels de modèles, mémoire, gestes d'Ali."""
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+import time
+import uuid
+
+from veille.config import DB_PATH
+
+_lock = threading.RLock()
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS items (
+  id TEXT PRIMARY KEY, source TEXT, publisher TEXT, kind TEXT, url TEXT, title TEXT, summary TEXT,
+  published_at TEXT, fetched_at TEXT, cik TEXT, company TEXT, form TEXT, items TEXT,
+  status TEXT, reason TEXT, triage TEXT, event_id TEXT, cluster TEXT
+);
+CREATE INDEX IF NOT EXISTS items_status ON items(status);
+CREATE INDEX IF NOT EXISTS items_cik ON items(cik, published_at);
+CREATE TABLE IF NOT EXISTS sources (
+  id TEXT PRIMARY KEY, url TEXT, title TEXT, publisher TEXT, published_at TEXT, fetched_at TEXT, text TEXT, sha TEXT
+);
+CREATE TABLE IF NOT EXISTS events (
+  id TEXT PRIMARY KEY, item_id TEXT, title TEXT, category TEXT, importance REAL, card TEXT, figures TEXT, mechanism TEXT,
+  sources TEXT, status TEXT, reason TEXT, source_published_at TEXT, detected_at TEXT, published_at TEXT, cost_usd REAL,
+  company TEXT, rejected_figures INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS llm_calls (
+  id TEXT PRIMARY KEY, at TEXT, month TEXT, model TEXT, purpose TEXT, ref TEXT, status TEXT,
+  input_tokens INTEGER, output_tokens INTEGER, cache_read INTEGER, cache_write INTEGER, reserved_usd REAL, cost_usd REAL, error TEXT
+);
+CREATE TABLE IF NOT EXISTS llm_cache (key TEXT PRIMARY KEY, model TEXT, response TEXT, at TEXT);
+CREATE TABLE IF NOT EXISTS views (id TEXT PRIMARY KEY, event_id TEXT, at TEXT);
+CREATE TABLE IF NOT EXISTS questions (id TEXT PRIMARY KEY, event_id TEXT, at TEXT, question TEXT, cost_usd REAL);
+CREATE TABLE IF NOT EXISTS saved (id TEXT PRIMARY KEY, event_id TEXT, at TEXT, note TEXT, state TEXT);
+CREATE TABLE IF NOT EXISTS feedback (id TEXT PRIMARY KEY, event_id TEXT, at TEXT, kind TEXT, note TEXT, url TEXT, diagnosis TEXT);
+CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, stats TEXT, error TEXT);
+"""
+
+
+def connect():
+    c = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=30)
+    c.row_factory = sqlite3.Row
+    c.execute("PRAGMA journal_mode=WAL")
+    return c
+
+
+_conn = None
+
+
+def conn():
+    global _conn
+    with _lock:
+        if _conn is None:
+            _conn = connect()
+            _conn.executescript(SCHEMA)
+        return _conn
+
+
+def now():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def new_id(prefix):
+    return f"{prefix}_{uuid.uuid4().hex[:12]}"
+
+
+def q(sql, args=()):
+    with _lock:
+        return [dict(r) for r in conn().execute(sql, args).fetchall()]
+
+
+def x(sql, args=()):
+    with _lock:
+        cur = conn().execute(sql, args)
+        conn().commit()
+        return cur
+
+
+def upsert(table, row: dict, key="id"):
+    cols = list(row)
+    vals = [json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v for v in row.values()]
+    sql = (f"INSERT INTO {table} ({','.join(cols)}) VALUES ({','.join('?' * len(cols))}) "
+           f"ON CONFLICT({key}) DO UPDATE SET {','.join(f'{c}=excluded.{c}' for c in cols if c != key)}")
+    x(sql, vals)
+
+
+def loads(row: dict, *fields):
+    for f in fields:
+        if row.get(f):
+            try:
+                row[f] = json.loads(row[f])
+            except (TypeError, ValueError):
+                pass
+    return row

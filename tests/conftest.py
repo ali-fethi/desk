@@ -1,4 +1,10 @@
 import os
+
+# les tests ne lancent jamais la veille automatique (appels réseau et modèles)
+os.environ.setdefault("DESK_VEILLE_AUTO", "0")
+import tempfile as _tf  # noqa: E402
+os.environ["DESK_VEILLE_DB"] = os.path.join(_tf.mkdtemp(prefix="desk-veille-test-"), "veille.db")
+import os
 import sys
 import tempfile
 from pathlib import Path

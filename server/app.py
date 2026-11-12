@@ -22,6 +22,15 @@ app = FastAPI(title="Desk V0")
 ev = Evidence()
 prof = Professor(ev)
 
+# ---------------- veille (événements détectés, mémoire, qualité) ----------------
+from veille.api import live as _veille_live, router as _veille_router  # noqa: E402
+
+app.include_router(_veille_router)
+app.include_router(_veille_live)
+if os.environ.get("DESK_VEILLE_AUTO", "1") == "1":
+    from veille.run import scheduler as _veille_scheduler  # noqa: E402
+    _veille_scheduler()
+
 
 def snap_or_404(as_of):
     if as_of not in ev.snaps:
@@ -185,10 +194,10 @@ def prof_status():
 
 
 @app.get("/api/professor/conversation")
-def prof_conv(as_of: str):
+def prof_conv(as_of: str, event: str = ""):
     snap_or_404(as_of)
-    c = prof.conversation(as_of)
-    return {"snapshot": as_of, "turns": c["turns"]}
+    c = prof.conversation(f"ev_{event}" if event else as_of)
+    return {"snapshot": as_of, "event": event or None, "turns": c["turns"]}
 
 
 @app.post("/api/professor/ask")

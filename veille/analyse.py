@@ -1,0 +1,365 @@
+"""Tri (modèle léger), remontée à la source primaire, analyse (modèle intermédiaire), vérification des chiffres."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import time
+from datetime import datetime, timedelta, timezone
+
+import warnings
+
+from bs4 import XMLParsedAsHTMLWarning
+
+from ingest.textify import html_to_blocks
+
+warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
+from veille import db
+from veille.catalog import CATALOG, TYPES, validate
+from veille.collect import watchlist
+from veille.config import ANALYSIS_MODEL, TRIAGE_MODEL
+from veille.fetch import get
+from veille.llm import call
+
+CATEGORIES = ["banques centrales et taux", "crédit et obligations", "opérations sur le capital", "fusions et acquisitions",
+              "résultats et prévisions", "gouvernance et direction", "données macroéconomiques", "réglementation", "autre"]
+
+# =====================================================================================================
+# Tri
+# =====================================================================================================
+TRIAGE_SYSTEM = """Tu fais le tri d'une veille financière pour un analyste en banque d'affaires (fusions-acquisitions, marchés de capitaux, macro).
+Pour chaque élément, décide s'il mérite une analyse : un développement financier réel, récent, qui change quelque chose pour des investisseurs,
+des émetteurs, des prêteurs ou la politique économique. Écarte le routinier : nominations mineures, dépôts administratifs, notes structurées,
+communiqués sans fait nouveau, rubriques de résultats d'une petite société sans surprise visible.
+
+Barème d'importance (0-10) : 9-10 décision de banque centrale, choc de marché, opération géante ; 7-8 émission ou opération significative
+d'une grande société, révision de prévisions, statistique majeure ; 5-6 intéressant mais secondaire ; 0-4 routine.
+Pour les dépôts SEC et les communiqués, « extrait » donne le début du document : juge sur le fond (montants, coupons, taille de
+l'opération, prévisions). Une émission obligataire d'une grande société avec ses conditions (coupon, rendement, montant) est intéressante (6-7).
+N'invente rien : juge sur le titre, le résumé et l'extrait fournis. Réponds en français pour « raison »."""
+
+TRIAGE_SCHEMA = {"type": "object", "properties": {"items": {"type": "array", "items": {"type": "object", "properties": {
+    "id": {"type": "string"}, "keep": {"type": "boolean"}, "importance": {"type": "integer"},
+    "category": {"type": "string", "enum": CATEGORIES}, "company": {"type": "string"},
+    "reason": {"type": "string"}}, "required": ["id", "keep", "importance", "category", "company", "reason"], "additionalProperties": False}}},
+    "required": ["items"], "additionalProperties": False}
+
+
+def triage(batch_size=40):
+    cands = db.q("SELECT id, source, publisher, kind, url, title, summary, published_at, company, form, items FROM items WHERE status='candidate' ORDER BY published_at DESC LIMIT 400")
+    out = {"triaged": 0, "kept": 0, "cost": 0.0}
+    for i in range(0, len(cands), batch_size):
+        chunk = cands[i:i + batch_size]
+        payload = [{k: v for k, v in c.items() if v and k != "url"} for c in chunk]
+        for p, c in zip(payload, chunk):
+            p["summary"] = (p.get("summary") or "")[:400]
+            if c["source"] != "gdelt":
+                p["extrait"] = peek(c)
+        r = call(TRIAGE_MODEL, TRIAGE_SYSTEM, json.dumps(payload, ensure_ascii=False), max_tokens=8000, purpose="veille-tri",
+                 ref=f"batch:{chunk[0]['id']}", schema=TRIAGE_SCHEMA, effort="low", thinking={"type": "disabled"})
+        out["cost"] += r["cost"]
+        got = {x["id"]: x for x in r["data"]["items"]}
+        for c in chunk:
+            t = got.get(c["id"])
+            if not t:
+                continue
+            status = "kept" if t["keep"] else "triaged"
+            db.x("UPDATE items SET status=?, triage=?, reason=? WHERE id=?", (status, json.dumps(t, ensure_ascii=False), t["reason"], c["id"]))
+            out["triaged"] += 1
+            out["kept"] += int(t["keep"])
+    return out
+
+
+BOILER = re.compile(r"(check the appropriate box|securities registered pursuant|emerging growth company|commission file number|"
+                    r"i\.r\.s\. employer|former name or former address|written communications pursuant|soliciting material|"
+                    r"pre-commencement communications|indicate by check mark|exact name of registrant)", re.I)
+
+
+def peek(item, n=2200) -> str:
+    """Début utile de la source primaire, pour trier sur le fond et pas seulement sur le titre (aucun modèle)."""
+    try:
+        parts = read_source(item)["parts"]
+    except Exception as e:
+        return f"(source illisible : {type(e).__name__})"
+    out = []
+    for name, txt in parts:
+        lines = [ln for ln in txt.split("\n") if len(ln) > 25 and not BOILER.search(ln)]
+        body = " ".join(lines)
+        m = re.search(r"\bItem\s+[1-8]\.\d\d\b", body)  # 8-K : sauter la page de garde
+        if m and not re.search(r"ex[-_]?99", name, re.I):
+            body = body[m.start():]
+        out.append(body[: n // len(parts) + 200])
+    return " … ".join(out)[:n]
+
+
+# =====================================================================================================
+# Remontée à une source primaire (presse → EDGAR)
+# =====================================================================================================
+SUFFIX = re.compile(r"\b(inc|corp|corporation|co|company|ltd|plc|holdings?|group|the|class [a-z]|n\.?v|s\.?a|ag|se|lp|llc)\b\.?", re.I)
+
+
+def _name_index():
+    idx = {}
+    for cik, w in watchlist().items():
+        n = SUFFIX.sub("", w["name"].lower()).replace(",", " ").replace(".", " ")
+        n = re.sub(r"\s+", " ", n).strip()
+        if len(n) >= 4:
+            idx[n] = cik
+    return idx
+
+
+def _match_company(text):
+    t = " " + re.sub(r"[^a-z0-9& ]", " ", (text or "").lower()) + " "
+    best = None
+    for n, cik in _name_index().items():
+        if f" {n} " in t and (best is None or len(n) > len(best[0])):
+            best = (n, cik)
+    return best[1] if best else None
+
+
+def link_press():
+    """Une détection presse retenue doit remonter à un dépôt EDGAR de la même société (± 3 jours), sinon elle reste non vérifiée."""
+    stats = {"linked": 0, "unverified": 0}
+    for it in db.q("SELECT * FROM items WHERE status='kept' AND source='gdelt'"):
+        tri = json.loads(it["triage"] or "{}")
+        cik = _match_company(tri.get("company", "")) or _match_company(it["title"])
+        primary = None
+        if cik:
+            t0 = datetime.fromisoformat(it["published_at"].replace("Z", "+00:00"))
+            lo, hi = (t0 - timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ"), (t0 + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            rows = db.q("SELECT * FROM items WHERE source='edgar' AND cik=? AND published_at BETWEEN ? AND ? ORDER BY published_at DESC", (cik, lo, hi))
+            primary = rows[0] if rows else _edgar_recent(cik, t0)
+        if primary:
+            db.x("UPDATE items SET status='corroborates', event_id=?, reason=? WHERE id=?", (primary["id"], f"remonte à {primary['url']}", it["id"]))
+            if primary["status"] in ("filtered", "triaged", "candidate", "clustered"):
+                tri2 = {**tri, "importance": max(tri.get("importance", 6), 6), "reason": f"signalé par la presse ({it['publisher']}) : {it['title'][:120]}"}
+                db.x("UPDATE items SET status='kept', triage=? WHERE id=?", (json.dumps(tri2, ensure_ascii=False), primary["id"]))
+            stats["linked"] += 1
+        else:
+            db.x("UPDATE items SET status='unverified', reason=? WHERE id=?", ("aucune source primaire trouvée (EDGAR ± 3 jours)", it["id"]))
+            stats["unverified"] += 1
+    return stats
+
+
+def _edgar_recent(cik, t0):
+    """Dernier 8-K/FWP de la société autour de la date, depuis l'index officiel de la SEC (pas encore dans notre flux)."""
+    try:
+        txt, _ = get(f"https://data.sec.gov/submissions/CIK{cik}.json", ttl_s=3600)
+        rec = json.loads(txt)["filings"]["recent"]
+    except Exception:
+        return None
+    for i in range(min(40, len(rec["form"]))):
+        if rec["form"][i] not in ("8-K", "FWP", "424B2", "424B5"):
+            continue
+        d = datetime.fromisoformat(rec["acceptanceDateTime"][i].replace("Z", "+00:00"))
+        if not (t0 - timedelta(days=3) <= d <= t0 + timedelta(days=1)):
+            continue
+        acc = rec["accessionNumber"][i]
+        url = f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc.replace('-', '')}/{acc}-index.htm"
+        w = watchlist()[cik]
+        row = {"id": hashlib.sha1(f"edgar|{url}".encode()).hexdigest()[:16], "source": "edgar", "publisher": "SEC EDGAR", "kind": "filing",
+               "url": url, "title": f"{w['name']} ({w['ticker']}) : {rec['form'][i]}" + (f", rubriques {rec['items'][i]}" if rec["items"][i] else ""),
+               "summary": "", "published_at": d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "cik": cik, "company": w["name"],
+               "form": rec["form"][i], "items": rec["items"][i], "status": "candidate", "fetched_at": db.now()}
+        if not db.q("SELECT 1 FROM items WHERE id=?", (row["id"],)):
+            db.upsert("items", row)
+        return db.q("SELECT * FROM items WHERE id=?", (row["id"],))[0]
+    return None
+
+
+# =====================================================================================================
+# Lecture de la source primaire
+# =====================================================================================================
+def _text_of(html: str) -> str:
+    return "\n".join(b["text"] for b in html_to_blocks(html.encode("utf-8", "replace")))
+
+
+def read_source(item) -> dict:
+    """Texte intégral de la source primaire (dépôt EDGAR : document principal + communiqué en annexe 99)."""
+    parts = []
+    if item["source"] == "edgar":
+        base = item["url"].rsplit("/", 1)[0]
+        listing = json.loads(get(base + "/index.json", ttl_s=None)[0])
+        names = [x["name"] for x in listing["directory"]["item"] if x["name"].lower().endswith((".htm", ".html"))
+                 and "index" not in x["name"].lower() and not re.fullmatch(r"R\d+\.htm", x["name"])]
+        ex99 = [n for n in names if re.search(r"ex[-_]?99|exhibit99|dex99", n, re.I)]
+        main = [n for n in names if n not in ex99 and not re.search(r"ex[-_]?\d", n, re.I)]
+        main.sort(key=lambda n: 0 if re.search(r"8k|8-k|fwp|424b", n, re.I) else 1)
+        for n in (ex99[:2] + main[:1]) or names[:1]:
+            html, _ = get(f"{base}/{n}", ttl_s=None)
+            parts.append((n, _text_of(html)))
+    else:
+        html, _ = get(item["url"], ttl_s=None)
+        parts.append((item["url"], _text_of(html)))
+    text = "\n\n".join(f"[Document : {n}]\n{t}" for n, t in parts)
+    sid = "src_" + hashlib.sha1(item["url"].encode()).hexdigest()[:12]
+    db.upsert("sources", {"id": sid, "url": item["url"], "title": item["title"], "publisher": item["publisher"], "published_at": item["published_at"],
+                          "fetched_at": db.now(), "text": text[:400_000], "sha": hashlib.sha256(text.encode()).hexdigest()})
+    return {"id": sid, "text": text, "parts": parts}
+
+
+# =====================================================================================================
+# Analyse
+# =====================================================================================================
+ANALYSIS_SYSTEM = """Tu es l'analyste du Desk, un environnement financier personnel. Ton lecteur est un analyste en banque d'affaires exigeant.
+Tu reçois un développement financier et le texte intégral de sa source primaire. Produis une carte d'événement EN FRANÇAIS.
+
+Ce qui compte :
+- Une interprétation, pas un résumé. Dis ce que ça change, pour qui (émetteur, porteurs, concurrents, prêteurs, épargnants, la Fed…),
+  et pourquoi maintenant (ce qui rend l'événement significatif aujourd'hui). Une idée par point, deux phrases au plus, concrètes.
+- Le titre dit le fait et son sens, sans jargon inutile ; le chapeau (« dek ») dit en une phrase pourquoi ça compte.
+- Exactitude absolue :
+  * Tout chiffre que tu donnes figure dans « figures », avec la citation EXACTE (copiée caractère pour caractère) d'un passage de la source
+    qui le contient, et « raw » = le nombre tel qu'il est écrit dans la citation (ex. « 2.5 », « 4.75 », « 1,250 »). « value » = ce nombre
+    sans séparateur de milliers. « unit » parmi : %, pb, $, M$, Md$, €, M€, Md€, actions, M actions, Md actions, x, jours, ans, autre.
+    Exemple : citation « aggregate principal amount of $2.5 billion », raw « 2.5 », value 2.5, unit « Md$ ».
+  * N'écris dans la carte AUCUN chiffre absent de « figures ». Pas de chiffre de mémoire, pas de contexte chiffré extérieur à la source.
+  * Le raisonnement financier général est permis (mécanismes, conséquences probables), présenté comme tel, jamais comme un fait sourcé.
+  * Si la source ne permet pas de conclure, dis-le dans « caveat ».
+- Mécanisme : choisis dans le catalogue celui qui aide le plus à comprendre. « params_json » est un objet JSON écrit en texte avec ses
+  paramètres ; un paramètre « …_fig » est l'indice (à partir de 0) d'un chiffre de « figures ». Exemple :
+  {{"coupon_fig": 0, "yield_fig": 1, "maturity": "2031-11-15"}}. Le mécanisme doit éclairer la thèse centrale de la carte, pas illustrer des chiffres au hasard :
+  émission obligataire → bond_sensitivity ou treasury_spread ; discours ou décision de banque centrale → real_rate ou series_chart
+  (DFEDTARU, DGS2, PCEPILFE…) ; statistique publiée → data_revision ou series_chart ; rachat, dividende, émission d'actions → dilution,
+  scenario ou comparison. Une comparaison n'a de sens qu'entre grandeurs comparables.
+  Choisis « none » (params_json « {{}} ») si rien n'est adapté. Catalogue :
+{catalog}
+- Trois questions qu'un analyste curieux poserait ensuite (« questions »), courtes.
+La date du jour est le {today}."""
+
+
+REPAIR_SYSTEM = """Tu corriges une carte d'événement financier écrite en français. Certains nombres du texte ne figurent pas parmi les chiffres
+vérifiés (citation exacte retrouvée dans la source). Réécris le titre, le chapeau, les trois points et la mise en garde pour que CHAQUE
+nombre écrit soit l'un des chiffres vérifiés (même valeur, éventuellement arrondie) ; sinon remplace-le par une formulation sans nombre
+(« plusieurs tranches », « environ un dixième », « près de quatre milliards » est INTERDIT : pas de nombre en lettres non plus).
+Ne fais aucun calcul, n'ajoute aucune information. Garde le sens, la précision et le ton ; mêmes titres de points."""
+REPAIR_SCHEMA = {"type": "object", "properties": {
+    "headline": {"type": "string"}, "dek": {"type": "string"}, "caveat": {"type": "string"},
+    "points": {"type": "array", "items": {"type": "object", "properties": {"title": {"type": "string", "enum": ["Ce qui change", "Pour qui", "Pourquoi maintenant"]},
+                                                                          "text": {"type": "string"}}, "required": ["title", "text"], "additionalProperties": False}}},
+    "required": ["headline", "dek", "points", "caveat"], "additionalProperties": False}
+
+
+def analysis_schema():
+    return {"type": "object", "properties": {
+        "headline": {"type": "string"}, "dek": {"type": "string"},
+        "points": {"type": "array", "items": {"type": "object", "properties": {"title": {"type": "string", "enum": ["Ce qui change", "Pour qui", "Pourquoi maintenant"]},
+                                                                                  "text": {"type": "string"}}, "required": ["title", "text"], "additionalProperties": False}},
+        "category": {"type": "string", "enum": CATEGORIES}, "importance": {"type": "integer"},
+        "figures": {"type": "array", "items": {"type": "object", "properties": {
+            "label": {"type": "string"}, "raw": {"type": "string"}, "value": {"type": "number"}, "unit": {"type": "string"},
+            "period": {"type": "string"}, "quote": {"type": "string"}}, "required": ["label", "raw", "value", "unit", "period", "quote"], "additionalProperties": False}},
+        "mechanism": {"type": "object", "properties": {"type": {"type": "string", "enum": TYPES + ["none"]}, "why": {"type": "string"},
+                                                       "params_json": {"type": "string"}},
+                      "required": ["type", "why", "params_json"], "additionalProperties": False},
+        "questions": {"type": "array", "items": {"type": "string"}},
+        "entities": {"type": "array", "items": {"type": "string"}},
+        "caveat": {"type": "string"}},
+        "required": ["headline", "dek", "points", "category", "importance", "figures", "mechanism", "questions", "entities", "caveat"],
+        "additionalProperties": False}
+
+
+def _norm(s):
+    s = (s or "").replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"').replace("–", "-").replace("—", "-").replace("\xa0", " ")
+    return re.sub(r"\s+", " ", s).strip().lower()
+
+
+def _num(raw):
+    r = raw.strip().replace("$", "").replace("%", "").replace("€", "").replace(" ", "")
+    if re.fullmatch(r"-?\d{1,3}(,\d{3})+(\.\d+)?", r):
+        r = r.replace(",", "")
+    try:
+        return float(r)
+    except ValueError:
+        return None
+
+
+def verify_figures(figs, text):
+    """Un chiffre est vérifié si sa citation figure telle quelle dans la source et contient le nombre annoncé."""
+    nt = _norm(text)
+    out = []
+    for i, f in enumerate(figs):
+        q, raw = _norm(f["quote"]), f["raw"].strip()
+        n = _num(raw)
+        ok = bool(q) and len(q) >= 12 and q in nt and raw.lower() in q and n is not None and abs(n - float(f["value"])) <= 1e-9 * max(1, abs(n))
+        out.append({**f, "id": f"fig{i}", "verified": ok})
+    return out
+
+
+DIGITS = re.compile(r"\d[\d,.   ]*\d|\d")
+
+
+def _unsourced_numbers(card, figs):
+    """Chiffres présents dans le texte de la carte mais absents des chiffres vérifiés (hors années et petits ordinaux)."""
+    ok = {round(f["value"], 6) for f in figs if f["verified"]}
+    text = " ".join([card["headline"], card["dek"], *[p["text"] for p in card["points"]], card.get("caveat", "")])
+    bad = []
+    for m in DIGITS.finditer(text):
+        before, after = text[max(0, m.start() - 12):m.start()].lower(), text[m.end():m.end() + 3]
+        if re.match(r"-[A-Z]", after) or re.search(r"(exhibit|annexe|item|rubrique|form|formulaire)\s*$", before):
+            continue  # identifiants (8-K, Exhibit 99.1, rubrique 5.02), pas des chiffres
+        if re.match(r"^\d{1,2}$", m.group()) and re.match(r"\s*(ans?|mois|semaines?|jours?|tranches?|fois|trimestres?|membres?|sociétés?|banques?|pays|étapes?)\b",
+                                                           text[m.end():m.end() + 14]):
+            continue  # petits dénombrements (4 tranches, 12 ans) : contexte, pas des chiffres financiers
+        s = m.group().replace(" ", "").replace(" ", "").replace(" ", "")
+        v = _num(s.replace(",", ".")) if s.count(",") == 1 and "." not in s else _num(s)
+        if v is None or (1900 <= v <= 2100 and float(v).is_integer()) or v in (1, 2, 3):
+            continue
+        if round(v, 6) not in ok and not any(abs(v - o) <= 0.051 * max(1, abs(o)) for o in ok):
+            bad.append(m.group())
+    return bad
+
+
+def analyse(item) -> dict:
+    tri = json.loads(item["triage"] or "{}")
+    src = read_source(item)
+    excerpt = src["text"][:60_000]
+    user = json.dumps({"element": {k: item[k] for k in ("title", "publisher", "published_at", "url", "company", "form", "items") if item.get(k)},
+                       "tri": tri}, ensure_ascii=False) + "\n\n<source>\n" + excerpt + "\n</source>"
+    system = ANALYSIS_SYSTEM.format(catalog="\n".join(f"  * {k} : {v}" for k, v in CATALOG.items()), today=time.strftime("%d/%m/%Y"))
+    r = call(ANALYSIS_MODEL, system, user, max_tokens=12000, purpose="veille-analyse", ref=item["id"], schema=analysis_schema(), effort="medium")
+    card = r["data"]
+    figs = verify_figures(card["figures"], src["text"])
+    try:
+        params = json.loads(card["mechanism"].get("params_json") or "{}")
+    except ValueError:
+        params = {}
+    mech, why = validate({**(params if isinstance(params, dict) else {}), "type": card["mechanism"]["type"], "why": card["mechanism"]["why"]}, figs)
+    bad = _unsourced_numbers(card, figs)
+    if bad:  # une passe de réécriture : retirer ou remplacer les nombres non sourcés, sans rien ajouter
+        fix = call(ANALYSIS_MODEL, REPAIR_SYSTEM, json.dumps({"carte": {k: card[k] for k in ("headline", "dek", "points", "caveat")},
+                                                              "chiffres_verifies": [{"label": f["label"], "value": f["value"], "unit": f["unit"]} for f in figs if f["verified"]],
+                                                              "nombres_non_sources": bad}, ensure_ascii=False),
+                   max_tokens=3000, purpose="veille-analyse", ref=item["id"] + ":repair", schema=REPAIR_SCHEMA, effort="low")
+        r["cost"] += fix["cost"]
+        card.update(fix["data"])
+        bad = _unsourced_numbers(card, figs)
+    kept = [f for f in figs if f["verified"]]
+    # réindexation : le mécanisme renvoie aux chiffres vérifiés seulement
+    remap = {figs.index(f): j for j, f in enumerate(kept)}
+    if mech:
+        for k, v in list(mech["params"].items()):
+            if k.endswith("_fig"):
+                mech["params"][k] = remap[v]
+            if k == "items":
+                mech["params"][k] = [{**i, "fig": remap[i["fig"]]} for i in v]
+    for j, f in enumerate(kept):
+        f["id"] = f"fig{j}"
+    status = "published" if not bad else "held"
+    ev_id = "ev_" + item["id"]
+    db.upsert("events", {"id": ev_id, "item_id": item["id"], "title": card["headline"], "category": card["category"],
+                         "importance": max(card["importance"], tri.get("importance", 0)) if status == "published" else card["importance"],
+                         "card": {k: card[k] for k in ("headline", "dek", "points", "questions", "entities", "caveat")},
+                         "figures": kept, "mechanism": mech, "sources": [{"id": src["id"], "url": item["url"], "title": item["title"], "publisher": item["publisher"],
+                                                                         "published_at": item["published_at"], "role": "primaire"}],
+                         "status": status, "reason": (f"chiffres sans citation vérifiée dans le texte : {', '.join(bad[:6])}" if bad else why),
+                         "source_published_at": item["published_at"], "detected_at": item["fetched_at"],
+                         "published_at": db.now() if status == "published" else None, "cost_usd": r["cost"], "company": item.get("company"),
+                         "rejected_figures": len(figs) - len(kept)})
+    db.x("UPDATE items SET status=?, event_id=? WHERE id=?", ("published" if status == "published" else "held", ev_id, item["id"]))
+    # les détections presse rattachées deviennent des sources secondaires
+    for p in db.q("SELECT url, title, publisher, published_at FROM items WHERE status='corroborates' AND event_id=?", (item["id"],)):
+        ev = db.loads(db.q("SELECT sources FROM events WHERE id=?", (ev_id,))[0], "sources")
+        ev["sources"].append({**p, "role": "presse"})
+        db.x("UPDATE events SET sources=? WHERE id=?", (json.dumps(ev["sources"], ensure_ascii=False), ev_id))
+    return {"event": ev_id, "status": status, "cost": r["cost"], "figures": f"{len(kept)}/{len(figs)}", "mechanism": mech["type"] if mech else why}

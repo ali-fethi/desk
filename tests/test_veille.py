@@ -1,0 +1,99 @@
+"""Veille : vérification des chiffres par citation exacte, catalogue fermé des mécanismes, plafond budgétaire appliqué avant l'appel."""
+import sqlite3
+from datetime import date, timedelta
+
+import pytest
+
+from veille import catalog, db, llm
+from veille.analyse import _unsourced_numbers, verify_figures
+
+SRC = """McDonald's Corporation
+USD 600,000,000 5.200% Medium-Term Notes Due 2031
+Issue Price: 99.844% of the principal amount
+Yield to Maturity: 5.236%
+Spread to Benchmark Treasury: T + 55 basis points"""
+
+
+def fig(label, raw, value, unit, quote):
+    return {"label": label, "raw": raw, "value": value, "unit": unit, "period": "", "quote": quote}
+
+
+def test_figure_verified_only_with_exact_quote_and_matching_number():
+    figs = verify_figures([
+        fig("coupon", "5.200", 5.2, "%", "USD 600,000,000 5.200% Medium-Term Notes Due 2031"),
+        fig("rendement", "5.236", 5.236, "%", "Yield to Maturity: 5.236%"),
+        fig("montant", "600,000,000", 600_000_000, "$", "USD 600,000,000 5.200% Medium-Term Notes"),
+        fig("citation inventée", "5.5", 5.5, "%", "Yield to Maturity: 5.5%"),          # absente de la source
+        fig("valeur trahie", "5.236", 5.3, "%", "Yield to Maturity: 5.236%"),          # nombre ≠ valeur
+        fig("trop court", "55", 55, "pb", "T + 55"),                                  # citation trop courte
+    ], SRC)
+    assert [f["verified"] for f in figs] == [True, True, True, False, False, False]
+
+
+def test_quote_matching_tolerates_typography_and_spaces():
+    figs = verify_figures([fig("prix", "99.844", 99.844, "%", "Issue  Price:   99.844% of the principal amount")], SRC.replace("'", "’"))
+    assert figs[0]["verified"]
+
+
+def test_card_numbers_must_come_from_verified_figures():
+    figs = [{"value": 5.2, "verified": True}, {"value": 600, "verified": True}]
+    card = {"headline": "McDonald's emprunte 600 M$ à 5,2 % (8-K, Exhibit 99.1)", "dek": "Échéance 2031.", "points": [{"text": "Un spread de 55 pb."}], "caveat": ""}
+    assert _unsourced_numbers(card, figs) == ["55"]   # 8-K, 99.1 et l'année sont ignorés ; 55 n'est pas sourcé
+
+
+def test_catalog_rejects_unverified_or_mismatched_parameters():
+    figs = [{"label": "coupon", "value": 5.2, "unit": "%", "verified": True}, {"label": "rendement", "value": 5.236, "unit": "%", "verified": True},
+            {"label": "montant", "value": 600, "unit": "M$", "verified": True}, {"label": "faux", "value": 1, "unit": "%", "verified": False}]
+    future = (date.today() + timedelta(days=2000)).isoformat()
+    ok, _ = catalog.validate({"type": "bond_sensitivity", "coupon_fig": 0, "yield_fig": 1, "maturity": future, "why": "x"}, figs)
+    assert ok and ok["params"]["maturity"] == future
+    assert catalog.validate({"type": "bond_sensitivity", "coupon_fig": 0, "yield_fig": 3, "maturity": future}, figs)[0] is None   # non vérifié
+    assert catalog.validate({"type": "bond_sensitivity", "coupon_fig": 2, "yield_fig": 1, "maturity": future}, figs)[0] is None   # mauvaise unité
+    assert catalog.validate({"type": "bond_sensitivity", "coupon_fig": 0, "yield_fig": 1, "maturity": "2020-01-01"}, figs)[0] is None
+    assert catalog.validate({"type": "comparison", "items": [{"label": "a", "fig": 0}, {"label": "b", "fig": 2}]}, figs)[0] is None  # unités ≠
+    assert catalog.validate({"type": "series_chart", "series": ["NOPE", "DGS10"]}, figs)[0]["params"]["series"] == ["DGS10"]
+    assert catalog.validate({"type": "rm -rf"}, figs)[0] is None
+
+
+class FakeClient:
+    """Compte de tokens connu ; tout appel réel au modèle ferait échouer le test."""
+    class messages:
+        @staticmethod
+        def count_tokens(**kw):
+            return type("C", (), {"input_tokens": 50_000})()
+
+        @staticmethod
+        def create(**kw):
+            raise AssertionError("l'appel aurait dû être refusé avant d'atteindre l'API")
+
+
+@pytest.fixture()
+def memdb(monkeypatch):
+    c = sqlite3.connect(":memory:", check_same_thread=False)
+    c.row_factory = sqlite3.Row
+    c.executescript(db.SCHEMA)
+    monkeypatch.setattr(db, "_conn", c)
+    monkeypatch.setattr(llm, "_client", FakeClient())
+    return c
+
+
+def test_budget_cap_refuses_call_before_spending(memdb, monkeypatch):
+    monkeypatch.setattr(llm, "VEILLE_CAP_USD", 30.0)
+    # 29,90 $ déjà dépensés ce mois : un appel Sonnet de 50 k tokens + 12 k en sortie (≈ 0,22 $ max) dépasserait 30 $
+    db.upsert("llm_calls", {"id": "c1", "at": db.now(), "month": llm.month(), "model": "claude-sonnet-5-5", "purpose": "veille-analyse",
+                            "status": "done", "cost_usd": 29.90, "reserved_usd": 0})
+    with pytest.raises(llm.BudgetExceeded):
+        llm.call("claude-sonnet-5-5", "système", "contenu", max_tokens=12000, purpose="veille-analyse")
+    assert db.q("SELECT COUNT(*) n FROM llm_calls")[0]["n"] == 1   # rien n'a été réservé ni appelé
+
+
+def test_professor_spend_does_not_count_against_veille_cap(memdb):
+    llm.record("claude-opus-5-5", {"input_tokens": 1_000_000, "output_tokens": 0}, "professeur", "ev_x")
+    assert llm.spent()["total"] == 0
+    assert abs(llm.spent(("professeur",))["done"] - 4.0) < 1e-9
+
+
+def test_cost_uses_cache_prices():
+    u = {"input_tokens": 1000, "output_tokens": 1000, "cache_read_input_tokens": 10_000, "cache_creation_input_tokens": 2000}
+    # Sonnet 5.5 : 2 $ entrée, 10 $ sortie, 0,20 $ lecture de cache, 2,50 $ écriture
+    assert abs(llm.cost("claude-sonnet-5-5", u) - (1000 * 2 + 1000 * 10 + 10_000 * 0.2 + 2000 * 2.5) / 1e6) < 1e-12

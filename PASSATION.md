@@ -153,6 +153,26 @@ L'instantané est une date globale : à F3, tout ce qui a été publié avant es
 - `data/memory/` est personnel et non versionné. Un dossier et un journal de test y restent depuis les premiers essais.
 - La méthode d'Ali : présenter, attendre la validation, avancer par paliers. Ne pas généraliser sans accord.
 
+## 8 bis. Veille (Desk vivant, 12 novembre 2026)
+
+- **Architecture et coûts** : voir VEILLE.md. Code dans `veille/`. Base locale `data/veille/veille.db`, non versionnée.
+- **Écrans** :
+  - `#/` le fil (remplace la Une, encore accessible en `#/une`) ;
+  - `#/e/:id` l'événement ;
+  - `#/e/:id/source` la source, avec la citation surlignée ;
+  - `#/r` mes recherches ;
+  - `#/veille` la qualité et le budget.
+- **Anciens écrans** : retirés de la navigation ; leurs routes restent accessibles.
+- **Professeur** :
+  - outils `read_event` et `search_event_source` ;
+  - une conversation par événement ;
+  - coût réel enregistré à chaque appel ;
+  - le contrôle des fuites temporelles ne s'applique pas aux événements.
+- **Commandes** :
+  - `python -m veille.run` lance un passage à la main ;
+  - `DESK_VEILLE_AUTO=0` coupe l'ordonnanceur du serveur ;
+  - `DESK_VEILLE_CAP_USD` règle le plafond.
+
 ## 9. Documents du dépôt
 
 | Document | Contenu |

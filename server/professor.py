@@ -18,6 +18,15 @@ from server.providers.base import ProviderError
 from server.verify import leak_check, verify_metrics
 
 RULES = (Path(__file__).resolve().parent / "rules" / "professor.md").read_text()
+EVENT_RULES = """
+
+## Événement ouvert (veille du Desk)
+Cette conversation porte sur un événement financier détecté par la veille, publié récemment (nous sommes le {today}).
+- Commence par l'outil read_event : ses chiffres sont vérifiés (citation exacte retrouvée dans la source). Cite-les par leur id entre crochets.
+- Pour un détail, utilise search_event_source. Les outils historiques (instantanés) ne servent qu'à mettre en perspective, en le disant.
+- L'instantané historique ne limite pas cet événement : tu peux parler de faits datés d'aujourd'hui s'ils viennent de l'événement.
+- Réponse courte et substantielle : 3 à 6 lignes, ou 3 puces au plus, avec le mécanisme financier qui compte. Approfondis seulement si on te le demande.
+- Ne raconte pas tes recherches ni tes outils. N'invente aucun chiffre absent des sources."""
 MAX_STEPS = 10
 
 
@@ -45,6 +54,10 @@ TOOLS = {
     "flag_issue": {"description": "APPRENTISSAGE seulement. Signale un problème dans le modèle ou le raisonnement sans le corriger, avec une question qui amène l'utilisateur à le trouver.",
                    "input_schema": _schema({"cell": {"type": "string"}, "issue": {"type": "string", "description": "nature du problème, sans la solution"},
                                             "question": {"type": "string"}}, ["issue", "question"])},
+    "read_event": {"description": "ÉVÉNEMENT seulement. Carte de l'événement ouvert : titre, points, chiffres vérifiés (avec citation exacte de la source), mécanisme, sources.",
+                   "input_schema": _schema({})},
+    "search_event_source": {"description": "ÉVÉNEMENT seulement. Passages de la source primaire de l'événement (dépôt SEC, communiqué, discours) contenant les mots demandés.",
+                            "input_schema": _schema({"query": {"type": "string"}}, ["query"])},
     "save_note": {"description": "Enregistre une note dans la mémoire de l'utilisateur (seulement s'il le demande ou l'accepte).",
                   "input_schema": _schema({"text": {"type": "string"}, "entity": {"type": "string"}}, ["text"])},
 }
@@ -147,6 +160,23 @@ class Professor:
             n = memory.add_item("notes", {"text": args["text"], "entity": args.get("entity"), "snapshot": snap, "author": "professeur"})
             turn["notes"].append(n)
             return {"status": "note enregistrée", "id": n["id"]}
+        if name in ("read_event", "search_event_source"):
+            from veille import db as vdb
+            eid = ctx.get("event_id")
+            rows = vdb.q("SELECT * FROM events WHERE id=?", (eid,)) if eid else []
+            if not rows:
+                return {"error": "aucun événement ouvert"}
+            e = vdb.loads(rows[0], "card", "figures", "mechanism", "sources")
+            if name == "read_event":
+                return {"event": {"titre": e["title"], "carte": e["card"], "mecanisme": e["mechanism"], "sources": e["sources"],
+                                  "publie_a_la_source": e["source_published_at"]},
+                        "facts": [{"id": f"{eid}:{f['id']}", "label": f["label"], "value": f["value"], "unit": f["unit"], "period": f.get("period", ""),
+                                   "quote": f["quote"], "verification": "citation exacte retrouvée dans la source"} for f in e["figures"]]}
+            src = vdb.q("SELECT text FROM sources WHERE id=?", (e["sources"][0]["id"],))
+            words = [w for w in re.findall(r"\w+", args.get("query", "").lower()) if len(w) > 2]
+            paras = [p_ for p_ in (src[0]["text"] if src else "").split("\n") if len(p_) > 40]
+            scored = sorted(((sum(p_.lower().count(w) for w in words), p_) for p_ in paras), key=lambda t: -t[0])
+            return {"source": e["sources"][0].get("url"), "passages": [p_[:900] for sc, p_ in scored[:6] if sc > 0]}
         return {"error": f"outil inconnu : {name}"}
 
     # ---------- tour de question ----------
@@ -184,6 +214,10 @@ class Professor:
                 return "Note un point à examiner, sans le corriger"
             if name == "save_note":
                 return "Enregistre une note"
+            if name == "read_event":
+                return "Relit l'événement et ses chiffres vérifiés"
+            if name == "search_event_source":
+                return f"Cherche « {args.get('query', '')} » dans la source de l'événement"
         except Exception:
             pass
         return name
@@ -196,9 +230,14 @@ class Professor:
         register = ctx.get("register", "auto")
         system = RULES.format(snapshot_date=s["date"], snapshot_id=snap, snapshot_cutoff=s["cutoff"], snapshot_description=s["description"],
                               register=register, mode=mode)
-        tool_names = [t for t in TOOLS if not (t == "propose_model_change" and mode != "copilot") and not (t == "flag_issue" and mode != "learning")]
+        event_id = ctx.get("event_id")
+        ckey = f"ev_{event_id}" if event_id else snap
+        if event_id:
+            system += EVENT_RULES.format(today=time.strftime("%d/%m/%Y"))
+        tool_names = [t for t in TOOLS if not (t == "propose_model_change" and mode != "copilot") and not (t == "flag_issue" and mode != "learning")
+                      and not (t in ("read_event", "search_event_source") and not event_id)]
         tools = [{"name": n, **TOOLS[n]} for n in tool_names]
-        conv = self.conversation(snap)
+        conv = self.conversation(ckey)
         page = ctx.get("page") or {}
         model = ctx.get("model") or {}
         ctx_block = {"page": page, "search": ctx.get("search"), "workspace": {"model_open": bool(model),
@@ -222,13 +261,18 @@ class Professor:
                     else:
                         comp = val
                 msgs.append({"role": "assistant", "content": comp.blocks, "raw": comp.raw, "raw_provider": comp.provider})
+                try:  # coût réel mesuré par conversation (ne bloque jamais une réponse)
+                    from veille.llm import record
+                    turn["cost_usd"] = turn.get("cost_usd", 0) + record(comp.model, comp.usage or {}, "professeur", ckey)
+                except Exception:
+                    pass
                 if comp.stop_reason == "refusal":
                     answer = "Le modèle a refusé de répondre à cette question (arrêt « refusal »)."
                     break
                 uses = [b for b in comp.blocks if b["type"] == "tool_use"]
                 if not uses:
                     answer = "\n".join(b["text"] for b in comp.blocks if b["type"] == "text").strip()
-                    issues = leak_check(answer, s["date"])
+                    issues = [] if event_id else leak_check(answer, s["date"])
                     if issues and not retried_leak:
                         retried_leak = True
                         msgs.append({"role": "user", "content": [{"type": "text", "text":
@@ -260,12 +304,18 @@ class Professor:
             return
         turn["answer"] = answer
         turn["numbers"] = verify_metrics(answer, tool_results)
-        turn["leaks"] = leak_check(answer, s["date"])
+        turn["leaks"] = [] if event_id else leak_check(answer, s["date"])
         turn["cited_ids"] = sorted(set(re.findall(r"\[([a-z]_[a-z0-9_]+|[A-Z0-9]+ \d{4}-\d{2}-\d{2})\]", answer)))
         turn["provider"] = f"{self.provider.name}"
         conv["messages"] = msgs
         conv["turns"].append(turn)
-        self._save_conv(snap, conv)
+        self._save_conv(ckey, conv)
+        if event_id:
+            try:
+                from veille import db as vdb
+                vdb.upsert("questions", {"id": turn["id"], "event_id": event_id, "at": vdb.now(), "question": question, "cost_usd": turn.get("cost_usd", 0)})
+            except Exception:
+                pass
         yield {"type": "done", "turn": turn}
 
     def set_suggestion_status(self, snap, sug_id, status):

@@ -304,7 +304,7 @@ export const ACTIONS = [
 
 export interface Live { question: string; status: string[]; text: string; rewriting?: boolean }
 
-export function useProfessor(objects: () => any) {
+export function useProfessor(objects: () => any, eventId?: string | null) {
   const { prefs, model } = useDesk()
   const [turns, setTurns] = useState<Turn[]>([])
   const [base, setBase] = useState(-1)  // nombre d'échanges déjà présents au chargement
@@ -312,14 +312,14 @@ export function useProfessor(objects: () => any) {
   const [err, setErr] = useState('')
   const abort = useRef<AbortController | null>(null)
   const stop = () => { abort.current?.abort(); abort.current = null; setLive(null); setErr('Réponse interrompue.') }
-  useEffect(() => { get<{ turns: Turn[] }>('/api/professor/conversation', { as_of: prefs.snapshot }).then(r => { setTurns(r.turns); setBase(r.turns.length) }) }, [prefs.snapshot])
+  useEffect(() => { get<{ turns: Turn[] }>('/api/professor/conversation', eventId ? { as_of: prefs.snapshot, event: eventId } : { as_of: prefs.snapshot }).then(r => { setTurns(r.turns); setBase(r.turns.length) }) }, [prefs.snapshot, eventId])
   async function ask(q: string, action?: string) {
     if (!q.trim() || live) return
     setErr('')
     const { modelForServer, withComputed } = await import('../model')
     const learning = action === 'Fais-le avec moi'
     const question = action ? `${action} : ${q}` : q
-    const ctx = { snapshot: prefs.snapshot, mode: learning ? 'learning' : 'copilot', register: action === 'Challenge-moi' ? 'débat' : action === 'Explique-moi' ? 'approfondir' : 'auto',
+    const ctx = { snapshot: prefs.snapshot, event_id: eventId || undefined, mode: learning ? 'learning' : 'copilot', register: action === 'Challenge-moi' ? 'débat' : action === 'Explique-moi' ? 'approfondir' : 'auto',
       page: { route: location.hash, title: document.title }, objets_ouverts: objects(), model: model.length ? modelForServer(withComputed(model)) : null }
     let cur: Live = { question, status: ['Lit ta question et ce que tu as ouvert'], text: '' }
     setLive(cur)
@@ -386,6 +386,7 @@ export function Answer({ t }: { t: Turn }) {
   const label = (k: string) => {
     const s = k.trim()
     if (labels[s]) return labels[s].label
+    if (/^ev_[a-z0-9]+:fig\d+$/.test(s)) return 'Chiffre vérifié : citation exacte retrouvée dans la source de l\'événement'
     const ser = s.match(/^([A-Z0-9]{3,}) (\d{4}-\d{2}-\d{2})$/)
     if (ser) return `${labels[ser[1]]?.label || 'Série'} au ${fmtDate(ser[2])}`
     if (/calc/i.test(s)) return 'Calcul exécuté par le Desk (Python)'
@@ -399,12 +400,26 @@ export function Answer({ t }: { t: Turn }) {
     const m = p.match(/^\[([^\[\]]+)\]$/)
     if (m && /[a-z]_[a-z0-9_]+|calc|[A-Z0-9]{3,} \d{4}|^B\d+$/.test(m[1])) {
       const parts = m[1].split(/[,;]\s*/)
-      return <Fragment key={key + i}>{parts.map((x, k) => { fn++; return <button key={k} className="p-cite" title={label(x)} aria-label={`Source : ${label(x)}`} onClick={() => { const id = x.trim(); if (/^[a-z]_/.test(id)) location.hash = inNewUi() ? `/f/${id}` : `${location.hash.startsWith('#/b') ? '/b' : '/a'}/fact/${id}` }}>{fn}</button> })}</Fragment>
+      return <Fragment key={key + i}>{parts.map((x, k) => { fn++; return <button key={k} className="p-cite" title={label(x)} aria-label={`Source : ${label(x)}`} onClick={() => { const id = x.trim(); const ev = id.match(/^(ev_[a-z0-9]+):fig\d+$/); if (ev) { location.hash = `/e/${ev[1]}/source`; return } if (/^[a-z]_/.test(id)) location.hash = inNewUi() ? `/f/${id}` : `${location.hash.startsWith('#/b') ? '/b' : '/a'}/fact/${id}` }}>{fn}</button> })}</Fragment>
     }
     return <Fragment key={key + i}>{p}</Fragment>
   })
-  // texte d'un intervalle [s, e) de la réponse, chiffres contrôlés compris (offsets du serveur)
+  // gras d'abord (il peut contenir des chiffres contrôlés), puis chiffres et appels de source
   const range = (s: number, e: number, key: string) => {
+    const out: React.ReactNode[] = []
+    const re = /\*\*([^*\n]+?)\*\*/g
+    const seg = a.slice(s, e)
+    let pos = 0, m: RegExpExecArray | null, k = 0
+    while ((m = re.exec(seg))) {
+      if (m.index > pos) out.push(<Fragment key={key + 'p' + k}>{rangeNums(s + pos, s + m.index, key + 'p' + k)}</Fragment>)
+      out.push(<strong key={key + 'b' + k}>{rangeNums(s + m.index + 2, s + m.index + m[0].length - 2, key + 'b' + k)}</strong>)
+      pos = m.index + m[0].length; k++
+    }
+    out.push(<Fragment key={key + 'p' + k}>{rangeNums(s + pos, e, key + 'p' + k)}</Fragment>)
+    return out
+  }
+  // texte d'un intervalle [s, e) de la réponse, chiffres contrôlés compris (offsets du serveur)
+  const rangeNums = (s: number, e: number, key: string) => {
     const out: React.ReactNode[] = []
     let pos = s
     nums.forEach((n, i) => {

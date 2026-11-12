@@ -15,3 +15,5 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 *.log
+# veille : base locale, caches, mémoire d'usage
+data/veille/

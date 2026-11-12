@@ -1,0 +1,256 @@
+// Catalogue fermé de mécanismes : le serveur choisit un type et des paramètres validés, ce module les dessine.
+// Aucun code n'est généré par le modèle. Les chiffres viennent des chiffres vérifiés de l'événement (index), les séries de FRED.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { get } from '../api'
+import { fr } from '../proto/kit'
+import { analytics, price, type Bond } from '../desk3/bond'
+
+export type Fig = { id: string; label: string; value: number; unit: string; period?: string; quote: string; raw?: string }
+export type Mechanism = { type: string; params: any; why?: string }
+const sg = (v: number, d = 1) => (Math.abs(v) < 0.5 * 10 ** -d ? fr(0, d) : (v > 0 ? '+' : '') + fr(v, d))
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+const unitTxt = (u: string) => (u === '%' ? ' %' : u ? ` ${u}` : '')
+const rawDecimals = (raw?: string) => { const m = (raw || '').replace(/,(?=\d{3})/g, '').match(/[.,](\d+)/); return m ? Math.min(m[1].length, 3) : 0 }
+export const figTxt = (f: Fig, d?: number) => `${fr(f.value, d ?? (f.raw ? rawDecimals(f.raw) : Math.abs(f.value) >= 100 ? 0 : 2))}${unitTxt(f.unit)}`
+
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [w, setW] = useState(0)
+  useEffect(() => { const el = ref.current!; setW(el.clientWidth); const ro = new ResizeObserver(e => setW(Math.round(e[0].contentRect.width))); ro.observe(el); return () => ro.disconnect() }, [])
+  return [ref, w] as const
+}
+
+/** Curseur maison : glisser, clic, flèches ; molette sans effet ; Début ou double-clic = valeur neutre. */
+function Slider({ value, min, max, step, neutral = 0, onChange, label, fmt }: { value: number; min: number; max: number; step: number; neutral?: number; onChange: (v: number) => void; label: string; fmt: (v: number) => string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [drag, setDrag] = useState(false)
+  const pos = (value - min) / (max - min), zero = (neutral - min) / (max - min)
+  const from = (x: number) => { const r = ref.current!.getBoundingClientRect(); const v = min + clamp((x - r.left) / r.width, 0, 1) * (max - min); onChange(Math.round(v / step) * step) }
+  return (
+    <div className="lv-slider">
+      <span className="lv-slider-label">{label}</span>
+      <div ref={ref} className="lv-track" role="slider" tabIndex={0} aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-valuetext={fmt(value)}
+        onKeyDown={e => { const s = e.shiftKey ? step * 5 : step; if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); onChange(clamp(value + s, min, max)) } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); onChange(clamp(value - s, min, max)) } else if (e.key === 'Home') { e.preventDefault(); onChange(neutral) } }}
+        onPointerDown={e => { if (e.button) return; (e.currentTarget as Element).setPointerCapture(e.pointerId); setDrag(true); from(e.clientX) }}
+        onPointerMove={e => { if (drag && e.buttons & 1) from(e.clientX); else if (drag) setDrag(false) }}
+        onPointerUp={() => setDrag(false)} onLostPointerCapture={() => setDrag(false)} onDoubleClick={() => onChange(neutral)}>
+        <i className="rail" /><i className="fill" style={{ left: `${Math.min(pos, zero) * 100}%`, width: `${Math.abs(pos - zero) * 100}%` }} /><i className="zero" style={{ left: `${zero * 100}%` }} /><i className="knob" style={{ left: `${pos * 100}%` }} />
+      </div>
+      <output className={value !== neutral ? 'on' : ''}>{fmt(value)}</output>
+    </div>
+  )
+}
+
+/** Courbes simples (une ou plusieurs séries), lecture au survol. */
+function Lines({ series, height = 300, unit = '', yFmt }: { series: { name: string; pts: [string, number][]; cls?: string }[]; height?: number; unit?: string; yFmt?: (v: number) => string }) {
+  const [ref, W] = useWidth()
+  const [hx, setHx] = useState<number | null>(null)
+  const all = series.flatMap(s => s.pts)
+  if (!all.length) return <div ref={ref} className="lv-empty">Pas de données.</div>
+  const m = { l: 48, r: 14, t: 12, b: 26 }, pw = Math.max(100, W - m.l - m.r), ph = height - m.t - m.b
+  const t0 = Date.parse(all.reduce((a, b) => (a[0] < b[0] ? a : b))[0]), t1 = Date.parse(all.reduce((a, b) => (a[0] > b[0] ? a : b))[0])
+  let lo = Math.min(...all.map(p => p[1])), hi = Math.max(...all.map(p => p[1])); const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad
+  const X = (d: string) => m.l + ((Date.parse(d) - t0) / Math.max(1, t1 - t0)) * pw, Y = (v: number) => m.t + (1 - (v - lo) / (hi - lo)) * ph
+  const ticks = Array.from({ length: 5 }, (_, i) => lo + ((hi - lo) * i) / 4)
+  const years = [...new Set(all.map(p => p[0].slice(0, 4)))]; const every = Math.ceil(years.length / 6)
+  const f = yFmt || ((v: number) => `${fr(v, Math.abs(hi - lo) < 10 ? 1 : 0)}${unitTxt(unit)}`)
+  const near = hx == null ? null : series.map(s => s.pts.reduce((a, b) => (Math.abs(X(b[0]) - hx) < Math.abs(X(a[0]) - hx) ? b : a)))
+  return (
+    <div ref={ref} className="lv-lines">
+      {W > 0 && <svg width={W} height={height} onMouseMove={e => setHx(e.clientX - (e.currentTarget as SVGElement).getBoundingClientRect().left)} onMouseLeave={() => setHx(null)}>
+        {ticks.map(v => <g key={v}><line x1={m.l} x2={m.l + pw} y1={Y(v)} y2={Y(v)} className="grid" /><text x={m.l - 6} y={Y(v) + 4} textAnchor="end" className="tick">{f(v)}</text></g>)}
+        {years.filter((_, i) => i % every === 0).map(y => <text key={y} x={X(`${y}-01-01`)} y={height - 6} textAnchor="middle" className="tick">{y}</text>)}
+        {series.map((s, i) => <path key={s.name} className={`ln ${s.cls || `s${i}`}`} d={s.pts.map((p, j) => `${j ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('')} />)}
+        {near && <line x1={X(near[0][0])} x2={X(near[0][0])} y1={m.t} y2={m.t + ph} className="cursor" />}
+        {near && near.map((p, i) => <circle key={i} cx={X(p[0])} cy={Y(p[1])} r={3.5} className={`pt ${series[i].cls || `s${i}`}`} />)}
+      </svg>}
+      {near && <div className="lv-read" style={{ left: clamp(X(near[0][0]) + 10, 0, W - 190) }}>{near.map((p, i) => <div key={i} className={series[i].cls || `s${i}`}><i />{series[i].name} <b>{f(p[1])}</b> <span>{p[0]}</span></div>)}</div>}
+      {series.length > 1 && <div className="lv-legend">{series.map((s, i) => <span key={s.name} className={s.cls || `s${i}`}><i />{s.name}</span>)}</div>}
+    </div>
+  )
+}
+
+function useSeries(ids: string[], start = '2018-01-01', initial = false) {
+  const [d, setD] = useState<Record<string, { label: string; observations: [string, number][] }>>({})
+  const [err, setErr] = useState('')
+  useEffect(() => { Promise.all(ids.map(id => get<any>(`/api/live/series/${id}`, { start, ...(initial ? { initial: '1' } : {}) }).then(r => [id, r]))).then(r => setD(Object.fromEntries(r))).catch(e => setErr(String(e))) }, [ids.join(','), start, initial])
+  return { d, err }
+}
+
+// ---------------------------------------------------------------- mécanismes spécialisés
+function addMonths(s: string, k: number) { const [y, m, d] = s.split('-').map(Number); const t = m - 1 + k; return `${y + Math.floor(t / 12)}-${String((((t % 12) + 12) % 12) + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}` }
+
+function BondSensitivity({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any) => void }) {
+  const coupon = figs[p.coupon_fig].value, y0 = figs[p.yield_fig].value, maturity = p.maturity
+  const settle = new Date().toISOString().slice(0, 10)
+  let first = maturity; while (addMonths(first, -6) > settle) first = addMonths(first, -6)
+  const b: Bond = { coupon, maturity, first, issue: settle, freq: 2 }
+  const p0 = price(b, y0), a = analytics(b, y0)
+  const [bp, setBp] = useState(0)
+  useEffect(() => onState({ choc_pb: bp }), [bp])
+  const pts: [string, number][] = []
+  const curve = Array.from({ length: 121 }, (_, i) => { const s = -300 + i * 5; return [s, (price(b, y0 + s / 100) / p0 - 1) * 100] as [number, number] })
+  const d = (price(b, y0 + bp / 100) / p0 - 1) * 100
+  const [ref, W] = useWidth(); const H = 260, m = { l: 50, r: 16, t: 14, b: 28 }, pw = Math.max(100, W - m.l - m.r), ph = H - m.t - m.b
+  const lo = Math.min(...curve.map(c => c[1])) - 2, hi = Math.max(...curve.map(c => c[1])) + 2
+  const X = (s: number) => m.l + ((s + 300) / 600) * pw, Y = (v: number) => m.t + (1 - (v - lo) / (hi - lo)) * ph
+  void pts
+  return (
+    <div className="lv-mech">
+      <div className="lv-big"><span>Prix théorique pour un choc de {sg(bp, 0)} pb</span><b className={d < 0 ? 'loss' : d > 0 ? 'gain' : ''}>{sg(d, 1)} %</b>
+        <small>duration modifiée {fr(a.dmod, 2)} : la pente seule annonce {sg(-a.dmod * bp / 100, 1)} %</small></div>
+      <div ref={ref}>{W > 0 && <svg width={W} height={H}>
+        {[-300, -200, -100, 0, 100, 200, 300].map(s => <g key={s}><line x1={X(s)} x2={X(s)} y1={m.t} y2={m.t + ph} className={s ? 'grid' : 'zero'} /><text x={X(s)} y={H - 8} className="tick" textAnchor="middle">{s ? sg(s, 0) : '0'}</text></g>)}
+        {[Math.ceil(lo / 10) * 10, 0, Math.floor(hi / 10) * 10].map(v => <g key={v}><line x1={m.l} x2={m.l + pw} y1={Y(v)} y2={Y(v)} className={v ? 'grid' : 'zero'} /><text x={m.l - 6} y={Y(v) + 4} textAnchor="end" className="tick">{sg(v, 0)} %</text></g>)}
+        <line x1={X(-300)} y1={Y(a.dmod * 3)} x2={X(300)} y2={Y(-a.dmod * 3)} className="tan" />
+        <path className="ln s0" d={curve.map((c, i) => `${i ? 'L' : 'M'}${X(c[0]).toFixed(1)},${Y(c[1]).toFixed(1)}`).join('')} />
+        <line x1={X(bp)} x2={X(bp)} y1={m.t} y2={m.t + ph} className="cursor" />
+        <circle cx={X(bp)} cy={Y(d)} r={6} className="pt s0" />
+      </svg>}</div>
+      <Slider label="Choc de taux" value={bp} min={-300} max={300} step={5} onChange={setBp} fmt={v => `${sg(v, 0)} pb`} />
+      <p className="lv-note">Coupon {figTxt(figs[p.coupon_fig])}, rendement de départ {figTxt(figs[p.yield_fig])}, échéance {maturity}. Prix recalculé sur l'échéancier semestriel 30/360 ; règlement supposé aujourd'hui ; options de remboursement ignorées. Pointillés : la pente seule.</p>
+    </div>
+  )
+}
+
+function TreasurySpread({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any) => void }) {
+  const tsy = figs[p.tsy_fig].value, sf = figs[p.spread_fig], spread = sf.unit === 'pb' ? sf.value / 100 : sf.value
+  const [dT, setDT] = useState(0), [dS, setDS] = useState(0)
+  useEffect(() => onState({ delta_treasury_pb: dT, delta_spread_pb: dS }), [dT, dS])
+  const t1 = tsy + dT / 100, s1 = Math.max(0, spread + dS / 100), y = t1 + s1, max = Math.max(tsy + spread, 0.1) * 1.6
+  return (
+    <div className="lv-mech">
+      <div className="lv-big"><span>Rendement de l'émission</span><b>{fr(y, 2)} %</b><small>{dT || dS ? `contre ${fr(tsy + spread, 2)} % au départ` : 'Treasury de référence + spread'}</small></div>
+      <div className="lv-stack">
+        <div className="seg tsy" style={{ width: `${(t1 / max) * 100}%` }}><span>Treasury {fr(t1, 2)} %</span></div>
+        <div className="seg spr" style={{ width: `${(s1 / max) * 100}%` }}><span>spread {fr(s1 * 100, 0)} pb</span></div>
+      </div>
+      <p className="lv-note">Part du Treasury : {fr((t1 / y) * 100, 0)} %. Le Treasury bouge avec les anticipations de taux ; le spread, avec le risque de crédit, la liquidité et l'appétit des investisseurs.</p>
+      <Slider label="Treasury" value={dT} min={-150} max={150} step={5} onChange={setDT} fmt={v => `${sg(v, 0)} pb`} />
+      <Slider label="Spread" value={dS} min={-100} max={200} step={5} onChange={setDS} fmt={v => `${sg(v, 0)} pb`} />
+    </div>
+  )
+}
+
+function CapexCfo({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any) => void }) {
+  const cx = figs[p.capex_fig], cf = figs[p.cfo_fig]
+  const [g, setG] = useState(0)
+  useEffect(() => onState({ hausse_capex_pct: g }), [g])
+  const capex = Math.abs(cx.value) * (1 + g / 100), cfo = cf.value, max = Math.max(capex, cfo) * 1.1
+  const cover = (cfo / capex) * 100
+  return (
+    <div className="lv-mech">
+      <div className="lv-big"><span>Flux d'exploitation / investissements</span><b className={cover < 100 ? 'loss' : ''}>{fr(cover, 0)} %</b><small>{cover < 100 ? `il manque ${fr(capex - cfo, 1)}${unitTxt(cx.unit)} à financer` : `reste ${fr(cfo - capex, 1)}${unitTxt(cx.unit)} après investissements`}</small></div>
+      <div className="lv-bars">
+        <div><span>{cf.label}</span><i style={{ width: `${(cfo / max) * 100}%` }} className="b0" /><b>{figTxt(cf)}</b></div>
+        <div><span>{cx.label}{g ? ` ${sg(g, 0)} %` : ''}</span><i style={{ width: `${(capex / max) * 100}%` }} className="b1" /><b>{fr(capex, 1)}{unitTxt(cx.unit)}</b></div>
+      </div>
+      <Slider label="Investissements" value={g} min={-50} max={100} step={5} onChange={setG} fmt={v => `${sg(v, 0)} %`} />
+    </div>
+  )
+}
+
+function Dilution({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any) => void }) {
+  const nf = figs[p.new_shares_fig], of = figs[p.shares_out_fig]
+  const scale = (u: string) => (u === 'Md actions' ? 1e9 : u === 'M actions' ? 1e6 : 1)
+  const n0 = nf.value * scale(nf.unit), o = of.value * scale(of.unit)
+  const [k, setK] = useState(100)
+  useEffect(() => onState({ emission_pct_de_l_annonce: k }), [k])
+  const n = (n0 * k) / 100, keep = (o / (o + n)) * 100
+  return (
+    <div className="lv-mech">
+      <div className="lv-big"><span>Part des actionnaires existants après émission</span><b className="loss">{fr(keep, 1)} %</b><small>dilution de {fr(100 - keep, 1)} point{100 - keep >= 2 ? 's' : ''}</small></div>
+      <div className="lv-stack"><div className="seg tsy" style={{ width: `${keep}%` }}><span>existants</span></div><div className="seg spr" style={{ width: `${100 - keep}%` }}><span>nouvelles</span></div></div>
+      <Slider label="Taille de l'émission (% de l'annonce)" value={k} min={0} max={200} step={5} neutral={100} onChange={setK} fmt={v => `${fr(v, 0)} %`} />
+      <p className="lv-note">{nf.label} : {figTxt(nf)} ; {of.label} : {figTxt(of)}.</p>
+    </div>
+  )
+}
+
+function yoy(obs: [string, number][]) { const m = new Map(obs.map(o => [o[0], o[1]])); return obs.map(([d, v]) => { const p = m.get(`${Number(d.slice(0, 4)) - 1}${d.slice(4)}`); return p ? [d, (v / p - 1) * 100] as [string, number] : null }).filter(Boolean) as [string, number][] }
+
+function RealRate() {
+  const { d, err } = useSeries(['DFEDTARU', 'PCEPILFE'], '2016-01-01')
+  if (err) return <div className="lv-empty">Séries indisponibles : {err}</div>
+  if (!d.DFEDTARU || !d.PCEPILFE) return <div className="lv-empty">Chargement des séries FRED…</div>
+  const infl = yoy(d.PCEPILFE.observations)
+  const fed = new Map<string, number>(); d.DFEDTARU.observations.forEach(([dt, v]) => fed.set(dt.slice(0, 7), v))  // dernière valeur du mois
+  const real = infl.map(([dt, v]) => (fed.has(dt.slice(0, 7)) ? [dt, fed.get(dt.slice(0, 7))! - v] as [string, number] : null)).filter(Boolean) as [string, number][]
+  const last = real[real.length - 1]
+  return (
+    <div className="lv-mech">
+      <div className="lv-big"><span>Taux réel (borne haute des fed funds − inflation PCE sous-jacente sur un an)</span><b>{fr(last[1], 2)} %</b><small>au {last[0]}</small></div>
+      <Lines series={[{ name: 'Taux réel', pts: real, cls: 's0' }, { name: 'Inflation PCE sous-jacente', pts: infl, cls: 's1' }]} unit="%" />
+      <p className="lv-note">Convention : borne haute en fin de mois moins inflation sur un an du mois ; ce n'est pas une mesure des anticipations. Source : FRED.</p>
+    </div>
+  )
+}
+
+function Revision({ p }: { p: any }) {
+  const id = p.series[0]
+  const { d: last } = useSeries([id], '2023-01-01')
+  const { d: init } = useSeries([id], '2023-01-01', true)
+  if (!last[id] || !init[id]) return <div className="lv-empty">Chargement des publications FRED / ALFRED…</div>
+  return (
+    <div className="lv-mech">
+      <Lines series={[{ name: 'Première publication', pts: init[id].observations, cls: 's1' }, { name: 'Valeur actuelle', pts: last[id].observations, cls: 's0' }]} />
+      <p className="lv-note">{last[id].label} : chaque point tel que publié la première fois, contre la valeur révisée connue aujourd'hui. Source : FRED/ALFRED.</p>
+    </div>
+  )
+}
+
+function SeriesChart({ p }: { p: any }) {
+  const { d, err } = useSeries(p.series, '2018-01-01')
+  if (err) return <div className="lv-empty">Séries indisponibles : {err}</div>
+  const ids = p.series.filter((s: string) => d[s])
+  if (!ids.length) return <div className="lv-empty">Chargement des séries FRED…</div>
+  return <div className="lv-mech lv-multiples">{ids.map((s: string) => <div key={s}><h4>{d[s].label}</h4><Lines series={[{ name: d[s].label, pts: d[s].observations, cls: 's0' }]} height={220} /></div>)}<p className="lv-note">Source : FRED ; dernières valeurs publiées.</p></div>
+}
+
+function Comparison({ figs, p }: { figs: Fig[]; p: any }) {
+  const items = p.items.map((i: any) => ({ label: i.label, f: figs[i.fig] }))
+  const max = Math.max(...items.map((i: any) => Math.abs(i.f.value))) || 1
+  return <div className="lv-mech"><div className="lv-bars">{items.map((i: any) => <div key={i.label}><span>{i.label}</span><i style={{ width: `${(Math.abs(i.f.value) / max) * 100}%` }} className={i.f.value < 0 ? 'b1' : 'b0'} /><b>{figTxt(i.f)}</b></div>)}</div></div>
+}
+
+function Timeline({ p }: { p: any }) {
+  const ev = p.events as { date: string; label: string }[]
+  return <div className="lv-mech"><ol className="lv-timeline">{ev.map(e => <li key={e.date + e.label}><time>{e.date}</time><span>{e.label}</span></li>)}</ol></div>
+}
+
+function Scenario({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any) => void }) {
+  const base = figs[p.base_fig]
+  const [i, setI] = useState(0)
+  useEffect(() => onState({ scenario: p.scenarios[i]?.label }), [i])
+  const vals = [{ label: 'Valeur publiée', v: base.value }, ...p.scenarios.map((s: any) => ({ label: s.label, v: base.value * (1 + s.pct / 100), pct: s.pct }))]
+  const max = Math.max(...vals.map(v => Math.abs(v.v))) || 1
+  return (
+    <div className="lv-mech">
+      <div className="lv-bars">{vals.map((v, j) => <div key={v.label} className={j - 1 === i ? 'on' : ''} onMouseEnter={() => j && setI(j - 1)}><span>{v.label}{v.pct != null ? ` (${sg(v.pct, 0)} %)` : ''}</span><i style={{ width: `${(Math.abs(v.v) / max) * 100}%` }} className={j ? 'b2' : 'b0'} /><b>{fr(v.v, 1)}{unitTxt(base.unit)}</b></div>)}</div>
+      <p className="lv-note">Hypothèses, pas des prévisions : variantes appliquées à {base.label.toLowerCase()}.</p>
+    </div>
+  )
+}
+
+export function MechanismView({ m, figs, onState }: { m: Mechanism; figs: Fig[]; onState: (s: any) => void }) {
+  const p = m.params
+  switch (m.type) {
+    case 'bond_sensitivity': return <BondSensitivity figs={figs} p={p} onState={onState} />
+    case 'treasury_spread': return <TreasurySpread figs={figs} p={p} onState={onState} />
+    case 'capex_vs_cfo': return <CapexCfo figs={figs} p={p} onState={onState} />
+    case 'dilution': return <Dilution figs={figs} p={p} onState={onState} />
+    case 'real_rate': return <RealRate />
+    case 'data_revision': return <Revision p={p} />
+    case 'series_chart': return <SeriesChart p={p} />
+    case 'comparison': return <Comparison figs={figs} p={p} />
+    case 'timeline': return <Timeline p={p} />
+    case 'scenario': return <Scenario figs={figs} p={p} onState={onState} />
+  }
+  return null
+}
+
+export const MECH_LABEL: Record<string, string> = {
+  bond_sensitivity: 'sensibilité obligataire', treasury_spread: 'Treasury + spread', capex_vs_cfo: 'capex contre flux', dilution: 'dilution',
+  real_rate: 'taux réel', data_revision: 'révisions', series_chart: 'courbes', comparison: 'comparaison', timeline: 'chronologie', scenario: 'scénarios',
+}
+export { useMemo }
