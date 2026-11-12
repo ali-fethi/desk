@@ -9,7 +9,7 @@ import { fmtDate, get, getFact, send } from '../api'
 import { useDesk } from '../store'
 
 export const fr = (v: number | null | undefined, d = 0) =>
-  v == null || Number.isNaN(v) ? 'n/d' : v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d })
+  v == null || Number.isNaN(v) ? 'n/d' : v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/^-/, '−')  // signe moins typographique
 
 // ---------- estimations : rien n'est montré avant d'avoir été deviné ----------
 const revealed = new Set<string>(JSON.parse(sessionStorage.getItem('desk.revealed') || '[]'))
@@ -310,6 +310,8 @@ export function useProfessor(objects: () => any) {
   const [base, setBase] = useState(-1)  // nombre d'échanges déjà présents au chargement
   const [live, setLive] = useState<Live | null>(null)
   const [err, setErr] = useState('')
+  const abort = useRef<AbortController | null>(null)
+  const stop = () => { abort.current?.abort(); abort.current = null; setLive(null); setErr('Réponse interrompue.') }
   useEffect(() => { get<{ turns: Turn[] }>('/api/professor/conversation', { as_of: prefs.snapshot }).then(r => { setTurns(r.turns); setBase(r.turns.length) }) }, [prefs.snapshot])
   async function ask(q: string, action?: string) {
     if (!q.trim() || live) return
@@ -322,7 +324,8 @@ export function useProfessor(objects: () => any) {
     let cur: Live = { question, status: ['Lit ta question et ce que tu as ouvert'], text: '' }
     setLive(cur)
     try {
-      const r = await fetch('/api/professor/ask_stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, context: ctx }) })
+      abort.current = new AbortController()
+      const r = await fetch('/api/professor/ask_stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, context: ctx }), signal: abort.current.signal })
       if (!r.ok || !r.body) throw new Error(`${r.status}`)
       const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ''
       for (;;) {
@@ -343,16 +346,16 @@ export function useProfessor(objects: () => any) {
           setLive(cur)
         }
       }
-    } catch (e: any) { setErr(e.message) } finally { setLive(null) }
+    } catch (e: any) { if (e.name !== 'AbortError') setErr(e.message) } finally { setLive(null); abort.current = null }
   }
-  return { turns, ask, busy: !!live, live, err, setTurns, base }
+  return { turns, ask, busy: !!live, live, err, setTurns, base, stop }
 }
 
 /** Le professeur au travail : ce qu'il consulte, puis son texte en direct (non encore contrôlé). */
-export function LiveTurn({ live }: { live: Live }) {
+export function LiveTurn({ live, onStop }: { live: Live; onStop?: () => void }) {
   return (
     <div className="p-turn p-live">
-      <div className="q">{live.question}</div>
+      <div className="q" style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>{live.question}</span>{onStop && <button className="p-btn" onClick={onStop} style={{ flex: 'none' }}>Arrêter</button>}</div>
       <ol className="p-steps">{live.status.map((s, i) => <li key={i} className={i === live.status.length - 1 && !live.text ? 'now' : ''}>{s}</li>)}</ol>
       {live.text && <div className="a" style={{ whiteSpace: 'pre-wrap' }}>{live.text.replace(/\[[^\]]{1,160}\]/g, '')}<span className="p-caret" /></div>}
       {live.text && <div className="p-check">Contrôle des chiffres à la fin de la réponse…</div>}

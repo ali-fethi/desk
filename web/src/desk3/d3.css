@@ -192,3 +192,58 @@
 .d3-para-act { position: absolute; z-index: 25; display: flex; flex-direction: column; gap: 2px; animation: d3-fade .15s ease-out; }
 .d3-para-act button { border: 1px solid var(--rule); background: var(--sheet); color: var(--ink-2); font: 500 12px var(--cond); padding: 3px 8px; border-radius: 2px; text-align: left; white-space: nowrap; }
 .d3-para-act button:hover { border-color: var(--cobalt); color: var(--cobalt); }
+
+/* ---------- chapitre pilote : un fil principal ---------- */
+.pilot { padding: 34px 32px 120px; }
+.pilot > header, .pilot > .q { max-width: 720px; margin: 0 auto; }
+.pilot-head .hed { font-size: 52px; }
+.pilot .q { padding: 34px 0 6px; }
+.pilot .q h2 { font: 500 30px/1.15 var(--serif); font-variation-settings: "opsz" 48; letter-spacing: -0.01em; margin: 0 0 12px; text-wrap: balance; }
+.pilot .lead { font: 500 20px/1.5 var(--serif); font-variation-settings: "opsz" 24; margin: 0 0 14px; text-wrap: pretty; }
+.pilot ul { font: 400 17.5px/1.6 var(--serif); padding-left: 20px; margin: 0 0 14px; max-width: 65ch; }
+.pilot ul ul { font-size: 16.5px; color: var(--ink-2); margin: 4px 0 6px; }
+.pilot li { margin: 5px 0; }
+.pilot p { font: 400 17.5px/1.6 var(--serif); max-width: 65ch; }
+.pilot .implication { border-top: 2px solid var(--ink); padding: 10px 0 0; margin: 18px 0 8px; }
+.pilot .implication > b, .pilot .trap > b { display: block; font: 600 13px var(--cond); color: var(--muted); margin-bottom: 4px; }
+.pilot .trap { border-left: 3px solid var(--ochre); padding: 8px 14px; margin: 16px 0; font: italic 17px/1.55 var(--serif); background: linear-gradient(90deg, var(--ochre-soft), transparent 85%); }
+.pilot .trap > b { color: var(--ochre); font-style: normal; }
+.pilot .deeper { border-top: 1px solid var(--rule); margin: 18px 0 6px; }
+.pilot .deeper > summary { cursor: pointer; padding: 10px 0; font: 600 14.5px var(--cond); color: var(--ink-2); }
+.pilot .deeper > summary::marker { color: var(--cobalt); }
+.pilot figure.full { max-width: 1100px; margin: 18px auto 8px; background: var(--sheet); padding: 16px 20px 14px; border-top: 2px solid var(--ink); }
+.pilot figure.full figcaption, .pilot .inline-fig figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+.pilot .inline-fig { margin: 18px 0; padding: 14px 16px; background: var(--sheet); border-left: 3px solid var(--cobalt); }
+.pilot .readouts { display: flex; gap: 26px; flex-wrap: wrap; margin: 6px 0; }
+.pilot .readouts > div { display: flex; flex-direction: column; }
+.tag-obs, .tag-sim { font: 600 12px var(--cond); padding: 2px 8px; border-radius: 2px; white-space: nowrap; }
+.d3 .tag-obs { color: var(--ink); background: var(--rule-2); }
+.d3 .tag-sim { color: var(--cobalt); background: var(--cobalt-soft); display: inline-block; }
+.pilot .challenge-btn { margin-top: 14px; border: 1px dashed var(--cobalt); color: var(--cobalt); background: transparent; padding: 6px 12px; font: 500 13.5px var(--cond); border-radius: 2px; }
+.pilot .challenge { margin-top: 14px; border: 1px dashed var(--cobalt); padding: 14px 16px; }
+.pilot .challenge .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.pilot .challenge .row input { flex: 1; min-width: 160px; }
+.pilot-end { display: flex; gap: 18px; align-items: center; margin-top: 18px; }
+/* zone sticky : texte et visuel évoluent ensemble */
+.pilot .mech { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 560px); justify-content: center; gap: 40px; padding: 40px 0 10px; border-top: 1px solid var(--rule); margin-top: 30px; }
+.pilot .mech-text h2 { font: 500 30px/1.15 var(--serif); margin: 0 0 12px; }
+.pilot .mech-text .step { padding: 22px 0; border-top: 1px solid var(--rule-2); min-height: 32vh; }
+.pilot .mech-text .step h3 { font: 600 17px/1.3 var(--cond); margin: 0 0 6px; }
+.pilot .mech-viz .sticky { position: sticky; top: 80px; background: var(--sheet); padding: 18px 20px; border-top: 2px solid var(--cobalt); }
+.pilot .levers label { display: block; margin-bottom: 4px; }
+.pilot .levers .fig-title { display: inline-block; min-width: 170px; }
+.pilot .lev { font: 600 16px var(--cond); color: var(--cobalt); font-variant-numeric: tabular-nums; }
+.pilot .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pilot .duo .card { border-top: 1px solid var(--ink); padding-top: 8px; }
+.pilot .duo .readout { font-size: 32px; margin: 4px 0; }
+.pilot .bars { margin: 8px 0 6px; }
+.pilot .bar { display: grid; grid-template-columns: 82px 1fr 58px; gap: 6px; align-items: center; font-size: 12px; color: var(--ink-2); }
+.pilot .bar .track { position: relative; height: 8px; background: var(--rule-2); }
+.pilot .bar .track i { position: absolute; top: 0; bottom: 0; transition: width .18s ease-out; }
+.pilot .bar b { text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+@media (max-width: 1000px) { .pilot .mech { grid-template-columns: 1fr; } .pilot .mech-viz .sticky { position: static; } .pilot .mech-text .step { min-height: 0; } .pilot .duo { grid-template-columns: 1fr; } .pilot-head .hed { font-size: 38px; } }
+
+/* revue Design Better : H9 (reflow), H13 (titres équilibrés) */
+.pilot figure.full { overflow-x: auto; }
+.d3 h1.hed, .d3 h2.hed { text-wrap: balance; }
+.d3 .story, .pilot p, .pilot ul { text-wrap: pretty; }

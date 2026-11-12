@@ -77,6 +77,7 @@ L'instantané est une date globale : à F3, tout ce qui a été publié avant es
 | Analyse Fed | `#/s/fed` | **Nouvelle** |
 | Analyse Oracle | `#/s/oracle` | **Nouvelle** |
 | Mode travail | `#/w/fed`, `#/w/oracle` | **Nouvelle** |
+| Chapitre pilote Oracle | `#/s/oracle/coupon` | **Nouvelle**, voir PILOTE.md |
 | Tiroir du professeur (Une, analyse) | — | **Nouvelle**, avec des briques de `proto/kit` |
 | Recherche ⌘K | superposition | Ancienne (prototypes) |
 | Explorer, fiches d'entités | `#/a/explore`, `#/a/e/…` | Ancienne (prototype A) |
@@ -128,16 +129,16 @@ L'instantané est une date globale : à F3, tout ce qui a été publié avant es
 
 ### Finition
 
-1. Les réponses du professeur ont un rendu Markdown sommaire : pas de vrais titres ni de tableaux.
+1. ~~Rendu Markdown sommaire~~ : corrigé (titres, listes, tableaux).
 2. Certaines scènes laissent de l'espace vide en hauteur ; les légendes en fin de courbe peuvent se chevaucher sur les petits écrans.
-3. Le signe moins s'affiche « - » au lieu de « − » dans les chiffres formatés.
+3. ~~Signe moins « - »~~ : corrigé (« − »).
 4. La transition vers le mode travail n'est animée que sous Chromium (View Transitions).
 5. La structure du capital d'Oracle : la barre principale est peu lisible à cause des proportions. Une loupe a été ajoutée, à affiner.
 6. Quelques libellés de l'ancienne interface parlent encore « d'instantané ».
 
 ## 7. Prochaines étapes, à ne pas commencer sans validation
 
-1. Recueillir les retours du test de la maquette par Ali.
+1. Recueillir les retours d'Ali sur le chapitre pilote Oracle (PILOTE.md), en conditions réelles.
 2. Corriger d'après ces retours, sur la Une, l'analyse et le mode travail.
 3. Généraliser l'identité aux écrans restés anciens : recherche, explorer et fiches, mes recherches, dossiers et « ce qui a changé », mémoire. Réintégrer SVB comme sujet `desk3`.
 4. Modèle éditable dans le mode travail pour les sujets 2026 (HyperFormula), avec export Excel et onglet Sources.

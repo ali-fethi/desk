@@ -44,7 +44,7 @@ export function ModelPane() {
   useEffect(() => { buildCells(prefs.snapshot, overrides).then(c => { setCells(c); setModel(c) }) }, [prefs.snapshot, overrides])
   const vals = useMemo(() => (cells.length ? compute(cells) : {}), [cells])
   const edit = (addr: string, raw: string) => {
-    const v = parseFloat(raw.replace(/\s/g, '').replace(',', '.'))
+    const v = parseFloat(raw.replace(/\s/g, '').replace('−', '-').replace(',', '.'))
     if (Number.isNaN(v)) return
     setOverrides({ ...overrides, [addr]: { value: v, at: new Date().toISOString() } })
   }

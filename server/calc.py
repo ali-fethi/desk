@@ -152,3 +152,24 @@ REGISTRY.update({
     "bond_price": (bond_price, "Prix d'une obligation pour un rendement donné. Args: ytm_pct, coupon_pct, years, freq (2)."),
     "issue_discount": (issue_discount, "Décote d'émission en % d'un cours de référence. Args: issue_price, reference_price."),
 })
+
+
+def oracle_tranche(tranche: str, coupon_pct: float, ytm_pct: float = None, price_pct: float = None,
+                   d_treasury_bp: float = 0, d_spread_bp: float = 0) -> dict:
+    """Tranche Oracle (FWP) avec son échéancier contractuel : rendement depuis le prix, duration, convexité,
+    effet d'un mouvement du Treasury puis du spread sur le prix théorique."""
+    from server import bonds
+    b = bonds.oracle_bond(str(int(tranche)), coupon_pct)
+    if ytm_pct is None and price_pct is not None:
+        ytm_pct = bonds.ytm(b, price_pct)
+    a = bonds.analytics(b, ytm_pct)
+    s = bonds.scenario(b, ytm_pct, d_treasury_bp, d_spread_bp)
+    return {"tranche": str(int(tranche)), "ytm_pct": _r(ytm_pct, 4), "price_pct": _r(a["price_pct"], 4), "modified_duration": _r(a["modified_duration"], 3),
+            "convexity": _r(a["convexity"], 2), "dv01_per_100": _r(a["dv01_per_100"], 5),
+            "ytm_new_pct": _r(s["ytm_new_pct"], 4), "price_new_pct": _r(s["price_new_pct"], 4), "dprice_pct": _r(s["dprice_pct"], 4),
+            "effect_treasury_pct": _r(s["effect_treasury_pct"], 4), "effect_spread_pct": _r(s["effect_spread_pct"], 4),
+            "kind": "identité financière sur l'échéancier contractuel (FWP), 30/360, semestriel ; prix théorique, pas un prix de marché ; options de remboursement ignorées",
+            "inputs": {"tranche": tranche, "coupon_pct": coupon_pct, "ytm_pct": ytm_pct, "d_treasury_bp": d_treasury_bp, "d_spread_bp": d_spread_bp}}
+
+
+REGISTRY["oracle_tranche"] = (oracle_tranche, "Tranche obligataire Oracle avec son échéancier réel. Args: tranche (2029, 2031, 2033, 2037, 2046), coupon_pct, ytm_pct ou price_pct, d_treasury_bp, d_spread_bp.")

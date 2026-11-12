@@ -10,6 +10,7 @@ import './d3.css'
 import { FED } from './fed'
 import { axisStyle, Fresh, fr, N, useEChart, useFacts, useSeries } from './lib'
 import { ORACLE } from './oracle'
+import Pilot from './pilot'
 import type { Chapter, Subject } from './types'
 
 const SUBJECTS: Record<string, Subject> = { fed: FED, oracle: ORACLE }
@@ -34,7 +35,7 @@ export default function App3({ seg, params }: { seg: string[]; params: URLSearch
     if (subject && !subject.snapshots.includes(prefs.snapshot)) setPrefs({ snapshot: subject.defaultSnap })
     if (!subject && seg.length === 0 && prefs.snapshot !== 'F3') setPrefs({ snapshot: 'F3' })
   }, [subject?.id, seg.join('/'), prefs.snapshot, !!meta])
-  const prof = useProfessor(() => ({ sujet: subject?.title || 'la Une', chapitre: params.get('c'), scene: sceneState.current }))
+  const prof = useProfessor(() => ({ sujet: subject?.title || 'la Une', chapitre: seg[2] === 'coupon' ? 'Le coupon n\'est pas le rendement (chapitre pilote)' : params.get('c'), scene: seg[2] === 'coupon' ? (window as any).__deskScene : sceneState.current }))
   useEffect(() => { if (seed) { setDrawer(true); prof.ask(seed.q, seed.a); setSeed(null) } }, [seed])
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -67,7 +68,9 @@ export default function App3({ seg, params }: { seg: string[]; params: URLSearch
         </div>
       </header>
       <div className="d3-dateline"><span>{meta?.snapshots.find(s => s.id === prefs.snapshot) ? `Données connues au ${fmtDate(meta.snapshots.find(s => s.id === prefs.snapshot)!.date)}` : ''}</span><span>Sources primaires : SEC, Réserve fédérale, BLS, BEA, FRED. Aucune donnée en temps réel.</span></div>
-      {seg[0] === 'f' ? <FactPage id={seg[1]} /> : work ? <WorkMode subject={subject!} chapterId={params.get('c') || subject!.chapters[0].id} block={params.get('b') || undefined} onScene={s => (sceneState.current = s)} prof={prof} />
+      {seg[0] === 'f' ? <FactPage id={seg[1]} /> : seg[0] === 'd' ? <DocPage source={seg[1]} block={params.get('b') || undefined} />
+        : seg[0] === 's' && seg[2] === 'coupon' ? <><Pilot /><SelectionActions scope=".pilot" onAct={(p, a) => ask(`ce passage : « ${p} »`, a)} /><ParagraphActions scope=".pilot" ask={ask} /></>
+        : work ? <WorkMode subject={subject!} chapterId={params.get('c') || subject!.chapters[0].id} block={params.get('b') || undefined} onScene={s => (sceneState.current = s)} prof={prof} />
         : subject ? <Analysis subject={subject} initial={params.get('c')} onScene={s => (sceneState.current = s)} ask={ask} />
         : <Une ask={ask} />}
       {drawer && !work && (
@@ -76,7 +79,7 @@ export default function App3({ seg, params }: { seg: string[]; params: URLSearch
           <DrawerLog prof={prof}>
             {!prof.turns.length && !prof.live && <p className="story" style={{ fontSize: 16, color: 'var(--ink-2)' }}>Il voit le sujet ouvert, le chapitre et la position des curseurs. Chaque chiffre qu'il donne est contrôlé contre les sources du Desk.</p>}
             {prof.turns.slice(-12).map(t => <div key={t.id} className="p-turn" data-turn><div className="q">{t.question}</div><Answer t={t} /><Suggestions t={t} onAccept={() => {}} /></div>)}
-            {prof.live && <div data-turn><LiveTurn live={prof.live} /></div>}
+            {prof.live && <div data-turn><LiveTurn live={prof.live} onStop={prof.stop} /></div>}
             {prof.err && <div className="note-warn">{prof.err}</div>}
           </DrawerLog>
           <div className="in"><Composer onSend={prof.ask} busy={prof.busy} placeholder="Ta question" autoFocus /></div>
@@ -134,6 +137,11 @@ function ThemeToggle() {
   const { prefs, setPrefs } = useDesk()
   const dark = prefs.theme === 'dark' || (prefs.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
   return <button className="d3-link" onClick={() => setPrefs({ theme: dark ? 'light' : 'dark' })} aria-label="Changer de thème">{dark ? 'Papier' : 'Encre'}</button>
+}
+
+// ---------------- un document source, passage surligné ----------------
+function DocPage({ source, block }: { source: string; block?: string }) {
+  return <main className="d3-une" style={{ maxWidth: 860 }}><button className="d3-link" onClick={() => history.back()}>Revenir</button><div style={{ marginTop: 10 }}><DocReader source={source} block={block} /></div></main>
 }
 
 // ---------------- un chiffre : source, définition, calcul, passage ----------------
@@ -342,7 +350,7 @@ function WorkMode({ subject, chapterId, block, onScene, prof }: { subject: Subje
           <div className="log">
             {!prof.turns.length && !prof.live && <p className="story" style={{ fontSize: 15.5, color: 'var(--ink-2)' }}>Sélectionne un passage du document ou demande-lui de vérifier un calcul de la scène.</p>}
             {prof.turns.slice(-10).map(t => <div key={t.id} className="p-turn"><div className="q">{t.question}</div><Answer t={t} /></div>)}
-            {prof.live && <LiveTurn live={prof.live} />}
+            {prof.live && <LiveTurn live={prof.live} onStop={prof.stop} />}
             {prof.err && <div className="note-warn">{prof.err}</div>}
           </div>
           <div className="in"><Composer onSend={prof.ask} busy={prof.busy} placeholder="Question sur le document ou la scène" /></div>
