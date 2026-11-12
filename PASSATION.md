@@ -1,0 +1,167 @@
+# PASSATION — reprendre le Desk dans une nouvelle session
+
+État au 12 novembre 2026. Dépôt Git local dans `~/desk`, branche `main`. Usage strictement personnel.
+
+## 1. Ce qu'est le projet, en une phrase
+
+Un environnement financier personnel où chaque chiffre vient d'une source primaire datée, consultée « à une date » (point-in-time). On y trouve des analyses éditoriales manipulables, un professeur IA outillé, et un mode travail où l'on retrouve documents, données et modèle.
+
+## 2. Architecture et rôle de chaque dossier
+
+```
+desk/
+  ingest/                 scripts d'ingestion, séparés de l'application, rejouables
+    common.py             cache HTTP local (data/cache), sha256, masquage des clés dans les URL
+    fred.py               FRED/ALFRED : un vintage par instantané ; dates de 1re publication exactes avec FRED_API_KEY
+    edgar.py              SEC EDGAR, plusieurs sociétés : index, documents, XBRL companyfacts (exige SEC_USER_AGENT)
+    releases.py           communiqués Fed/FDIC/Trésor (versions archivées au moment de la publication si besoin)
+    textify.py            HTML → blocs ancrés (b00042…) pour citer un passage précis
+    build.py              construit data/evidence/desk.db + miroir JSONL ; ~554 contrôles ; s'arrête au premier échec
+    run_all.py           enchaîne les quatre étapes
+    curation/*.json       ce qu'on extrait : instantanés, séries, dépôts, communiqués, faits, événements, entités
+  data/
+    cache/                téléchargements bruts (versionnés, URL de clés masquées) : rejouer sans réseau
+    evidence/             couche de preuves construite (SQLite + JSONL)
+    memory/               mémoire personnelle : dossiers, notes, positions, conversations (NON versionné)
+  server/                 API FastAPI
+    app.py                routes ; toute lecture exige as_of (instantané) ; politique de cache HTTP
+    evidence.py           lecture point-in-time (faits, séries, documents, événements, entités, recherche, diff)
+    calc.py               calculs Python nommés (duration, convexité, rendement d'obligation, décote…)
+    professor.py          orchestration : outils, boucle, flux SSE (ask_events), contrôle temporel
+    verify.py             contrôle des chiffres : rattachement à une métrique (valeur, définition, unité, période) + fuites
+    providers/            interface LLM neutre ; anthropic_provider.py (défaut), replay.py (tests)
+    rules/professor.md    règles du professeur (format ouvert, indépendant du fournisseur)
+    model_template.py, export_xlsx.py   modèle SVB (HyperFormula côté client) et export Excel
+    memory.py             stockage JSON de la mémoire
+  web/                    interface React + Vite
+    src/desk3/            NOUVELLE IDENTITÉ : App3 (Une, analyse, mode travail), fed.tsx, oracle.tsx, lib.tsx, d3.css
+    src/proto/            prototypes A/B ; kit.tsx contient des briques réutilisées par desk3 (professeur, chiffres, actions)
+    src/pages, components ANCIENNE INTERFACE V0 (fil, entités, workspace tableur SVB, dossiers, mémoire)
+  tests/                  30 tests pytest (preuves, point-in-time, API, professeur via fournisseur replay)
+  *.md                    documents : voir § 9
+```
+
+## 3. Lancer, ingérer, tester
+
+```bash
+cd ~/desk
+cp .env.example .env      # SEC_USER_AGENT, FRED_API_KEY, ANTHROPIC_API_KEY, LLM_MODEL (défaut claude-opus-5-5)
+make setup                # venv + dépendances Python, npm ci
+make ingest               # rejoue depuis data/cache (sans réseau) et reconstruit la couche de preuves
+make run                  # construit l'interface et sert http://127.0.0.1:8000
+make test                 # 30 tests
+```
+
+- `make ingest-refresh` retélécharge tout (réseau, SEC et FRED identifiés).
+- `make dev` lance Vite à chaud sur :5173, avec l'API sur :8000.
+- Après une modification de `server/` ou de `.env`, il faut relancer le serveur : uvicorn tourne sans rechargement automatique.
+- **Ajouter un sujet** : compléter `ingest/curation/*.json` (dépôts, faits avec `row_regex` ou `block_regex`, `occurrence`, `scale`, calculs, événements, entités), lancer `make ingest`, puis écrire `web/src/desk3/<sujet>.tsx` (chapitres et scènes) et l'enregistrer dans `SUBJECTS` (App3.tsx).
+
+**Instantanés**
+
+| Cas | Identifiant : date |
+|---|---|
+| SVB | A : 27/02/2023 · A2 : 09/03/2023 · B : 17/03/2023 |
+| Fed | F1 : 28/07/2026 · F2 : 16/09/2026 · F3 : 10/11/2026 |
+| Oracle | O1 : 01/11/2026 · O2 : 04/11/2026 |
+
+L'instantané est une date globale : à F3, tout ce qui a été publié avant est visible, y compris SVB.
+
+**Cache HTTP** : la page et l'API sont servies en `no-store`, les fichiers `assets/*-<hash>` en `immutable`. Si un navigateur a gardé une ancienne page avant ce correctif, un seul rechargement forcé peut encore être nécessaire, une fois.
+
+## 4. État de chaque écran
+
+| Écran | Adresse | Identité |
+|---|---|---|
+| La Une | `#/` | **Nouvelle** |
+| Analyse Fed | `#/s/fed` | **Nouvelle** |
+| Analyse Oracle | `#/s/oracle` | **Nouvelle** |
+| Mode travail | `#/w/fed`, `#/w/oracle` | **Nouvelle** |
+| Tiroir du professeur (Une, analyse) | — | **Nouvelle**, avec des briques de `proto/kit` |
+| Recherche ⌘K | superposition | Ancienne (prototypes) |
+| Explorer, fiches d'entités | `#/a/explore`, `#/a/e/…` | Ancienne (prototype A) |
+| Mes recherches | `#/a/research` | Ancienne (prototype A) |
+| Cas SVB (analyse) | `#/a/s/svb` | Ancienne (prototype A) |
+| Dossiers et « ce qui a changé » | `#/dossiers`, `#/dossier/…` | Ancienne (V0) |
+| Mémoire, exercices « compris » | `#/memory` | Ancienne (V0) |
+| Workspace tableur SVB | `#/workspace` | Ancienne (V0) |
+| Prototypes A et B | `#/a`, `#/b` | Ancienne, conservés pour comparaison |
+
+## 5. Principes de design validés
+
+- **Direction** : éditorial financier × laboratoire interactif. Références : FT Visual Journalism, The Pudding, Bartosz Ciechanowski.
+- **Contre-exemple** : le dashboard sombre façon crypto. On n'en garde que le niveau de finition.
+- **Pas d'article linéaire** : les chapitres se parcourent librement, et la scène graphique est le centre de l'expérience.
+- **La scène s'agrandit** jusqu'à un environnement de travail complet : documents, données, professeur, outils.
+- **La couleur porte un sens** : encre pour l'observé, cobalt pour ce qui se manipule, ocre pour une hypothèse, rouge sourd pour une perte ou une alerte.
+- **Typographie** : Newsreader (titres, récit, grands chiffres) et IBM Plex Sans Condensed (chiffres, axes, commandes).
+- **Fond clair par défaut**, encre en option.
+- **Simplicité d'usage, jamais de simplification de la finance** :
+  - complexité révélée progressivement ;
+  - fraîcheur des données, hypothèses et avertissements visibles quand ils influencent l'analyse ;
+  - le reste au clic, via le petit carré de provenance.
+- **Aucun identifiant technique à l'écran.** Les chiffres sont au format français ; la valeur exacte apparaît au survol.
+- **Estimer avant de révéler**, parfois. La réponse n'est visible nulle part avant l'estimation.
+- **Actions du professeur** (Explique-moi, Challenge-moi, Fais-le avec moi) : au survol ou à la sélection d'un passage seulement. Il affiche ce qu'il fait, puis répond au fil de l'eau.
+- **Liens entre dossiers argumentés économiquement**, jamais mécaniques. Par exemple : taux sans risque + spread, plutôt que « la Fed a monté, donc Oracle paie plus ».
+
+## 6. Défauts connus
+
+### Rigueur
+
+1. Le contrôle des fuites temporelles repose sur des dates et une liste de termes ; une fuite paraphrasée peut passer. Il n'a jamais été éprouvé sur les sujets 2026.
+2. Le contrôle des chiffres reste heuristique. Les petits entiers sans unité (≤ 12) ne sont pas contrôlés, et une coïncidence de valeur peut valider à tort. Le rattachement à la métrique dépend de la qualité des libellés des faits.
+3. La clôture d'Oracle du 2 novembre (119,22 $) est une saisie manuelle : aucune source primaire libre n'a été trouvée.
+4. Les calculs faits dans le navigateur (taux réel, inflation sur un an, rendement au curseur, décotes de la Une) sont des « données calculées » affichées avec leur formule. Ils ne passent pas par `server/calc.py` ; le rendement est validé par le même calcul côté serveur au build.
+5. Taux réel = borne haute en fin de mois − inflation sur un an du mois. C'est une convention, non une mesure ex ante.
+6. Les dates de publication des communiqués FDIC sont à la journée (réputés à midi, heure de New York).
+7. Option Care est validé, mais aucune donnée n'est ingérée.
+
+### Usage
+
+1. La recherche, Explorer, Mes recherches, le cas SVB, les dossiers, la mémoire et le workspace tableur n'ont pas la nouvelle identité. Le parcours sort donc de la maquette.
+2. Pas de modèle éditable pour la Fed et Oracle : seulement la scène, les données et l'export CSV. Le modèle tableur et l'export Excel n'existent que pour SVB.
+3. Le mode travail liste les documents de tous les chapitres, sans regroupement. Le défilement vers le passage surligné dépend du navigateur.
+4. Garder une recherche et voir « ce qui a changé » ne sont pas encore branchés sur les sujets 2026.
+5. Le professeur peut répondre longuement en mode « Explique-moi » (beaucoup d'appels d'outils, plus de 30 secondes).
+6. Le mobile n'est pas testé.
+
+### Finition
+
+1. Les réponses du professeur ont un rendu Markdown sommaire : pas de vrais titres ni de tableaux.
+2. Certaines scènes laissent de l'espace vide en hauteur ; les légendes en fin de courbe peuvent se chevaucher sur les petits écrans.
+3. Le signe moins s'affiche « - » au lieu de « − » dans les chiffres formatés.
+4. La transition vers le mode travail n'est animée que sous Chromium (View Transitions).
+5. La structure du capital d'Oracle : la barre principale est peu lisible à cause des proportions. Une loupe a été ajoutée, à affiner.
+6. Quelques libellés de l'ancienne interface parlent encore « d'instantané ».
+
+## 7. Prochaines étapes, à ne pas commencer sans validation
+
+1. Recueillir les retours du test de la maquette par Ali.
+2. Corriger d'après ces retours, sur la Une, l'analyse et le mode travail.
+3. Généraliser l'identité aux écrans restés anciens : recherche, explorer et fiches, mes recherches, dossiers et « ce qui a changé », mémoire. Réintégrer SVB comme sujet `desk3`.
+4. Modèle éditable dans le mode travail pour les sujets 2026 (HyperFormula), avec export Excel et onglet Sources.
+5. Construire Option Care (8-K, DEFM14A) sans supposer de structure de dette, en séparant données contractuelles et scénarios.
+6. Éprouver le professeur sur les sujets 2026 : batterie de questions, fuites par paraphrase, rattachement des chiffres.
+7. Plus tard seulement : la veille automatisée.
+
+## 8. Points d'attention pour la session suivante
+
+- Ne jamais afficher de clé. Les URL sont masquées (`api_key=REDACTED`) dans le cache et dans les erreurs.
+- `SEC_USER_AGENT` contient le nom et l'email d'Ali, à n'utiliser que pour la SEC.
+- `data/memory/` est personnel et non versionné. Un dossier et un journal de test y restent depuis les premiers essais.
+- La méthode d'Ali : présenter, attendre la validation, avancer par paliers. Ne pas généraliser sans accord.
+
+## 9. Documents du dépôt
+
+| Document | Contenu |
+|---|---|
+| README.md | installation et variables d'environnement |
+| INVENTAIRE_DONNEES.md | inventaire initial (SVB) |
+| SUJETS_PROPOSES.md | inventaire des sujets 2026 |
+| LIMITES.md | ce qui n'est pas fait, approximé ou à valider (V0) |
+| TESTS.md | compte rendu des tests (V0) |
+| PROTOTYPES.md | prototypes A et B |
+| DIRECTION_ARTISTIQUE.md | direction artistique |
+| MAQUETTE.md | maquette actuelle |
+| PASSATION.md | ce document |

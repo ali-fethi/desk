@@ -398,6 +398,22 @@ def dossier_diff(did: str, as_of: str):
 
 # ---------------- interface ----------------
 DIST = ROOT / "web" / "dist"
+
+
+@app.middleware("http")
+async def cache_policy(request, call_next):
+    """Toujours la dernière version : la page et l'API ne sont jamais servies depuis le cache du navigateur ;
+    seuls les fichiers dont le nom contient une empreinte (assets/*-<hash>.js|css) sont gardés longtemps."""
+    resp = await call_next(request)
+    path = request.url.path
+    if path.startswith("/assets/"):
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    else:
+        resp.headers["Cache-Control"] = "no-store, must-revalidate"
+        resp.headers["Pragma"] = "no-cache"
+    return resp
+
+
 if DIST.exists():
     app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
 
