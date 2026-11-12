@@ -11,6 +11,7 @@ import { FED } from './fed'
 import { axisStyle, Fresh, fr, N, useEChart, useFacts, useSeries } from './lib'
 import { ORACLE } from './oracle'
 import Pilot from './pilot'
+import { LabCause, LabEffet } from './lab'
 import type { Chapter, Subject } from './types'
 
 const SUBJECTS: Record<string, Subject> = { fed: FED, oracle: ORACLE }
@@ -35,7 +36,7 @@ export default function App3({ seg, params }: { seg: string[]; params: URLSearch
     if (subject && !subject.snapshots.includes(prefs.snapshot)) setPrefs({ snapshot: subject.defaultSnap })
     if (!subject && seg.length === 0 && prefs.snapshot !== 'F3') setPrefs({ snapshot: 'F3' })
   }, [subject?.id, seg.join('/'), prefs.snapshot, !!meta])
-  const prof = useProfessor(() => ({ sujet: subject?.title || 'la Une', chapitre: seg[2] === 'coupon' ? 'Le coupon n\'est pas le rendement (chapitre pilote)' : params.get('c'), scene: seg[2] === 'coupon' ? (window as any).__deskScene : sceneState.current }))
+  const prof = useProfessor(() => ({ sujet: subject?.title || 'la Une', chapitre: seg[0] === 'lab' ? `Prototype ${seg[1] === 'cause' ? 'B (la cause : les flux dans le temps)' : 'A (l\'effet : la courbe prix/rendement)'}, tranches Oracle 2029 et 2046 face à un même choc de taux` : seg[2] === 'coupon' ? 'Le coupon n\'est pas le rendement (chapitre pilote)' : params.get('c'), scene: seg[2] === 'coupon' || seg[0] === 'lab' ? (window as any).__deskScene : sceneState.current }))
   useEffect(() => { if (seed) { setDrawer(true); prof.ask(seed.q, seed.a); setSeed(null) } }, [seed])
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -69,6 +70,7 @@ export default function App3({ seg, params }: { seg: string[]; params: URLSearch
       </header>
       <div className="d3-dateline"><span>{meta?.snapshots.find(s => s.id === prefs.snapshot) ? `Données connues au ${fmtDate(meta.snapshots.find(s => s.id === prefs.snapshot)!.date)}` : ''}</span><span>Sources primaires : SEC, Réserve fédérale, BLS, BEA, FRED. Aucune donnée en temps réel.</span></div>
       {seg[0] === 'f' ? <FactPage id={seg[1]} /> : seg[0] === 'd' ? <DocPage source={seg[1]} block={params.get('b') || undefined} />
+        : seg[0] === 'lab' ? (seg[1] === 'cause' ? <LabCause key={params.toString()} initial={Number(params.get('bp')) || 0} fromA={params.get('from') === 'a'} /> : <LabEffet />)
         : seg[0] === 's' && seg[2] === 'coupon' ? <><Pilot /><SelectionActions scope=".pilot" onAct={(p, a) => ask(`ce passage : « ${p} »`, a)} /><ParagraphActions scope=".pilot" ask={ask} /></>
         : work ? <WorkMode subject={subject!} chapterId={params.get('c') || subject!.chapters[0].id} block={params.get('b') || undefined} onScene={s => (sceneState.current = s)} prof={prof} />
         : subject ? <Analysis subject={subject} initial={params.get('c')} onScene={s => (sceneState.current = s)} ask={ask} />
