@@ -45,6 +45,10 @@ export default function App3({ seg, params }: { seg: string[]; params: URLSearch
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   }, [])
   const ask = (q: string, a?: string) => setSeed({ q, a })
+  useEffect(() => {
+    const h = (e: Event) => { const d = (e as CustomEvent).detail; setSeed({ q: d.q, a: d.action }) }
+    window.addEventListener('desk:ask', h); return () => window.removeEventListener('desk:ask', h)
+  }, [])
   const work = seg[0] === 'w' && subject
   return (
     <div className="d3">
@@ -63,18 +67,18 @@ export default function App3({ seg, params }: { seg: string[]; params: URLSearch
         </div>
       </header>
       <div className="d3-dateline"><span>{meta?.snapshots.find(s => s.id === prefs.snapshot) ? `Données connues au ${fmtDate(meta.snapshots.find(s => s.id === prefs.snapshot)!.date)}` : ''}</span><span>Sources primaires : SEC, Réserve fédérale, BLS, BEA, FRED. Aucune donnée en temps réel.</span></div>
-      {work ? <WorkMode subject={subject!} chapterId={params.get('c') || subject!.chapters[0].id} block={params.get('b') || undefined} onScene={s => (sceneState.current = s)} prof={prof} />
+      {seg[0] === 'f' ? <FactPage id={seg[1]} /> : work ? <WorkMode subject={subject!} chapterId={params.get('c') || subject!.chapters[0].id} block={params.get('b') || undefined} onScene={s => (sceneState.current = s)} prof={prof} />
         : subject ? <Analysis subject={subject} initial={params.get('c')} onScene={s => (sceneState.current = s)} ask={ask} />
         : <Une ask={ask} />}
       {drawer && !work && (
         <aside className="d3-drawer" aria-label="Professeur">
           <header><b>Professeur</b><button className="d3-link" onClick={() => setDrawer(false)}>Fermer</button></header>
-          <div className="log">
+          <DrawerLog prof={prof}>
             {!prof.turns.length && !prof.live && <p className="story" style={{ fontSize: 16, color: 'var(--ink-2)' }}>Il voit le sujet ouvert, le chapitre et la position des curseurs. Chaque chiffre qu'il donne est contrôlé contre les sources du Desk.</p>}
-            {prof.turns.slice(-12).map(t => <div key={t.id} className="p-turn"><div className="q">{t.question}</div><Answer t={t} /><Suggestions t={t} onAccept={() => {}} /></div>)}
-            {prof.live && <LiveTurn live={prof.live} />}
+            {prof.turns.slice(-12).map(t => <div key={t.id} className="p-turn" data-turn><div className="q">{t.question}</div><Answer t={t} /><Suggestions t={t} onAccept={() => {}} /></div>)}
+            {prof.live && <div data-turn><LiveTurn live={prof.live} /></div>}
             {prof.err && <div className="note-warn">{prof.err}</div>}
-          </div>
+          </DrawerLog>
           <div className="in"><Composer onSend={prof.ask} busy={prof.busy} placeholder="Ta question" autoFocus /></div>
         </aside>
       )}
@@ -83,10 +87,88 @@ export default function App3({ seg, params }: { seg: string[]; params: URLSearch
   )
 }
 
+/** Journal du professeur : à l'ouverture et à chaque nouvel échange, on se place au début de la réponse en cours. */
+function DrawerLog({ prof, children }: { prof: ReturnType<typeof useProfessor>; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  // on se place au début de l'échange en cours : à l'ouverture, au départ d'une question, à l'arrivée de la réponse
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const t = window.setTimeout(() => {
+      const last = [...el.querySelectorAll('[data-turn]')].pop() as HTMLElement | undefined
+      if (last) el.scrollTop = last.offsetTop - 8
+    }, 0)
+    return () => clearTimeout(t)
+  }, [prof.turns.length, !!prof.live])
+  return <div className="log" ref={ref}>{children}</div>
+}
+
+/** Actions du professeur sur le paragraphe ou la puce survolés : la question porte sur ce passage exact. */
+export function ParagraphActions({ scope, ask }: { scope: string; ask: (q: string, a?: string) => void }) {
+  const [at, setAt] = useState<{ el: HTMLElement; top: number; left: number } | null>(null)
+  const hide = useRef<number>()
+  useEffect(() => {
+    const over = (e: MouseEvent) => {
+      const t = e.target as HTMLElement
+      if (t.closest('.d3-para-act')) { clearTimeout(hide.current); return }
+      const el = t.closest(`${scope} p, ${scope} li`) as HTMLElement | null
+      if (el && (el.textContent || '').trim().length > 30) {
+        clearTimeout(hide.current)
+        const r = el.getBoundingClientRect()
+        setAt({ el, top: r.top + window.scrollY, left: r.right + window.scrollX + 8 })
+      } else { hide.current = window.setTimeout(() => setAt(null), 350) }
+    }
+    document.addEventListener('mouseover', over)
+    return () => document.removeEventListener('mouseover', over)
+  }, [scope])
+  if (!at) return null
+  const text = (at.el.textContent || '').replace(/\s+/g, ' ').trim()
+  return (
+    <div className="d3-para-act" style={{ top: at.top, left: Math.min(at.left, window.innerWidth - 150) }} role="toolbar" aria-label="Demander au professeur sur ce passage">
+      {['Explique-moi', 'Challenge-moi', 'Fais-le avec moi'].map(a => <button key={a} onClick={() => { ask(`ce passage : « ${text.slice(0, 500)} »`, a); setAt(null) }}>{a}</button>)}
+    </div>
+  )
+}
+
 function ThemeToggle() {
   const { prefs, setPrefs } = useDesk()
   const dark = prefs.theme === 'dark' || (prefs.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
   return <button className="d3-link" onClick={() => setPrefs({ theme: dark ? 'light' : 'dark' })} aria-label="Changer de thème">{dark ? 'Papier' : 'Encre'}</button>
+}
+
+// ---------------- un chiffre : source, définition, calcul, passage ----------------
+function FactPage({ id }: { id: string }) {
+  const { prefs } = useDesk()
+  const [f, setF] = useState<any>(undefined)
+  useEffect(() => { get<any>(`/api/fact/${encodeURIComponent(id)}`, { as_of: prefs.snapshot }).then(setF).catch(() => setF(null)) }, [id, prefs.snapshot])
+  useEffect(() => { if (f) document.title = `${f.label} — Desk` }, [f?.id])
+  if (f === undefined) return <main className="d3-une"><p className="fig-sub">Chargement…</p></main>
+  if (f === null) return <main className="d3-une"><h2 className="hed">Pas encore publié à cette date</h2><a className="d3-link" href="#/" onClick={e => { e.preventDefault(); history.back() }}>Revenir</a></main>
+  const nat: Record<string, string> = { original: 'Donnée originale', calculated: 'Donnée calculée', hypothesis: 'Hypothèse', simulation: 'Simulation', interpretation: 'Interprétation' }
+  return (
+    <main className="d3-une" style={{ maxWidth: 1100 }}>
+      <button className="d3-link" onClick={() => history.back()}>Revenir</button>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1.1fr)', gap: 40, marginTop: 14 }}>
+        <div>
+          <div className="kicker" style={{ color: f.verification === 'manual' ? 'var(--ochre)' : undefined }}>{nat[f.nature]} · {f.verification_label}</div>
+          <h1 className="hed" style={{ fontSize: 36 }}>{f.label}</h1>
+          <div className="bignum">{fr(f.value, f.unit === 'M$' ? 0 : Math.min((String(f.value).split('.')[1] || '').length, 3))}<small>{f.unit}</small></div>
+          <table className="data" style={{ marginTop: 20 }}><tbody>
+            <tr><td className="fig-sub">Définition</td><td>{f.definition}</td></tr>
+            <tr><td className="fig-sub">Période</td><td>{f.period}</td></tr>
+            <tr><td className="fig-sub">Publication</td><td>{fmtDate(f.published_at, true)}</td></tr>
+            <tr><td className="fig-sub">Source</td><td>{f.source ? <a className="d3-link" href={f.source.url} target="_blank" rel="noreferrer">{f.source.title}</a> : 'Calcul du Desk'}</td></tr>
+            {f.formula && <tr><td className="fig-sub">Calcul</td><td><div style={{ font: '14px var(--mono)' }}>{f.formula}</div>{(f.inputs || []).map((x: string) => <div key={x}><a className="d3-link" href={`#/f/${x}`}>{x}</a> : <N id={x} /></div>)}</td></tr>}
+            {f.verification_detail && <tr><td className="fig-sub">Contrôle</td><td className="fig-sub">{f.verification_detail}</td></tr>}
+          </tbody></table>
+          <button className="d3-btn" style={{ marginTop: 16 }} onClick={() => window.dispatchEvent(new CustomEvent('desk:ask', { detail: { q: `Que mesure exactement ce chiffre et comment l'interpréter ? « ${f.label} »` } }))}>Demander au professeur</button>
+        </div>
+        <div style={{ borderLeft: '1px solid var(--rule)', minHeight: 300 }}>
+          {f.source_id && f.block_id ? <DocReader source={f.source_id} block={f.block_id} /> : <p className="fig-sub" style={{ padding: 16 }}>{f.source_id ? 'Fait lu dans les données structurées : pas de passage de texte.' : 'Chiffre calculé : ses entrées sont listées à gauche, chacune avec sa source.'}</p>}
+        </div>
+      </div>
+    </main>
+  )
 }
 
 // ---------------- la Une ----------------
@@ -100,7 +182,7 @@ function Une({ ask }: { ask: (q: string) => void }) {
         <div>
           <div className="kicker">À explorer · Finance de l'IA</div>
           <h1 className="hed">Une décote de 11 % ou de 3 % ? Les deux sont justes.</h1>
-          <p className="dek">Oracle vend 10 milliards de dollars d'actions sous le cours pour financer ses centres de données. Selon le jour que l'on prend pour référence, la remise accordée aux investisseurs change du simple au quadruple.</p>
+          <p className="dek">Pour financer ses centres de données, Oracle lève 20 milliards de dollars : 10 milliards en obligations, et 10 milliards en actions vendues sous le cours. Selon le jour pris pour référence, la remise accordée aux acheteurs d'actions change du simple au quadruple.</p>
           <a className="d3-btn solid" href="#/s/oracle?c=equity" style={{ textDecoration: 'none', display: 'inline-block' }}>Comprendre la différence</a>
         </div>
         <LeadMechanism />
@@ -199,12 +281,12 @@ function Analysis({ subject, initial, onScene, ask }: { subject: Subject; initia
         <nav className="d3-chapters" aria-label="Chapitres">{chapters.map(c => <button key={c.id} className={c.id === ch?.id ? 'on' : ''} onClick={() => jump(c.id)}>{c.title}</button>)}</nav>
         {chapters.map(c => (
           <section key={c.id} data-id={c.id} ref={el => (refs.current[c.id] = el)} className={`d3-chapter p-sec ${c.id === ch?.id ? 'on' : ''}`} onClick={() => c.id !== ch?.id && jump(c.id)}>
-            <HoverActions onAct={a => ask(`le chapitre « ${c.title} » de l'analyse « ${subject.title} »`, a)} />
-            <h2 className="hed" style={{ paddingRight: 300 }}>{c.title}</h2>
+            <h2 className="hed">{c.title}</h2>
             <div className="story">{c.story()}</div>
           </section>
         ))}
         <SelectionActions scope=".d3-story" onAct={(p, a) => ask(`ce passage : « ${p} »`, a)} />
+        <ParagraphActions scope=".d3-story .story" ask={ask} />
       </article>
       <div className="d3-scene-wrap">
         {ch && <Scene subject={subject} ch={ch} onScene={onScene} />}

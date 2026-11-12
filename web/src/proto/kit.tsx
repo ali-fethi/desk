@@ -3,6 +3,7 @@ import * as echarts from 'echarts'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Fact, Series } from '../api'
 import { fmtDate, get, getFact, send } from '../api'
 import { useDesk } from '../store'
@@ -60,10 +61,21 @@ export function Prov({ f }: { f: Fact }) {
         {f.formula && <><dt>Calcul</dt><dd>{f.formula.replace(/[a-z]_[a-z0-9_]+/g, '…')}</dd></>}
       </dl>
       {f.quote && f.source_id !== 'xbrl-companyfacts' && <q>{f.quote}</q>}
-      {f.source_id && f.block_id && <button className="p-btn" style={{ marginTop: 10 }} onClick={() => { openDoc(f.source_id!, f.block_id); go(`${location.hash.startsWith('#/b') ? '/b' : '/a'}/work?doc=${f.source_id}&b=${f.block_id}`) }}>Lire le passage dans le document</button>}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+        {f.source_id && f.block_id && (inNewUi()
+          ? <a className="p-btn" href={`#/f/${f.id}`}>Voir le passage source</a>
+          : <button className="p-btn" onClick={() => { openDoc(f.source_id!, f.block_id); go(`${location.hash.startsWith('#/b') ? '/b' : '/a'}/work?doc=${f.source_id}&b=${f.block_id}`) }}>Lire le passage dans le document</button>)}
+        {inNewUi() && !f.source_id && f.formula && <a className="p-btn" href={`#/f/${f.id}`}>Voir le calcul</a>}
+        {inNewUi() && <button className="p-btn" onClick={() => askDesk(`Que mesure exactement ce chiffre et comment l'interpréter ? « ${f.label} : ${fr(f.value, decimalsOf(f.value, f.unit))} ${f.unit} »`)}>Demander au professeur</button>}
+      </div>
     </div>
   )
 }
+
+/** Nouvelle interface (atelier éditorial) : tout sauf les prototypes A/B et l'interface V0. */
+export const inNewUi = () => { const h = location.hash; return !/^#\/(a|b|feed|e|doc|fact|series|workspace|dossiers?|memory|limits)(\/|\?|$)/.test(h) }
+/** Question contextuelle envoyée au professeur depuis n'importe quel élément (chiffre, notion, passage). */
+export const askDesk = (q: string, action?: string) => window.dispatchEvent(new CustomEvent('desk:ask', { detail: { q, action } }))
 
 export const decimalsOf = (v: number, unit?: string) => (unit === 'M$' || unit === 'pb' || (unit === '$' && Math.abs(v) >= 10000) ? 0 : unit === '$' ? 2 : String(v).includes('.') ? Math.min(String(v).split('.')[1].length, 2) : 0)
 
@@ -72,6 +84,7 @@ export function N({ id, fact, unit, d, big }: { id?: string; fact?: Fact | null;
   const [f, setF] = useState<Fact | null | undefined>(fact ?? undefined)
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState({ x: 0, y: 0 })
+  const [scope, setScope] = useState('p-root')
   const ref = useRef<HTMLButtonElement>(null)
   useEffect(() => { if (fact !== undefined) setF(fact); else if (id) getFact(prefs.snapshot, id).then(setF) }, [id, fact, prefs.snapshot])
   useEffect(() => {
@@ -91,8 +104,17 @@ export function N({ id, fact, unit, d, big }: { id?: string; fact?: Fact | null;
       {big ? <>{txt}{u && <small>{u === '%' ? '%' : ` ${u}`}</small>}</> : <>{txt}{uTxt}</>}
       <button ref={ref} className="p-mark" aria-label={`Source et définition : ${f.label}`}
         onMouseDown={e => e.stopPropagation()}
-        onClick={() => { const r = ref.current!.getBoundingClientRect(); setPos({ x: Math.min(innerWidth - 356, Math.max(8, r.left - 20)), y: r.bottom + 360 > innerHeight ? Math.max(8, r.top - 370) : r.bottom + 8 }); setOpen(o => !o) }} />
-      {open && <div className="p-pop" style={{ left: pos.x, top: pos.y }} onMouseDown={e => e.stopPropagation()} role="dialog"><Prov f={f} /></div>}
+        onClick={() => {
+          const r = ref.current!.getBoundingClientRect(), w = Math.min(360, innerWidth - 16)
+          const below = innerHeight - r.bottom, above = r.top
+          setPos({ x: Math.min(innerWidth - w - 8, Math.max(8, r.left - 20)), y: below >= 320 || below >= above ? r.bottom + 8 : -(innerHeight - r.top + 8), w, h: Math.max(below, above) - 16 } as any)
+          setScope(ref.current!.closest('.d3') ? 'd3' : 'p-root')
+          setOpen(o => !o)
+        }} />
+      {open && createPortal(
+        <div className={scope} style={{ display: 'contents' }}>
+          <div className="p-pop" style={{ left: pos.x, ...((pos as any).y >= 0 ? { top: (pos as any).y } : { bottom: -(pos as any).y }), width: (pos as any).w, maxHeight: (pos as any).h, overflow: 'auto' }} onMouseDown={e => e.stopPropagation()} role="dialog" aria-label={`Provenance : ${f.label}`}><Prov f={f} /></div>
+        </div>, document.body)}
     </span>
   )
 }
@@ -367,33 +389,82 @@ export function Answer({ t }: { t: Turn }) {
     if (/^B\d+$/.test(s)) return `Cellule ${s} du modèle`
     return s
   }
-  const inline = (raw: string, key: string) => raw.replace(/(^|\n)#{1,4} /g, '$1').replace(/(^|\n)- /g, '$1• ').replace(/(?<![*\w])\*([^*\n]+)\*(?!\*)/g, '$1').split(/(\*\*[^*]+\*\*|\[[^\[\]]{1,160}\])/g).map((p, i) => {
+  const inline = (raw: string, key: string) => raw.split(/(\*\*[^*]+\*\*|(?<![*\w])\*[^*\n]+\*(?!\*)|\[[^\[\]]{1,160}\])/g).map((p, i) => {
+    if (!p) return null
     if (p.startsWith('**')) return <strong key={key + i}>{p.slice(2, -2)}</strong>
+    if (/^\*[^*]/.test(p) && p.endsWith('*')) return <em key={key + i}>{p.slice(1, -1)}</em>
     const m = p.match(/^\[([^\[\]]+)\]$/)
     if (m && /[a-z]_[a-z0-9_]+|calc|[A-Z0-9]{3,} \d{4}|^B\d+$/.test(m[1])) {
       const parts = m[1].split(/[,;]\s*/)
-      return <Fragment key={key + i}>{parts.map((x, k) => { fn++; return <button key={k} className="p-cite" title={label(x)} aria-label={`Source : ${label(x)}`} onClick={() => { const id = x.trim(); if (/^[a-z]_/.test(id)) location.hash = `${location.hash.startsWith('#/b') ? '/b' : '/a'}/fact/${id}` }}>{fn}</button> })}</Fragment>
+      return <Fragment key={key + i}>{parts.map((x, k) => { fn++; return <button key={k} className="p-cite" title={label(x)} aria-label={`Source : ${label(x)}`} onClick={() => { const id = x.trim(); if (/^[a-z]_/.test(id)) location.hash = inNewUi() ? `/f/${id}` : `${location.hash.startsWith('#/b') ? '/b' : '/a'}/fact/${id}` }}>{fn}</button> })}</Fragment>
     }
     return <Fragment key={key + i}>{p}</Fragment>
   })
-  // rendu : paragraphes, titres simples, listes ; les chiffres gardent leur position (offsets du serveur)
-  const segs: React.ReactNode[] = []
-  let pos = 0
-  nums.forEach((n, i) => {
-    if (n.start < pos) return
-    segs.push(<Fragment key={'t' + i}>{inline(a.slice(pos, n.start), 't' + i)}</Fragment>)
-    const raw = a.slice(n.start, n.end)
-    // lecture : au-delà de 2 décimales, on arrondit à l'affichage ; la valeur exacte reste au survol
-    const shown = frNumberText(raw, (n as any).value, (n as any).decimals)
-    segs.push(n.status === 'verified'
-      ? <span key={'n' + i} className="p-num" title={`${n.detail}${shown !== raw ? ` · valeur exacte : ${raw}` : ''}`}>{shown}</span>
-      : <span key={'n' + i} className={`p-numck ${n.status}`} title={n.detail}>{shown}</span>)
-    pos = n.end
-  })
-  segs.push(<Fragment key="end">{inline(a.slice(pos), 'end')}</Fragment>)
+  // texte d'un intervalle [s, e) de la réponse, chiffres contrôlés compris (offsets du serveur)
+  const range = (s: number, e: number, key: string) => {
+    const out: React.ReactNode[] = []
+    let pos = s
+    nums.forEach((n, i) => {
+      if (n.start < pos || n.end > e) return
+      out.push(<Fragment key={key + 't' + i}>{inline(a.slice(pos, n.start), key + 't' + i)}</Fragment>)
+      const raw = a.slice(n.start, n.end)
+      const shown = frNumberText(raw, (n as any).value, (n as any).decimals)
+      out.push(n.status === 'verified'
+        ? <span key={key + 'n' + i} className="p-num" title={`${n.detail}${shown.trim() !== raw.trim() ? ` · valeur écrite : ${raw.trim()}` : ''}`}>{shown}</span>
+        : <span key={key + 'n' + i} className={`p-numck ${n.status}`} title={n.detail}>{shown}</span>)
+      pos = n.end
+    })
+    out.push(<Fragment key={key + 'end'}>{inline(a.slice(pos, e), key + 'end')}</Fragment>)
+    return out
+  }
+  // blocs Markdown : titres, listes (imbriquées), tableaux, paragraphes
+  type L = { s: number; e: number; text: string }
+  const lines: L[] = []
+  { let s = 0; for (const ln of a.split('\n')) { lines.push({ s, e: s + ln.length, text: ln }); s += ln.length + 1 } }
+  const blocks: React.ReactNode[] = []
+  let para: L[] = []
+  const flush = () => {
+    if (!para.length) return
+    const p = para; para = []
+    blocks.push(<p key={'p' + p[0].s}>{p.map((l, i) => <Fragment key={i}>{i > 0 && ' '}{range(l.s, l.e, 'p' + l.s)}</Fragment>)}</p>)
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i]
+    const h = l.text.match(/^(#{1,4})\s+/)
+    const b = l.text.match(/^(\s*)([-*•]|\d+[.)])\s+/)
+    if (!l.text.trim()) { flush(); continue }
+    if (h) { flush(); blocks.push(<h4 key={'h' + l.s}>{range(l.s + h[0].length, l.e, 'h' + l.s)}</h4>); continue }
+    if (/^\s*\|/.test(l.text)) {
+      flush()
+      const rows: L[] = []
+      while (i < lines.length && /^\s*\|/.test(lines[i].text)) { rows.push(lines[i]); i++ }
+      i--
+      const cells = (r: L) => { const out: [number, number][] = []; let st = r.s + r.text.indexOf('|') + 1; for (let j = st; j <= r.e; j++) { if (j === r.e || a[j] === '|') { if (j > st) out.push([st, j]); st = j + 1 } } return out }
+      const body = rows.filter(r => !/^\s*\|?\s*:?-{2,}/.test(r.text.replace(/\|/g, '|')) || !/-{3}/.test(r.text))
+      blocks.push(<table key={'t' + l.s} className="p-mdtable"><tbody>{body.map((r, ri) => <tr key={ri}>{cells(r).map(([cs, ce], ci) => ri === 0 ? <th key={ci}>{range(cs, ce, 'c' + cs)}</th> : <td key={ci}>{range(cs, ce, 'c' + cs)}</td>)}</tr>)}</tbody></table>)
+      continue
+    }
+    if (b) {
+      flush()
+      const items: { lvl: number; s: number; e: number; ord: boolean }[] = []
+      while (i < lines.length) {
+        const m2 = lines[i].text.match(/^(\s*)([-*•]|\d+[.)])\s+/)
+        if (!m2) break
+        items.push({ lvl: Math.min(Math.floor(m2[1].length / 2), 3), s: lines[i].s + m2[0].length, e: lines[i].e, ord: /\d/.test(m2[2]) })
+        i++
+      }
+      i--
+      blocks.push(<ul key={'u' + l.s} className="p-mdlist">{items.map((it, ii) => <li key={ii} style={{ marginLeft: it.lvl * 18 }} className={it.lvl ? 'sub' : ''}>{range(it.s, it.e, 'li' + it.s)}</li>)}</ul>)
+      continue
+    }
+    para.push(l)
+  }
+  flush()
+  const tools = (t.tools || []) as any[]
   return (
     <>
-      <div className="a" style={{ whiteSpace: 'pre-wrap' }}>{segs}</div>
+      <div className="a">{blocks}</div>
+      {tools.length > 0 && <details className="p-tools"><summary>Sources et calculs consultés ({tools.length})</summary><ul>{tools.map((x, i) => <li key={i}>{x.label || x.name}{x.error ? ' — erreur' : ''}</li>)}</ul></details>}
       {(bad.length > 0 || loose.length > 0) && (
         <div className={`p-check ${bad.length ? 'bad' : ''}`}>
           {bad.length > 0 && <>{bad.length} chiffre{bad.length > 1 ? 's' : ''} refusé{bad.length > 1 ? 's' : ''} par le contrôle : {bad.map(b => `« ${b.text} » (${b.detail})`).join(' ; ')}. </>}

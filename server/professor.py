@@ -61,6 +61,10 @@ class Professor:
     def __init__(self, ev: Evidence):
         self.ev = ev
         self.provider = get_provider()
+        # la liste des séries disponibles vient de la couche de preuves, pas d'une liste écrite à la main
+        series = "; ".join(f"{s['id']} ({s['label']})" for s in ev.series_list())
+        TOOLS["get_series"]["description"] = ("Observations d'une série FRED/ALFRED telle que connue à la date (vintage). "
+                                              f"Séries disponibles : {series}.")
 
     def status(self):
         ok, why = self.provider.available()
@@ -237,13 +241,14 @@ class Professor:
                     break
                 results = []
                 for u in uses:
-                    yield {"type": "status", "text": self.describe(u["name"], u["input"], snap)}
+                    label = self.describe(u["name"], u["input"], snap)
+                    yield {"type": "status", "text": label}
                     try:
                         out = self.run_tool(u["name"], u["input"], ctx, turn)
                     except Exception as e:  # une erreur d'outil revient au modèle, elle ne casse pas le tour
                         out = {"error": f"{type(e).__name__}: {e}"}
                     tool_results.append(out)
-                    turn["tools"].append({"name": u["name"], "input": u["input"], "output_preview": json.dumps(out, ensure_ascii=False)[:600],
+                    turn["tools"].append({"name": u["name"], "label": label, "input": u["input"], "output_preview": json.dumps(out, ensure_ascii=False)[:600],
                                           "error": out.get("error") if isinstance(out, dict) else None})
                     results.append({"type": "tool_result", "tool_use_id": u["id"], "content": json.dumps(out, ensure_ascii=False),
                                     "is_error": bool(isinstance(out, dict) and out.get("error"))})

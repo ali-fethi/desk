@@ -213,6 +213,14 @@ function RevisionScene({ onState }: SceneProps) {
   )
 }
 
+// part du Treasury dans le rendement : donnée calculée
+function TsyShare() {
+  const f = useFacts(['o_b2029_tsy', 'o_b2029_ytm', 'o_b2046_tsy', 'o_b2046_ytm'])
+  if (!f.o_b2029_tsy || !f.o_b2046_tsy) return null
+  const a = (f.o_b2029_tsy.value / f.o_b2029_ytm!.value) * 100, b = (f.o_b2046_tsy.value / f.o_b2046_ytm!.value) * 100
+  return <p className="fig-sub" style={{ marginTop: 8 }}>Part du Treasury dans le rendement : <N fact={calcFact('share29', 'Part du Treasury de référence dans le rendement, tranche 2029', a, '%', 'Treasury de référence / rendement à l\'émission', ['FWP, tranche 2029'])} d={0} /> pour la 2029, <N fact={calcFact('share46', 'Part du Treasury de référence dans le rendement, tranche 2046', b, '%', 'Treasury de référence / rendement à l\'émission', ['FWP, tranche 2046'])} d={0} /> pour la 2046.</p>
+}
+
 // ---------- scène 5 : taux sans risque contre coût d'un emprunteur ----------
 function LinkScene({ expanded }: SceneProps) {
   const f = useFacts(['o_b2029_tsy', 'o_b2029_spread', 'o_b2029_ytm', 'o_b2046_tsy', 'o_b2046_spread', 'o_b2046_ytm'])
@@ -228,7 +236,8 @@ function LinkScene({ expanded }: SceneProps) {
           <tr><td>2046</td><td className="r"><N id="o_b2046_tsy" d={3} /></td><td className="r"><N id="o_b2046_spread" /></td><td className="r"><N id="o_b2046_ytm" d={3} /></td></tr>
         </tbody>
       </table>
-      <p className="story" style={{ fontSize: 16, marginTop: 12 }}>La Fed agit sur le taux court. Le Treasury de référence intègre aussi les anticipations et une prime de terme. Le spread, lui, rémunère le crédit d'Oracle. Ce sont trois composantes distinctes, qui bougent pour des raisons distinctes.</p>
+      <TsyShare />
+      <p className="story" style={{ fontSize: 16, marginTop: 12 }}>La Fed agit sur le taux court. Le Treasury de référence intègre aussi les anticipations et une prime de terme. Le spread, lui, rémunère le crédit d'Oracle, la liquidité et les conditions de l'émission. Ce sont des composantes distinctes, qui bougent pour des raisons distinctes.</p>
       <a className="d3-link" href="#/s/oracle">Ouvrir l'analyse Oracle</a>
     </div>
   ) : <p className="story" style={{ fontSize: 16 }}>À cette date, Oracle n'a pas encore émis : aucune donnée de spread n'est disponible.</p>
@@ -237,17 +246,17 @@ function LinkScene({ expanded }: SceneProps) {
 export const FED: Subject = {
   id: 'fed',
   kicker: 'Banque centrale',
-  title: 'La Fed relève ses taux, les faucons l\'avaient annoncé',
-  dek: 'Trois réunions, trois votes : un maintien contesté en juillet, une hausse unanime en septembre, un maintien contesté en octobre. Ce que la Fed voyait, ce que le marché a fait, et ce que les chiffres de l\'emploi sont devenus après coup.',
+  title: '28 octobre 2026 : la Fed maintient ses taux, deux membres voulaient monter',
+  dek: 'Après une hausse de 25 points de base le 16 septembre, le FOMC laisse sa fourchette inchangée. Trois réunions, trois votes : ce que la Fed voyait, ce que le marché a fait, et ce que les chiffres de l\'emploi sont devenus après coup.',
   snapshots: ['F1', 'F2', 'F3'],
   defaultSnap: 'F3',
-  teaser: 'Trois membres voulaient monter dès juillet. Deux le voulaient encore en octobre.',
+  teaser: 'Hausse le 16 septembre, maintien le 28 octobre. Trois membres voulaient monter dès juillet, deux le voulaient encore en octobre.',
   chapters: [
     { id: 'decision', title: 'La décision', sceneTitle: 'Fourchette cible des Fed funds et votes du FOMC', sceneSub: 'Choisis une réunion pour lire la dissidence',
       story: () => <><p>Le 29 juillet, le FOMC maintient sa fourchette, mais <N id="f_vote_against_0729" unit="" /> membres votent contre. Ils voulaient déjà relever de 25 points de base. Le communiqué cite des chocs d'offre, notamment l'énergie.</p><p>Le 16 septembre, la hausse est votée par <N id="f_vote_for_0916" unit="" /> voix contre <N id="f_vote_against_0916" unit="" />. Le 28 octobre, nouveau maintien, et de nouveau <N id="f_vote_against_1028" unit="" /> voix pour monter encore.</p></>,
       scene: p => <DecisionScene {...p} />, docs: [{ source: 'fomc-2026-07-29', block: 'b00042', label: 'Déclaration du 29 juillet : la dissidence' }, { source: 'fomc-2026-09-16', block: 'b00039', label: 'Déclaration du 16 septembre : la hausse' }, { source: 'fomc-2026-10-28', block: 'b00042', label: 'Déclaration du 28 octobre' }] },
     { id: 'inflation', title: 'Ce que la Fed voyait', sceneTitle: 'Taux directeur et inflation sur un an', sceneSub: 'Le taux réel, selon la mesure choisie',
-      story: () => <><p>Une banque centrale ne regarde pas son taux nominal, mais son écart à l'inflation. Avec un taux directeur à <N id="s:DFEDTARU:last" /> et une inflation qui reste au-dessus de l'objectif de 2 %, la question était de savoir si la politique monétaire restait assez restrictive.</p><p>La réponse dépend de la mesure. Le CPI et le PCE hors alimentation et énergie ne donnent pas le même taux réel. Les communiqués de juillet et d'octobre parlent d'une inflation « élevée ».</p></>,
+      story: () => <><p>Une banque centrale ne regarde pas son taux nominal, mais son écart à l'inflation. Avec une fourchette cible de <N id="s:DFEDTARL:last" unit="" d={2} /> à <N id="s:DFEDTARU:last" d={2} /> et une inflation qui reste au-dessus de l'objectif de 2 %, la question était de savoir si la politique monétaire restait assez restrictive.</p><p>La réponse dépend de la mesure. Le CPI et le PCE hors alimentation et énergie ne donnent pas le même taux réel. Les communiqués de juillet et d'octobre parlent d'une inflation « élevée ».</p></>,
       scene: p => <RealRateScene {...p} />, docs: [{ source: 'fomc-2026-07-29', block: 'b00041', label: 'Juillet : l\'inflation et l\'énergie' }, { source: 'fomc-2026-10-28', block: 'b00041', label: 'Octobre : « Inflation remains elevated »' }], minSnap: 'F1' },
     { id: 'curve', title: 'Ce que le marché a fait', sceneTitle: 'Treasuries 2 et 10 ans', sceneSub: 'Fais glisser la fenêtre pour mesurer les variations',
       story: () => <><p>Le 2 ans réagit aux décisions attendues de la Fed, le 10 ans davantage à l'inflation et aux primes de long terme. Mesure la variation le jour de la hausse, puis depuis juillet. Une hausse largement anticipée bouge peu le jour même : l'essentiel s'est souvent fait avant.</p></>,
@@ -256,7 +265,7 @@ export const FED: Subject = {
       story: () => <><p>Les décisions se prennent sur des données provisoires. L'emploi salarié est révisé deux fois, puis une fois par an. Le Desk garde chaque millésime : on voit ce que le FOMC savait le jour de sa réunion, et ce que l'on sait aujourd'hui.</p></>,
       scene: p => <RevisionScene {...p} />, docs: [], minSnap: 'F1' },
     { id: 'link', title: 'Ce que la hausse ne dit pas', sceneTitle: 'Taux sans risque contre coût d\'un emprunteur', minSnap: 'O2',
-      story: () => <><p>Il serait tentant de relier la hausse de la Fed au coût de financement des entreprises. Le lien n'est pas mécanique. Un emprunteur paie un Treasury de maturité comparable, qui reflète les anticipations de taux et une prime de terme, plus un spread qui reflète son propre crédit.</p><p>Quand Oracle emprunte en novembre, c'est surtout son spread qui fait la différence.</p></>,
+      story: () => <><p>Il serait tentant de relier la hausse de la Fed au coût de financement des entreprises. Le lien n'est pas mécanique. Un emprunteur paie un Treasury de maturité comparable, qui reflète les anticipations de taux et une prime de terme, plus un spread qui reflète son propre crédit.</p><p>Pour Oracle en novembre, le Treasury de référence pèse la plus grande part du rendement, environ les deux tiers sur la tranche 2029 et 60 % sur la 2046. Le spread pèse le reste. Les deux comptent, mais ils ne réagissent pas aux mêmes nouvelles.</p></>,
       scene: p => <LinkScene {...p} />, docs: [{ source: 'orcl-fwp:primary', block: 'b00022', label: 'Oracle 2029 : Treasury de référence et spread' }] },
   ],
 }
