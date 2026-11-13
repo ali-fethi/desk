@@ -56,7 +56,7 @@ export default function App3({ seg, params }: { seg: string[]; params: URLSearch
     window.addEventListener('desk:ask', h); return () => window.removeEventListener('desk:ask', h)
   }, [])
   const work = seg[0] === 'w' && subject
-  if (seg[0] === 'embed' && seg[1] === 'mech') return <div className="d3 dz dz-embed-root"><MechEmbed id={seg[2]} inv={seg[3] === 'inv'} /></div>
+  if (seg[0] === 'embed' && seg[1] === 'mech') return <div className="d3 dz dz-embed-root"><MechEmbed id={seg[2]} variant={seg[3] || ''} /></div>
   const dz = !seg.length || ['e', 'r', 'veille', 'lab'].includes(seg[0]) || (seg[0] === 's' && seg[2] === 'coupon')  // écrans migrés sur le design de référence (design/Desk_v11.html)
   return (
     <div className={dz ? 'd3 dz' : 'd3'}>

@@ -173,6 +173,20 @@ def build():
     pill = F["pill"] + "{{ x.label }}</button>"
     strong_t = F["strong"].replace('">', '" title="{{ x.title }}">')
     readval_c = F["readval"].replace("color:#D9561C", "color:{{ x.color }}")
+    # « Apporter un article » : le bloc « Ce que je retiens » d'origine, réutilisé tel quel (zone de texte, libellé, état)
+    n0 = t.index('<section style="margin-top:32px;background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;padding:22px 32px 24px')
+    notes_src = t[n0:t.index("</section>", n0) + len("</section>")]
+    notes_box = (notes_src.replace(">Ce que je retiens<", ">Apporter un article<").replace("{{ notesSaved }}", "{{ impStatus }}")
+                 .replace('value="{{ notes }}"', 'value="{{ impText }}"').replace('sc-camel-on-change="{{ setNotes }}"', 'sc-camel-on-change="{{ setImpText }}"')
+                 .replace("Réexplique avec tes mots ce que tu viens de lire.", "Colle ici un article que tu as lu, même d'une publication à laquelle tu es abonné : il reste privé, le Desk le lit, vérifie ce qui peut l'être et le relie à ce qu'il sait.")
+                 .replace("margin-top:32px;", "margin-top:28px;"))
+    assert notes_box.count("{{ impText }}") == 1 and notes_box.count("{{ setImpText }}") == 1
+    notes_box = notes_box.replace("</section>", '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><sc-for list="{{ impActions }}" as="x" hint-placeholder-count="1">'
+                                  + pill + "</sc-for></div></section>"
+                                  + '\n          <sc-if value="{{ resHasImports }}" hint-placeholder-val="{{ false }}">'
+                                  + white_sec.replace("padding:20px 24px 8px", "padding:12px 12px 8px;margin-top:20px")
+                                  + '<div style="padding:8px 8px 0">' + sec_title + "Articles apportés</span></div>"
+                                  + parts_tpl.replace('list="{{ oracleParts }}"', 'list="{{ resImports }}"') + "</section></sc-if>")
     event_view = f'''
       <sc-if value="{{{{ isEvent }}}}" hint-placeholder-val="{{{{ false }}}}">
           {F["section"].replace("<section ", '<section id="sec-0" ')}
@@ -184,6 +198,8 @@ def build():
             {F["body"]}
               {F["left"]}
                 <sc-for list="{{{{ evBlocks }}}}" as="b" hint-placeholder-count="2">{F["block"]}{F["h3"]}{{{{ b.title }}}}</h3>{F["ul"]}{F["li"]}{{{{ b.text }}}}</span></li></ul></div></sc-for>
+                <sc-if value="{{{{ evHasComprendre }}}}" hint-placeholder-val="{{{{ false }}}}">{F["block"]}{F["h3"]}Comprendre</h3>{F["muted"]}{{{{ evAngle }}}}</span>{F["ul"]}
+                  <sc-for list="{{{{ evComprendre }}}}" as="x" hint-placeholder-count="2">{F["li"]}{F["strong"]}{{{{ x.titre }}}}</strong> {{{{ x.texte }}}}</span></li></sc-for></ul></div></sc-if>
                 <sc-if value="{{{{ evHasFigs }}}}" hint-placeholder-val="{{{{ true }}}}">{F["block"]}{F["h3"]}{{{{ evFigsTitle }}}}</h3>{F["ul"]}
                   <sc-for list="{{{{ evFigs }}}}" as="x" hint-placeholder-count="3">{F["li"]}{strong_t}{{{{ x.value }}}}</strong> {{{{ x.label }}}} {F["muted"]}{{{{ x.nature }}}}</span></span></li></sc-for></ul></div></sc-if>
                 <sc-if value="{{{{ evHasCalcs }}}}" hint-placeholder-val="{{{{ false }}}}">{F["block"]}{F["h3"]}Le calcul</h3>
@@ -192,12 +208,32 @@ def build():
               {F["right"]}
                 <sc-if value="{{{{ evHasFigs }}}}" hint-placeholder-val="{{{{ true }}}}">{F["readrow"]}<sc-for list="{{{{ evTop }}}}" as="x" hint-placeholder-count="3"><div style="min-width:0" title="{{{{ x.title }}}}">{F["readlab"]}{{{{ x.label }}}}</div>{readval_c}{{{{ x.value }}}}</div></div></sc-for></div></sc-if>
                 <sc-if value="{{{{ evHasMech }}}}" hint-placeholder-val="{{{{ false }}}}"><iframe src="{{{{ evMechSrc }}}}" title="Mécanisme de l'événement" style="display:block;width:100%;border:0;margin-top:18px;height:{{{{ evMechH }}}}"></iframe></sc-if>
+                <sc-if value="{{{{ evHasMech2 }}}}" hint-placeholder-val="{{{{ false }}}}"><iframe src="{{{{ evMech2Src }}}}" title="Second visuel de l'événement" style="display:block;width:100%;border:0;margin-top:18px;height:{{{{ evMech2H }}}}"></iframe></sc-if>
                 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:18px"><sc-for list="{{{{ evActions }}}}" as="x" hint-placeholder-count="3">{pill}</sc-for></div>
                 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><sc-for list="{{{{ evGestures }}}}" as="x" hint-placeholder-count="3">{pill}</sc-for></div>
               </div>
             </div>
             <sc-if value="{{{{ evHasCaveat }}}}" hint-placeholder-val="{{{{ false }}}}">{F["term"].replace("margin-top:12px;", "")}<div>{F["termname"]}À savoir</span></div>{F["termdef"]}{{{{ evCaveat }}}}</div></div></sc-if>
           </section>
+          <sc-if value="{{{{ stShow }}}}" hint-placeholder-val="{{{{ false }}}}">
+          {F["section"].replace("<section ", '<section id="sec-histoire" ').replace('style="', 'style="margin-top:20px;', 1)}
+            {F["head"]}
+              {F["labelrow"]}<span>{{{{ stLabel }}}}</span><span style="color:#D9561C;white-space:nowrap">{{{{ stMark }}}}</span></div>
+              {F["h2"]}{{{{ stH2 }}}}</h2>
+              {F["p"]}{{{{ stLede }}}}</p>
+            </div>
+            {F["body"]}
+              {F["left"]}
+                <sc-for list="{{{{ stBlocks }}}}" as="b" hint-placeholder-count="2">{F["block"]}{F["h3"]}{{{{ b.title }}}}</h3>{F["ul"]}
+                  <sc-for list="{{{{ b.items }}}}" as="x" hint-placeholder-count="2">{F["li"]}{{{{ x.text }}}} {F["muted"]}{{{{ x.nature }}}}</span></span></li></sc-for></ul></div></sc-for>
+              </div>
+              {F["right"]}
+                <sc-if value="{{{{ stHasMech }}}}" hint-placeholder-val="{{{{ false }}}}"><iframe src="{{{{ stMechSrc }}}}" title="Chronologie de l'histoire" style="display:block;width:100%;border:0;height:{{{{ thMechH }}}}"></iframe></sc-if>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:18px"><sc-for list="{{{{ stActions }}}}" as="x" hint-placeholder-count="1">{pill}</sc-for></div>
+              </div>
+            </div>
+            <sc-if value="{{{{ stHasAlert }}}}" hint-placeholder-val="{{{{ false }}}}">{F["term"].replace("margin-top:12px;", "")}<div>{F["termname"]}À savoir</span></div>{F["termdef"]}{{{{ stAlert }}}}</div></div></sc-if>
+          </section></sc-if>
           <sc-if value="{{{{ invShow }}}}" hint-placeholder-val="{{{{ false }}}}">
           {F["section"].replace("<section ", '<section id="sec-enquete" ').replace('style="', 'style="margin-top:20px;', 1)}
             {F["head"]}
@@ -228,7 +264,39 @@ def build():
             {wire_tpl.replace('list="{{ wire }}"', 'list="{{ evLinks }}"')}
           </section></sc-if>
       </sc-if>
+      <sc-if value="{{{{ isThread }}}}" hint-placeholder-val="{{{{ false }}}}">
+          <sc-if value="{{{{ isThread }}}}" hint-placeholder-val="{{{{ false }}}}">
+          {F["section"].replace("<section ", '<section id="sec-0" ').replace('style="', 'style="margin-top:28px;', 1)}
+            {F["head"]}
+              {F["labelrow"]}<span>{{{{ stLabel }}}}</span><span style="color:#D9561C;white-space:nowrap">{{{{ stMark }}}}</span></div>
+              {F["h2"]}{{{{ stH2 }}}}</h2>
+              {F["p"]}{{{{ stLede }}}}</p>
+            </div>
+            {F["body"]}
+              {F["left"]}
+                <sc-for list="{{{{ stBlocks }}}}" as="b" hint-placeholder-count="2">{F["block"]}{F["h3"]}{{{{ b.title }}}}</h3>{F["ul"]}
+                  <sc-for list="{{{{ b.items }}}}" as="x" hint-placeholder-count="2">{F["li"]}{{{{ x.text }}}} {F["muted"]}{{{{ x.nature }}}}</span></span></li></sc-for></ul></div></sc-for>
+              </div>
+              {F["right"]}
+                <sc-if value="{{{{ stHasMech }}}}" hint-placeholder-val="{{{{ false }}}}"><iframe src="{{{{ stMechSrc }}}}" title="Chronologie de l'histoire" style="display:block;width:100%;border:0;height:{{{{ thMechH }}}}"></iframe></sc-if>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:18px"><sc-for list="{{{{ stActions }}}}" as="x" hint-placeholder-count="1">{pill}</sc-for></div>
+              </div>
+            </div>
+            <sc-if value="{{{{ stHasAlert }}}}" hint-placeholder-val="{{{{ false }}}}">{F["term"].replace("margin-top:12px;", "")}<div>{F["termname"]}À savoir</span></div>{F["termdef"]}{{{{ stAlert }}}}</div></div></sc-if>
+          </section></sc-if>
+
+          {white_sec.replace("padding:20px 24px 8px", "padding:20px 24px 8px;margin-top:20px")}
+            <div style="display:flex;justify-content:space-between;align-items:baseline">{sec_title}Les épisodes</span>{F["muted"]}{{{{ thCount }}}}</span></div>
+            {wire_tpl.replace('list="{{ wire }}"', 'list="{{ thEpisodes }}"')}
+          </section>
+          <sc-if value="{{{{ thHasLinks }}}}" hint-placeholder-val="{{{{ false }}}}">
+          {white_sec.replace("padding:20px 24px 8px", "padding:20px 24px 8px;margin-top:20px")}
+            <div style="display:flex;justify-content:space-between;align-items:baseline">{sec_title}Liens avec d'autres histoires</span></div>
+            {wire_tpl.replace('list="{{ wire }}"', 'list="{{ thLinks }}"')}
+          </section></sc-if>
+      </sc-if>
       <sc-if value="{{{{ isResearch }}}}" hint-placeholder-val="{{{{ false }}}}">
+          {notes_box}
           {white_sec.replace("padding:20px 24px 8px", "padding:20px 24px 8px;margin-top:28px")}
             <div style="display:flex;justify-content:space-between;align-items:baseline">{sec_title}Recherches sauvegardées</span>{F["muted"]}{{{{ resCount }}}}</span></div>
             {wire_tpl.replace('list="{{ wire }}"', 'list="{{ resSaved }}"')}
@@ -248,6 +316,13 @@ def build():
     notes = t.index('<section style="margin-top:32px;background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;padding:22px 32px 24px')
     notes_end = t.index("</section>", notes) + len("</section>")
     t = t[:notes] + '<sc-if value="{{ showNotes }}" hint-placeholder-val="{{ true }}">' + t[notes:notes_end] + "</sc-if>" + t[notes_end:]
+    # accueil : « Histoires suivies », juste avant le fil d'origine (même composant que le fil)
+    fil = t.index('<span style="font-size:13.5px;font-weight:500">Le fil</span>')
+    fil_sec = t.rindex("<section", 0, fil)
+    t = (t[:fil_sec] + '<sc-if value="{{ homeHasThreads }}" hint-placeholder-val="{{ false }}">'
+         + white_sec.replace("padding:20px 24px 8px", "padding:20px 24px 8px;margin-bottom:20px")
+         + '<div style="display:flex;justify-content:space-between;align-items:baseline">' + sec_title + "Histoires suivies</span></div>"
+         + wire_tpl.replace('list="{{ wire }}"', 'list="{{ homeThreads }}"') + "</section></sc-if>\n          " + t[fil_sec:])
 
     # ------------------------------------------------------------ script : pont de données (état du composant)
     t = sub(t, "class Component extends DCLogic {", (ROOT / "dc_bridge.js").read_text(encoding="utf-8") + "\nclass Component extends DCLogic {\n"
@@ -256,7 +331,7 @@ def build():
     t = sub(t, "    const s = this.state;\n    const isHome = s.view === \"home\";",
             "    const s = this.state;\n    const DK = s.desk;\n    const isHome = s.view === \"home\" && !!DK;")
     t = sub(t, "isHome, isCase: !isHome, isOracle: isOracle,",
-            "isHome, isCase: !!DK && (s.view === \"case\" || s.view === \"event\" || s.view === \"research\"), isOracle: s.view === \"case\" && isOracle,")
+            "isHome, isCase: !!DK && (s.view === \"case\" || s.view === \"event\" || s.view === \"research\" || s.view === \"thread\"), isOracle: s.view === \"case\" && isOracle,")
     t = sub(t, '''    const wire = ["fed", "svb"].map(id => {
       const c = CASES[id];
       return { theme: c.theme, date: c.date, title: c.title, dek: c.dek, spark: !!c.spark, go: () => this.openCase(id), status: "en préparation", statusFg: "#A89A8E" };

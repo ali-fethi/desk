@@ -7,17 +7,21 @@ import { MechanismView, type Fig, type Mechanism } from '../live/mechanisms'
 import '../live/live.css'
 import './design.css'
 
-export function MechEmbed({ id, inv = false }: { id: string; inv?: boolean }) {
+export function MechEmbed({ id, variant = '' }: { id: string; variant?: string }) {
   const [e, setE] = useState<{ mechanism: Mechanism | null; figures: Fig[] } | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   // inv : la représentation choisie par l'enquête (ses chiffres sont ceux de l'enquête, chacun adossé à une preuve)
+  // variant « 2 » : second visuel de l'analyse ; « thread » : chronologie d'une histoire suivie (ses épisodes et ses tournants)
   useEffect(() => {
-    if (inv) get<any>(`/api/veille/event/${id}/enquete`).then(r => setE({ mechanism: r?.result?.mechanism ?? null, figures: r?.result?.figures ?? [] }))
+    if (variant === 'inv') get<any>(`/api/veille/event/${id}/enquete`).then(r => setE({ mechanism: r?.result?.mechanism ?? null, figures: r?.result?.figures ?? [] }))
+    else if (variant === '2') get<any>(`/api/veille/event/${id}`).then(r => setE({ mechanism: r?.card?.mechanism2 ?? null, figures: r?.figures ?? [] }))
+    else if (variant === 'thread') get<any>(`/api/veille/thread/${id}`).then(t => setE({ figures: [], mechanism: t?.entries?.length > 1 ? {
+      type: 'timeline', why: '', params: { events: t.entries.map((x: any) => ({ date: x.at.slice(0, 10), label: (x.tournant ? '◆ ' : '') + (x.event_title || '').slice(0, 90) })) } } as Mechanism : null }))
     else get<any>(`/api/veille/event/${id}`).then(setE)
-  }, [id, inv])
+  }, [id, variant])
   useEffect(() => {
     if (!ref.current) return
-    const post = () => parent.postMessage({ type: 'desk-mech-height', id: inv ? `${id}:inv` : id, h: Math.ceil(ref.current!.getBoundingClientRect().height) + 8 }, location.origin)
+    const post = () => parent.postMessage({ type: 'desk-mech-height', id: variant ? `${id}:${variant}` : id, h: Math.ceil(ref.current!.getBoundingClientRect().height) + 8 }, location.origin)
     const ro = new ResizeObserver(post); ro.observe(ref.current); post()
     return () => ro.disconnect()
   }, [e])

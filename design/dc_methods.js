@@ -11,7 +11,8 @@
         REFS[0] = { label: "30 oct.", p: deskV("o_eq_ref_oct30") };       // cours de référence du curseur d'origine
         REFS[1] = { label: "2 nov.", p: deskV("o_eq_ref_nov2") };
         const events = ev.events || [];
-        this.setState({ desk: { tape, events, lead: null }, refP: REFS[0].p });
+        this.setState({ desk: { tape, events, lead: null, threads: [] }, refP: REFS[0].p });
+        deskJ("/api/veille/threads?limit=6").then(threads => this.setState(s => ({ desk: { ...s.desk, threads } }))).catch(() => {});
         if (events[0]) deskJ("/api/veille/event/" + events[0].id).then(lead => this.setState(s => ({ desk: { ...s.desk, lead } }))).catch(() => {});
         this.deskRoute();
       })
@@ -22,6 +23,8 @@
       if (e.origin !== location.origin || !e.data || e.data.type !== "desk-mech-height") return;
       if (e.data.id === this.state.evId) this.setState({ evMechH: e.data.h + "px" });
       if (e.data.id === this.state.evId + ":inv") this.setState({ invMechH: e.data.h + "px" });
+      if (e.data.id === this.state.evId + ":2") this.setState({ evMech2H: e.data.h + "px" });
+      if (String(e.data.id).endsWith(":thread")) this.setState({ thMechH: e.data.h + "px" });
     });
   }
   deskRoute() {
@@ -29,6 +32,10 @@
     if ((m = h.match(/^\/e\/(ev_[a-z0-9]+)/))) {
       this.setState({ view: "event", evId: m[1], ev: null, inv: null, invErr: "", evNote: "", evNoteSaved: "", evSaved: false, messages: [], sel: null });
       this.deskLoadEvent(m[1]); window.scrollTo(0, 0);
+    } else if ((m = h.match(/^\/h\/(th_[a-z0-9]+)/))) {
+      this.setState({ view: "thread", thId: m[1], th: null, messages: [], sel: null }); window.scrollTo(0, 0);
+      deskJ("/api/veille/thread/" + m[1]).then(th => { if (this.state.thId === m[1]) { this.setState({ th }); document.title = th.title + " — Desk"; } })
+        .catch(e => this.setState({ th: { error: String(e) } }));
     } else if (h.startsWith("/r")) {
       this.setState({ view: "research", res: null, messages: [], sel: null }); this.deskLoadResearch(); window.scrollTo(0, 0);
     } else if ((m = h.match(/^\/dossier\/(\w+)/))) {
@@ -59,8 +66,26 @@
   }
   deskLoadResearch() {
     Promise.all([deskJ("/api/veille/saved"), deskJ("/api/veille/memory")]).then(([saved, memory]) => this.setState({ res: { saved, memory } })).catch(e => this.setState({ res: { error: String(e), saved: [], memory: { questions: [], viewed: [] } } }));
+    this.deskLoadImports();
     document.title = "Mes recherches — Desk";
   }
+  deskLoadImports() {  // articles apportés : suivis toutes les 4 s tant qu'une analyse est en cours
+    clearTimeout(this._impT);
+    deskJ("/api/veille/imports").then(imports => {
+      this.setState({ imports });
+      if (imports.some(x => x.status === "import-en-cours") && this.state.view === "research") this._impT = setTimeout(() => this.deskLoadImports(), 4000);
+    }).catch(() => {});
+  }
+  deskImport() {
+    const text = this.state.impText || "";
+    this.setState({ impStatus: "Envoi…" });
+    fetch("/api/veille/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) })
+      .then(r => r.json().then(d => ({ ok: r.ok, d })))
+      .then(({ ok, d }) => { if (!ok) return this.setState({ impStatus: d.detail || "Import refusé" });
+        this.setState({ impText: "", impStatus: d.status === "déjà importé" ? "Déjà importé : voir ci-dessous" : "Le Desk lit l'article et vérifie ce qui peut l'être…" }); this.deskLoadImports(); })
+      .catch(() => this.setState({ impStatus: "Import impossible : serveur injoignable" }));
+  }
+  setImpText(e) { this.setState({ impText: e && e.target ? e.target.value : String(e || ""), impStatus: "" }); }
   deskNote(v) {  // « Ce que je retiens » : la note de l'événement est enregistrée dans « Mes recherches »
     const id = this.state.evId;
     this.setState({ evNote: v, evNoteSaved: "…" });
@@ -105,6 +130,10 @@
     return {
       tape: (DK.tape.length ? [...DK.tape, ...DK.tape] : []).map(x => ({ k: x.k, v: deskU(x.value, x.unit, deskDec(x.raw)), c: x.value < 0 ? "#C2361D" : "#D9561C" })),
       showLearning: false, showBack: s.view !== "home",
+      homeHasThreads: (DK.threads || []).length > 0,
+      homeThreads: (DK.threads || []).map(t => ({ theme: "Histoire suivie" + (t.domain ? ", " + t.domain : ""), date: deskWhen(t.updated_at),
+        title: t.title, dek: t.last ? t.last.change : t.comprehension, spark: false, go: () => { location.hash = "#/h/" + t.id; },
+        status: t.n + (t.n > 1 ? " épisodes" : " épisode"), statusFg: "#A89A8E" })),
       leadChip: Le ? "À la une" : "Dossier en cours", leadTheme: Le ? Le.category + (Le.zone ? ", " + Le.zone : "") : CASES.oracle.theme,
       leadDate: Le ? deskWhen(Le.source_published_at) : CASES.oracle.date, leadTitle: Le ? Le.title : CASES.oracle.title,
       leadDek: Le ? Le.dek : "", openLead: () => { if (Le) location.hash = "#/e/" + Le.id; else this.openCase("oracle"); },
@@ -139,6 +168,8 @@
     const out = { K, isEvent: s.view === "event", isResearch: s.view === "research", hasParts: s.view === "case", showNotes: s.view === "case" || (s.view === "event" && !!s.ev && !s.ev.error) };
     if (s.view === "event") Object.assign(out, this.deskEventVals(), this.deskInvVals());
     if (s.view === "research") Object.assign(out, this.deskResearchVals());
+    if (s.view === "thread") Object.assign(out, this.deskThreadVals());
+    out.isThread = s.view === "thread";
     return out;
   }
   deskEventVals() {
@@ -166,12 +197,58 @@
       evGestures: [pill(this.state.evSaved ? "Sauvegardé" : "Sauvegarder", () => this.deskSave(), !!this.state.evSaved),
         pill("Lire la source", () => { location.href = "/#/e/" + e.id + "/source"; }, false),
         ],
+      evHasComprendre: (e.card.comprendre || []).length > 0, evAngle: e.card.angle || "", evComprendre: (e.card.comprendre || []).map(c => ({ titre: c.titre, texte: c.texte })),
+      evHasMech2: !!e.card.mechanism2, evMech2Src: e.card.mechanism2 ? "/?embed=1#/embed/mech/" + e.id + "/2" : "", evMech2H: this.state.evMech2H || "300px",
+      ...this.deskStoryVals(e),
       evHasMech: !!e.mechanism, evMechSrc: e.mechanism ? "/?embed=1#/embed/mech/" + e.id : "", evMechH: this.state.evMechH || "320px",
       evHasCaveat: !!e.card.caveat, evCaveat: e.card.caveat || "",
       evLinks: (e.links || []).map(l => { const o = ((this.state.desk || {}).events || []).find(x => x.id === l.event_id) || {};
         return { theme: o.category || "Lien avec le fil", date: o.source_published_at ? deskWhen(o.source_published_at) : "dans le fil", title: l.title, dek: l.why, spark: false, go: () => { location.hash = "#/e/" + l.event_id; }, status: o.publisher || "", statusFg: "#A89A8E" }; }),
       evHasLinks: (e.links || []).length > 0,
     };
+  }
+  deskStoryVals(e) {  // « Son histoire » : l'épisode que constitue cet événement dans une histoire suivie
+    const H = e.histoire, day = iso => iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
+    if (!H) return { stShow: false, stBlocks: [], stActions: [], stHasMech: false, stHasAlert: false, stLabel: "", stMark: "", stH2: "", stLede: "", stMechSrc: "", stAlert: "" };
+    const E = H.entry, ouverture = E.kind === "ouverture";
+    const ST = { "confirmée": "confirmée", "affaiblie": "affaiblie", "invalidée": "invalidée", "ouverte": "ouverte" };
+    const hyp = (E.hypotheses || []).map(h => ({ text: h.texte, nature: (h.avant && h.avant !== h.statut ? h.avant + " → " : "") + ST[h.statut] + (h.pourquoi && h.avant !== h.statut ? " : " + h.pourquoi : "") }));
+    const blocks = [];
+    if (!ouverture && E.avant) blocks.push({ title: "Ce que l'on savait", items: [{ text: E.avant, nature: "" }] });
+    if (E.interpretation) blocks.push({ title: "Ce qui change dans la lecture", items: [{ text: E.interpretation, nature: "" }] });
+    if (hyp.length) blocks.push({ title: "Hypothèses", items: hyp });
+    if ((E.questions || []).length) blocks.push({ title: ouverture ? "Ce qu'il faudra suivre" : "Nouvelles questions", items: E.questions.map(q => ({ text: q, nature: "" })) });
+    if ((E.consequences || []).length) blocks.push({ title: "Conséquences", items: E.consequences.map(q => ({ text: q, nature: "" })) });
+    return { stShow: true, stLabel: "Son histoire : " + H.thread.title, stMark: (ouverture ? "ouverte ici" : "épisode") + (E.tournant ? ", un tournant" : "") + (H.episodes_apres ? ", " + H.episodes_apres + " épisode" + (H.episodes_apres > 1 ? "s" : "") + " depuis" : ""),
+      stH2: ouverture ? "Une histoire s'ouvre" : E.change, stLede: ouverture ? E.comprehension : E.pourquoi, stBlocks: blocks,
+      stHasMech: H.thread.n > 1, thMechH: this.state.thMechH || "320px", stMechSrc: "/?embed=1#/embed/mech/" + H.thread.id + "/thread",
+      stActions: [{ label: "Ouvrir l'histoire", go: () => { location.hash = "#/h/" + H.thread.id; }, ...DESK_PILL }],
+      stHasAlert: !!E.alerte, stAlert: E.alerte ? "Mémoire : " + E.alerte + " (non vérifiés)." : "" };
+  }
+  deskThreadVals() {
+    const t = this.state.th, day = iso => iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
+    const base = { thEpisodes: [], thLinks: [], thHasLinks: false, thCount: "", stBlocks: [], stActions: [], stHasMech: false, stHasAlert: false, stAlert: "", stMechSrc: "" };
+    if (!t || t.error) return { ...base, caseTheme: "Histoire suivie", caseDate: "", caseTitle: t && t.error ? "Histoire introuvable" : "Chargement…", caseDek: "", stLabel: "", stMark: "", stH2: "", stLede: "" };
+    const last = t.entries[t.entries.length - 1] || {};
+    const ST = { "confirmée": "confirmée", "affaiblie": "affaiblie", "invalidée": "invalidée", "ouverte": "ouverte" };
+    const blocks = [];
+    if ((t.hypotheses || []).length) blocks.push({ title: "Hypothèses", items: t.hypotheses.map(h => ({ text: h.texte, nature: ST[h.statut] + (h.statut !== "ouverte" && h.pourquoi ? " : " + h.pourquoi : "") })) });
+    if ((t.questions || []).length) blocks.push({ title: "Questions ouvertes", items: t.questions.map(q => ({ text: q, nature: "" })) });
+    if ((t.consequences || []).length) blocks.push({ title: "Conséquences à suivre", items: t.consequences.map(q => ({ text: q, nature: "" })) });
+    const turns = t.entries.filter(x => x.interpretation);
+    if (turns.length) blocks.push({ title: "Comment la lecture a changé", items: turns.map(x => ({ text: x.interpretation, nature: day(x.at) })) });
+    return { ...base, caseTheme: "Histoire suivie" + (t.domain ? ", " + t.domain : ""), caseDate: "depuis le " + day(t.opened_at) + (t.active ? "" : ", en sommeil"),
+      caseTitle: t.title, caseDek: t.comprehension,
+      stLabel: "Ce que l'on comprend au " + day(t.updated_at), stMark: t.active ? "active" : "en sommeil",
+      stH2: t.entries.length > 1 ? "Dernier épisode : " + (last.event_title || "") : "Le point de départ", stLede: t.entries.length > 1 ? last.change + " " + (last.pourquoi || "") : (last.pourquoi || ""),
+      stBlocks: blocks, stHasMech: t.entries.length > 1, thMechH: this.state.thMechH || "320px", stMechSrc: "/?embed=1#/embed/mech/" + t.id + "/thread",
+      thCount: t.entries.length + (t.entries.length > 1 ? " épisodes" : " épisode"),
+      thEpisodes: t.entries.slice().reverse().map(x => ({ theme: (x.kind === "ouverture" ? "Ouverture" : x.tournant ? "Tournant" : "Épisode") + (x.event_status === "private" ? ", article importé" : ""),
+        date: day(x.at), title: x.event_title || "", dek: x.kind === "ouverture" ? x.pourquoi : x.change, spark: false,
+        go: () => { location.hash = "#/e/" + x.event_id; }, status: x.event_statut === "rapporté" ? "information rapportée" : "", statusFg: "#A89A8E" })),
+      thHasLinks: (t.links || []).length > 0,
+      thLinks: (t.links || []).map(l => ({ theme: "Histoire liée", date: day(l.at), title: l.title || "", dek: l.mecanisme + (l.pourquoi ? " " + l.pourquoi : ""), spark: false,
+        go: () => { location.hash = "#/h/" + l.thread_id; }, status: "", statusFg: "#A89A8E" })) };
   }
   deskInvVals() {
     const s = this.state, e = s.ev, inv = s.inv;
@@ -223,5 +300,11 @@
         go: () => { location.hash = "#/e/" + x.event_id; }, status: "", statusFg: "#A89A8E" })),
       resQuestions: (r.memory.questions || []).slice(0, 12).map((q, i) => deskRow(i, q.question, deskWhen(q.at), () => { if (q.event_id) location.hash = "#/e/" + q.event_id; }, false)),
       resViewed: (r.memory.viewed || []).slice(0, 12).map((v, i) => deskRow(i, v.title, deskWhen(v.at), () => { location.hash = "#/e/" + v.event_id; }, false)),
+      impText: this.state.impText || "", impStatus: this.state.impStatus || "", setImpText: e => this.setImpText(e),
+      impActions: [{ label: "Analyser l'article", go: () => this.deskImport(), ...((this.state.impText || "").length > 300 ? DESK_PILL_ON : DESK_PILL) }],
+      resHasImports: (this.state.imports || []).length > 0,
+      resImports: (this.state.imports || []).map((x, i) => deskRow(i, x.title + (x.publisher ? " (" + x.publisher.replace(" (article importé)", "") + ")" : ""),
+        { "import-en-cours": "analyse en cours", "import-fait": "analysé", "import-echec": "échec : " + (x.reason || "").slice(0, 80), "import-conserve": "conservé sans analyse" }[x.status] || x.status,
+        () => { if (x.event_id) location.hash = "#/e/" + x.event_id; }, x.status === "import-en-cours")),
     };
   }

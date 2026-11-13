@@ -261,7 +261,8 @@ Ce qui compte :
 - Une interprétation, pas un résumé. Dis ce que ça change, pour qui (émetteur, porteurs, concurrents, prêteurs, épargnants, la Fed…),
   et pourquoi maintenant (ce qui rend l'événement significatif aujourd'hui). Une idée par point, deux phrases au plus, concrètes.
 - Le titre dit le fait et son sens, sans jargon inutile ; le chapeau (« dek ») dit en une phrase pourquoi ça compte.
-- Sources : elles sont numérotées (<source n="…">). « role="primaire" » = l'émetteur, un dépôt, une institution : ce qu'elle dit est un fait
+- Sources : elles sont numérotées (<source n="…">). « role="importe" » = un article apporté par le lecteur : information rapportée par sa
+  publication, à attribuer, jamais une source primaire ; confronte-le aux autres sources (confirme, nuance ou contredit). « role="primaire" » = l'émetteur, un dépôt, une institution : ce qu'elle dit est un fait
   vérifié. « role="presse" » = un titre de référence : ce qu'il dit est une information RAPPORTÉE, à attribuer dans le texte (« selon le
   Financial Times… »), jamais présentée comme confirmée. Si « statut » vaut « rapporté » (aucune source primaire), le titre et le chapeau le
   disent (« selon… », « rapporte… ») ; la mise en garde rappelle que l'information n'est pas confirmée officiellement. Une presse lue
@@ -303,6 +304,13 @@ Ce qui compte :
   même canal de financement, effet d'une décision de banque centrale sur des émissions, même acheteur ou vendeur…). Une phrase qui dit
   le mécanisme du lien. Aucun lien forcé : liste vide si rien de solide.
 - Trois questions qu'un analyste curieux poserait ensuite (« questions »), courtes.
+- L'angle (« angle ») : en une phrase, ce que CET événement permet réellement de comprendre (un mécanisme, une tension, un précédent),
+  choisi selon l'événement et non selon un modèle. Il guide la carte et les visuels.
+- Comprendre (« comprendre ») : deux ou trois temps, de l'essentiel au plus technique, pour qu'un lecteur exigeant saisisse le mécanisme
+  en jeu à travers ce cas (ex. « Ce que paie vraiment l'émetteur », « Pourquoi le spread compte plus que le coupon », « Ce que le marché
+  anticipe »). Titre court, deux ou trois phrases chacun, aucun chiffre hors « figures » et « calculs ». Pas de leçon plaquée.
+- Second visuel (« mechanism2 ») : seulement s'il éclaire un AUTRE aspect que le premier (ex. une chronologie après une décomposition,
+  une comparaison après une simulation) ; sinon « none ». Jamais décoratif.
 La date du jour est le {today}.
 
 # Méthodes par type d'événement (synthèse de anthropics/financial-services, adaptée aux sources du Desk)
@@ -425,6 +433,12 @@ def analysis_schema():
         "mechanism": {"type": "object", "properties": {"type": {"type": "string", "enum": TYPES + ["none"]}, "why": {"type": "string"},
                                                        "params_json": {"type": "string"}},
                       "required": ["type", "why", "params_json"], "additionalProperties": False},
+        "mechanism2": {"type": "object", "properties": {"type": {"type": "string", "enum": TYPES + ["none"]}, "why": {"type": "string"},
+                                                        "params_json": {"type": "string"}},
+                       "required": ["type", "why", "params_json"], "additionalProperties": False},
+        "angle": {"type": "string"},
+        "comprendre": {"type": "array", "items": {"type": "object", "properties": {"titre": {"type": "string"}, "texte": {"type": "string"}},
+                                                  "required": ["titre", "texte"], "additionalProperties": False}},
         "questions": {"type": "array", "items": {"type": "string"}},
         "entities": {"type": "array", "items": {"type": "string"}},
         "raisonnement": {"type": "object", "properties": {
@@ -439,7 +453,8 @@ def analysis_schema():
         "liens": {"type": "array", "items": {"type": "object", "properties": {"event_id": {"type": "string"}, "pourquoi": {"type": "string"}},
                                              "required": ["event_id", "pourquoi"], "additionalProperties": False}},
         "caveat": {"type": "string"}},
-        "required": ["headline", "dek", "points", "category", "importance", "figures", "calculs", "raisonnement", "mechanism", "questions", "entities", "liens", "caveat"],
+        "required": ["headline", "dek", "points", "category", "importance", "figures", "calculs", "raisonnement", "mechanism", "mechanism2", "angle",
+                     "comprendre", "questions", "entities", "liens", "caveat"],
         "additionalProperties": False}
 
 
@@ -506,7 +521,7 @@ def _unsourced_numbers(card, figs):
 def _sources(item, extra) -> list[dict]:
     """Sources d'un événement, numérotées : la primaire d'abord (texte intégral), puis la presse (attribuée)."""
     srcs = []
-    if item["kind"] != "press":
+    if item["kind"] not in ("press", "import"):
         p = read_source(item)
         srcs.append({"id": p["id"], "role": "primaire", "niveau": "officiel", "publisher": item["publisher"], "url": item["url"], "title": item["title"],
                      "published_at": item["published_at"], "text": p["text"]})
@@ -532,7 +547,7 @@ def verify_figures_multi(figs, srcs):
         if s and s.get("niveau") == "secondaire":
             v["verified"] = False
         if s:
-            v["nature"] = "verifie" if s["role"] == "primaire" else "rapporte"
+            v["nature"] = "verifie" if s["role"] == "primaire" else "rapporte"   # presse ou article importé : rapporté, attribué
             v["source_publisher"] = s.get("publisher")
         out.append(v)
     return out
@@ -542,7 +557,7 @@ def analyse(item, extra=None, statut=None, story=None) -> dict:
     tri = json.loads(item["triage"] or "{}")
     srcs = _sources(item, extra)
     statut = statut or ("confirmé" if any(x["role"] == "primaire" for x in srcs) else "rapporté")
-    room = {"primaire": 50_000, "presse": 10_000}
+    room = {"primaire": 50_000, "presse": 10_000, "importe": 40_000}
     excerpt = "\n\n".join(f'<source n="{i}" role="{x["role"]}" niveau="{x.get("niveau")}" titre_source="{x.get("publisher")}" date="{x.get("published_at")}"'
                            f'{(" lecture=" + chr(34) + x["lu"] + chr(34)) if x.get("lu") else ""}>\n{(x.get("text") or "")[:room[x["role"]]]}\n</source>'
                            for i, x in enumerate(srcs))
@@ -566,6 +581,17 @@ def analyse(item, extra=None, statut=None, story=None) -> dict:
     except ValueError:
         params = {}
     mech, why = validate({**(params if isinstance(params, dict) else {}), "type": card["mechanism"]["type"], "why": card["mechanism"]["why"]}, figs)
+    m2 = card.get("mechanism2") or {"type": "none"}
+    try:
+        p2 = json.loads(m2.get("params_json") or "{}")
+    except ValueError:
+        p2 = {}
+    mech2, _ = validate({**(p2 if isinstance(p2, dict) else {}), "type": m2.get("type"), "why": m2.get("why", "")}, figs)
+    if mech2 and mech and mech2["type"] == mech["type"] and mech2["params"] == mech["params"]:
+        mech2 = None
+    # « comprendre » : un temps qui contient un chiffre non sourcé est écarté (jamais présenté comme vérifié)
+    card["comprendre"] = [c for c in (card.get("comprendre") or [])[:3] if len(c.get("texte", "").strip()) >= 40
+                          and not _unsourced_numbers({"headline": c["titre"], "dek": c["texte"], "points": [], "caveat": ""}, figs)]
     bad = _unsourced_numbers(card, figs)
     if bad:  # une passe de réécriture : retirer ou remplacer les nombres non sourcés, sans rien ajouter
         fix = call(ANALYSIS_MODEL, REPAIR_SYSTEM, json.dumps({"carte": {k: card[k] for k in ("headline", "dek", "points", "caveat")},
@@ -578,12 +604,15 @@ def analyse(item, extra=None, statut=None, story=None) -> dict:
     kept = [f for f in figs if f["verified"]]
     # réindexation : le mécanisme renvoie aux chiffres vérifiés seulement
     remap = {figs.index(f): j for j, f in enumerate(kept)}
-    if mech:
-        for k, v in list(mech["params"].items()):
+    for m_ in (mech, mech2):
+        if not m_:
+            continue
+        for k, v in list(m_["params"].items()):
             if k.endswith("_fig"):
-                mech["params"][k] = remap[v]
+                m_["params"][k] = remap[v]
             if k == "items":
-                mech["params"][k] = [{**i, "fig": remap[i["fig"]]} for i in v]
+                m_["params"][k] = [{**i, "fig": remap[i["fig"]]} for i in v]
+    card["mechanism2"] = mech2
     for j, f in enumerate(kept):
         f["id"] = f"calc{j}" if f.get("calc") else f"fig{j}"
     status = "published" if not bad else "held"
@@ -611,7 +640,7 @@ def analyse(item, extra=None, statut=None, story=None) -> dict:
         quality = {"error": f"{type(e).__name__}: {str(e)[:120]}"}
     db.upsert("events", {"id": ev_id, "item_id": item["id"], "title": card["headline"], "category": card["category"],
                          "importance": max(card["importance"], tri.get("importance", 0)) if status == "published" else card["importance"],
-                         "card": {k: card.get(k) for k in ("headline", "dek", "points", "questions", "entities", "caveat", "raisonnement")},
+                         "card": {k: card.get(k) for k in ("headline", "dek", "points", "questions", "entities", "caveat", "raisonnement", "angle", "comprendre", "mechanism2")},
                          "figures": kept, "mechanism": mech,
                          "sources": [{k: x.get(k) for k in ("id", "url", "title", "publisher", "published_at", "role", "niveau", "lu")} for x in srcs],
                          "statut": statut, "story": (story or {}).get("histoire") or tri.get("histoire"), "domain": (story or {}).get("domaine") or tri.get("domaine"),

@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE TABLE IF NOT EXISTS llm_calls (
   id TEXT PRIMARY KEY, at TEXT, month TEXT, model TEXT, purpose TEXT, ref TEXT, status TEXT,
-  input_tokens INTEGER, output_tokens INTEGER, cache_read INTEGER, cache_write INTEGER, reserved_usd REAL, cost_usd REAL, error TEXT
+  input_tokens INTEGER, output_tokens INTEGER, cache_read INTEGER, cache_write INTEGER, reserved_usd REAL, cost_usd REAL, error TEXT, origin TEXT
 );
 CREATE TABLE IF NOT EXISTS llm_cache (key TEXT PRIMARY KEY, model TEXT, response TEXT, at TEXT);
 CREATE TABLE IF NOT EXISTS views (id TEXT PRIMARY KEY, event_id TEXT, at TEXT);
@@ -58,9 +58,12 @@ def conn():
             _conn = connect()
             _conn.executescript(SCHEMA)
             from veille.kb import SCHEMA as KB_SCHEMA
+            from veille.histoires import SCHEMA as TH_SCHEMA
             _conn.executescript(KB_SCHEMA)
+            _conn.executescript(TH_SCHEMA)
             for table, col, typ in (("items", "zone", "TEXT"), ("events", "zone", "TEXT"), ("events", "links", "TEXT"), ("events", "quality", "TEXT"),
-                               ("events", "statut", "TEXT"), ("events", "story", "TEXT"), ("events", "domain", "TEXT")):
+                               ("events", "statut", "TEXT"), ("events", "story", "TEXT"), ("events", "domain", "TEXT"),
+                               ("llm_calls", "origin", "TEXT"), ("events", "angle", "TEXT")):
                 if col not in {r[1] for r in _conn.execute(f"PRAGMA table_info({table})")}:
                     _conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
             _conn.commit()
@@ -75,16 +78,38 @@ def new_id(prefix):
     return f"{prefix}_{uuid.uuid4().hex[:12]}"
 
 
+def _retry(fn):
+    """Une connexion restée dans un état incohérent (« file is not a database » alors que le fichier est sain, vu le 13/11
+    après un arrêt du serveur pendant une écriture) est rouverte une fois ; toute autre erreur remonte."""
+    global _conn
+    try:
+        return fn()
+    except sqlite3.DatabaseError as e:
+        if "file is not a database" not in str(e):
+            raise
+        with _lock:
+            try:
+                _conn.close()
+            except Exception:
+                pass
+            _conn = None
+        return fn()
+
+
 def q(sql, args=()):
-    with _lock:
-        return [dict(r) for r in conn().execute(sql, args).fetchall()]
+    def run():
+        with _lock:
+            return [dict(r) for r in conn().execute(sql, args).fetchall()]
+    return _retry(run)
 
 
 def x(sql, args=()):
-    with _lock:
-        cur = conn().execute(sql, args)
-        conn().commit()
-        return cur
+    def run():
+        with _lock:
+            cur = conn().execute(sql, args)
+            conn().commit()
+            return cur
+    return _retry(run)
 
 
 def upsert(table, row: dict, key="id"):

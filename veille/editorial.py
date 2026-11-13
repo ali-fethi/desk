@@ -236,4 +236,12 @@ def publish(g) -> dict:
     others = [i for i in ids if i != lead["id"]]
     if others:
         db.x(f"UPDATE items SET status='corroborates', event_id=? WHERE id IN ({','.join('?' * len(others))})", [lead["id"]] + others)
+    if r.get("status") == "published":   # mémoire : suite d'une histoire suivie, nouvelle histoire, ou fait indépendant
+        try:
+            from veille import histoires
+            r["memoire"] = histoires.attach(r["event"])
+        except BudgetExceeded:
+            raise
+        except Exception as e:
+            r["memoire"] = {"error": f"{type(e).__name__}: {str(e)[:160]}"}
     return {"histoire": g["histoire"], "domaine": g["domaine"], "score": g["score"], "statut": v["statut"], **r}

@@ -12,7 +12,7 @@ import threading
 import time
 
 from veille import db
-from veille.budget import VEILLE_PURPOSES, BudgetExceeded, check  # noqa: F401  (BudgetExceeded réexporté)
+from veille.budget import ORIGIN, VEILLE_PURPOSES, BudgetExceeded, check  # noqa: F401  (BudgetExceeded réexporté)
 from veille.config import PRICES
 
 _lock = threading.Lock()
@@ -65,7 +65,7 @@ def reserve(model: str, n_in: int, max_tokens: int, purpose: str, ref: str = "")
     with _lock:
         check(amount, purpose)
         db.upsert("llm_calls", {"id": call_id, "at": db.now(), "month": month(), "model": model, "purpose": purpose, "ref": ref,
-                                "status": "reserved", "reserved_usd": amount, "cost_usd": 0, "input_tokens": n_in})
+                                "status": "reserved", "reserved_usd": amount, "cost_usd": 0, "input_tokens": n_in, "origin": ORIGIN.get()})
     return call_id
 
 
@@ -86,7 +86,7 @@ def record(model: str, usage: dict, purpose: str, ref: str = ""):
     db.upsert("llm_calls", {"id": db.new_id("call"), "at": db.now(), "month": month(), "model": model, "purpose": purpose, "ref": ref,
                             "status": "done", "input_tokens": usage.get("input_tokens"), "output_tokens": usage.get("output_tokens"),
                             "cache_read": usage.get("cache_read_input_tokens"), "cache_write": usage.get("cache_creation_input_tokens"),
-                            "reserved_usd": 0, "cost_usd": c})
+                            "reserved_usd": 0, "cost_usd": c, "origin": ORIGIN.get()})
     return c
 
 
@@ -108,7 +108,7 @@ def call(model: str, system: str, user: str, *, max_tokens: int, purpose: str, r
     with _lock:
         check(reserve, purpose)   # plafonds du mois (100 $, tout compris), du jour et de la veille
         db.upsert("llm_calls", {"id": call_id, "at": db.now(), "month": month(), "model": model, "purpose": purpose, "ref": ref,
-                                "status": "reserved", "reserved_usd": reserve, "cost_usd": 0, "input_tokens": n_in})
+                                "status": "reserved", "reserved_usd": reserve, "cost_usd": 0, "input_tokens": n_in, "origin": ORIGIN.get()})
     params = dict(model=model, max_tokens=max_tokens, system=system_blocks, messages=messages)
     oc = {"effort": effort}
     if schema:

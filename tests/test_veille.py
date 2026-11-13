@@ -173,3 +173,16 @@ def test_web_search_fees_are_counted_and_web_is_a_separate_budget_line(memdb):
 def test_day_cap_is_six_percent_of_what_remained(memdb):
     _spend("enquete", 10, "2000-01-01T00:00:00Z")   # reste 90 $ → 6 % = 5,40 $
     assert abs(budget.status()["day_cap_usd"] - 5.4) < 1e-9
+
+
+def test_spending_triggered_by_ali_is_exempt_from_the_daily_cap_but_not_the_month(memdb):
+    _spend("enquete", 10, "2000-01-01T00:00:00Z")      # plafond du jour : 5,40 $
+    _spend("veille-analyse", 5.39)                     # dépenses automatiques du jour presque au plafond
+    with pytest.raises(budget.BudgetExceeded, match="jour"):
+        llm.reserve("claude-opus-5-5", 20_000, 8000, "enquete", "auto")
+    with budget.by_ali():
+        cid = llm.reserve("claude-opus-5-5", 20_000, 8000, "enquete", "ali")   # passe : demandé par Ali
+    assert db.q("SELECT origin FROM llm_calls WHERE id=?", (cid,))[0]["origin"] == "ali"
+    _spend("professeur", 84.5)
+    with budget.by_ali(), pytest.raises(budget.BudgetExceeded, match="mois"):
+        llm.reserve("claude-opus-5-5", 20_000, 8000, "professeur", "x")

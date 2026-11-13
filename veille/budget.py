@@ -14,6 +14,8 @@ Les jours et les mois sont comptés en UTC.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import os
 import time
 
@@ -31,6 +33,20 @@ class BudgetExceeded(RuntimeError):
     pass
 
 
+# Origine d'une dépense : « auto » (veille, enquêtes lancées par le Desk) ou « ali » (professeur, enquête demandée, article importé).
+# Le plafond du jour ne s'applique qu'aux dépenses automatiques ; celles qu'Ali déclenche ne sont limitées que par le mois.
+ORIGIN: contextvars.ContextVar[str] = contextvars.ContextVar("desk_origin", default="auto")
+
+
+@contextlib.contextmanager
+def by_ali():
+    tok = ORIGIN.set("ali")
+    try:
+        yield
+    finally:
+        ORIGIN.reset(tok)
+
+
 def category(purpose: str) -> str:
     if purpose in VEILLE_PURPOSES:
         return "veille"
@@ -40,6 +56,8 @@ def category(purpose: str) -> str:
         return "professeur"
     if purpose.startswith("web"):
         return "web"
+    if purpose.startswith("import"):
+        return "import"
     return "autre"
 
 
@@ -55,7 +73,7 @@ def _sum(where: str, args=()) -> float:
     """Engagé (fait + réservé) sur les appels de modèle et les récupérations de données, pour une même période."""
     r = db.q("SELECT COALESCE(SUM(CASE WHEN status='done' THEN cost_usd WHEN status='reserved' THEN reserved_usd END),0) s "
              f"FROM llm_calls WHERE {where}", args)[0]["s"]
-    f = db.q(f"SELECT COALESCE(SUM(cost_usd),0) s FROM fetches WHERE {where}", args)[0]["s"]
+    f = 0.0 if "origin" in where else db.q(f"SELECT COALESCE(SUM(cost_usd),0) s FROM fetches WHERE {where}", args)[0]["s"]
     return r + f
 
 
@@ -64,6 +82,10 @@ def status() -> dict:
     month_total = _sum("month=?", (m,))
     before_today = _sum("month=? AND substr(at,1,10) < ?", (m, d))
     today_total = _sum("month=? AND substr(at,1,10) = ?", (m, d))
+    today_auto = _sum("month=? AND substr(at,1,10) = ? AND COALESCE(origin,'auto')='auto'", (m, d))
+    by_origin = {r["o"]: round(r["s"], 4) for r in db.q(
+        "SELECT COALESCE(origin,'auto') o, COALESCE(SUM(CASE WHEN status='done' THEN cost_usd WHEN status='reserved' THEN reserved_usd END),0) s "
+        "FROM llm_calls WHERE month=? GROUP BY o", (m,))}
     start_remaining = max(0.0, MONTH_CAP_USD - before_today)
     day_cap = min(start_remaining, max(DAILY_PACE_USD, DAY_FRACTION * start_remaining))
     by_cat = {}
@@ -77,7 +99,8 @@ def status() -> dict:
     web = db.q("SELECT COUNT(*) n, COALESCE(SUM(cost_usd),0) c FROM llm_calls WHERE month=? AND status='done' AND purpose LIKE 'web%'", (m,))[0]
     return {"month": m, "day": d, "month_cap_usd": MONTH_CAP_USD, "month_spent_usd": round(month_total, 4),
             "month_remaining_usd": round(MONTH_CAP_USD - month_total, 4), "daily_pace_usd": DAILY_PACE_USD,
-            "day_cap_usd": round(day_cap, 4), "day_spent_usd": round(today_total, 4), "veille_cap_usd": VEILLE_CAP_USD,
+            "day_cap_usd": round(day_cap, 4), "day_spent_usd": round(today_total, 4), "day_auto_spent_usd": round(today_auto, 4),
+            "by_origin": by_origin, "veille_cap_usd": VEILLE_CAP_USD,
             "veille_spent_usd": round(veille, 4),
             "by_category": {k: round(v, 4) for k, v in sorted(by_cat.items())},
             "web": {"calls": web["n"], "cost_usd": round(web["c"], 4)},
@@ -89,9 +112,9 @@ def check(reserve: float, purpose: str):
     s = status()
     if s["month_spent_usd"] + reserve > MONTH_CAP_USD:
         raise BudgetExceeded(f"plafond du mois : {s['month_spent_usd']:.2f} $ engagés + {reserve:.2f} $ > {MONTH_CAP_USD:.0f} $")
-    if s["day_spent_usd"] + reserve > s["day_cap_usd"]:
-        raise BudgetExceeded(f"plafond du jour : {s['day_spent_usd']:.2f} $ engagés aujourd'hui + {reserve:.2f} $ > {s['day_cap_usd']:.2f} $ "
-                             f"({int(DAY_FRACTION * 100)} % de ce qui restait ce matin)")
+    if ORIGIN.get() == "auto" and s["day_auto_spent_usd"] + reserve > s["day_cap_usd"]:
+        raise BudgetExceeded(f"plafond du jour (dépenses automatiques) : {s['day_auto_spent_usd']:.2f} $ engagés aujourd'hui + {reserve:.2f} $ > "
+                             f"{s['day_cap_usd']:.2f} $ ({int(DAY_FRACTION * 100)} % de ce qui restait ce matin)")
     if category(purpose) == "veille" and s["veille_spent_usd"] + reserve > VEILLE_CAP_USD:
         raise BudgetExceeded(f"plafond de veille : {s['veille_spent_usd']:.2f} $ engagés + {reserve:.2f} $ > {VEILLE_CAP_USD:.0f} $")
 

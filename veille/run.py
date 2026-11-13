@@ -59,7 +59,7 @@ def run(max_analyses: int = MAX_ANALYSES_PER_RUN, with_gdelt=True) -> dict:
         stats["enquetes"] = []
         for eid in enquete.auto_candidates():
             b = budget.status()
-            if b["day_spent_usd"] + enquete.ENQUETE_CAP_USD > b["day_cap_usd"] or b["month_remaining_usd"] < 3 * enquete.ENQUETE_CAP_USD:
+            if b["day_auto_spent_usd"] + enquete.ENQUETE_CAP_USD > b["day_cap_usd"] or b["month_remaining_usd"] < 3 * enquete.ENQUETE_CAP_USD:
                 stats["enquetes"].append({"event": eid, "skipped": "budget du jour"})
                 break
             inv = enquete.investigate(eid, "auto")

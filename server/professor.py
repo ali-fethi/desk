@@ -24,6 +24,8 @@ EVENT_RULES = """
 Cette conversation porte sur un événement financier détecté par la veille, publié récemment (nous sommes le {today}).
 - Commence par l'outil read_event : ses chiffres sont vérifiés (citation exacte retrouvée dans la source). Cite-les par leur id entre crochets.
 - Si le Desk a mené une enquête (« enquete_du_desk »), appuie-toi d'abord sur elle : faits, calculs et hypothèses y sont distingués ; garde ces distinctions.
+- Si l'événement appartient à une histoire suivie (« histoire_suivie »), situe-le dans cette histoire quand c'est utile : ce que l'on savait,
+  ce qui change, l'état des hypothèses. Une information « rapportée » reste attribuée à sa source ; un article importé par Ali n'est pas une source primaire.
 - Pour un détail, utilise search_event_source. Les outils historiques (instantanés) ne servent qu'à mettre en perspective, en le disant.
 - L'instantané historique ne limite pas cet événement : tu peux parler de faits datés d'aujourd'hui s'ils viennent de l'événement.
 - Réponse courte et substantielle : 3 à 6 lignes, ou 3 puces au plus, avec le mécanisme financier qui compte. Approfondis seulement si on te le demande.
@@ -66,6 +68,23 @@ TOOLS = {
     "save_note": {"description": "Enregistre une note dans la mémoire de l'utilisateur (seulement s'il le demande ou l'accepte).",
                   "input_schema": _schema({"text": {"type": "string"}, "entity": {"type": "string"}}, ["text"])},
 }
+
+
+def _story(eid):
+    """L'histoire dont l'événement fait partie : épisode, état actuel, autres épisodes (le professeur s'y appuie sans tout refaire)."""
+    try:
+        from veille import histoires
+        h = histoires.of_event(eid)
+        if not h:
+            return "cet événement n'appartient à aucune histoire suivie"
+        t = histoires.thread(h["thread"]["id"])
+        e = h["entry"]
+        return {"titre": t["title"], "cet_episode": {k: e.get(k) for k in ("kind", "avant", "change", "pourquoi", "interpretation", "tournant")},
+                "comprehension_actuelle": t["comprehension"], "hypotheses": t["hypotheses"], "questions_ouvertes": t["questions"],
+                "episodes": [{"date": x["at"][:10], "evenement": x["event_title"], "change": x["change"], "tournant": bool(x["tournant"])} for x in t["entries"]],
+                "histoires_liees": [{"titre": l["title"], "mecanisme": l["mecanisme"]} for l in t["links"]]}
+    except Exception as ex:
+        return f"histoire indisponible ({type(ex).__name__})"
 
 
 def _slim_fact(f):
@@ -188,6 +207,7 @@ class Professor:
                 return {"event": {"titre": e["title"], "carte": e["card"], "mecanisme": e["mechanism"], "sources": e["sources"],
                                   "publie_a_la_source": e["source_published_at"]},
                         "enquete_du_desk": enq or "aucune enquête menée sur cet événement (Ali peut la demander : « Approfondir »)",
+                        "histoire_suivie": _story(eid),
                         "facts": [{"id": f"{eid}:{f['id']}", "label": f["label"], "value": f["value"], "unit": f["unit"], "period": f.get("period", ""),
                                    "quote": f["quote"], "verification": "citation exacte retrouvée dans la source"} for f in e["figures"]]}
             src = vdb.q("SELECT text FROM sources WHERE id=?", (e["sources"][0]["id"],))
@@ -243,7 +263,19 @@ class Professor:
         return name
 
     def ask_events(self, question: str, ctx: dict):
-        """Générateur d'événements : status (outil en cours), step, text (fragments), rewrite, puis done / error."""
+        """Générateur d'événements : status (outil en cours), step, text (fragments), rewrite, puis done / error.
+        Une question d'Ali : dépense « ali », hors plafond du jour (plafond du mois seulement)."""
+        from veille.budget import ORIGIN
+        tok = ORIGIN.set("ali")
+        try:
+            yield from self._ask_events(question, ctx)
+        finally:
+            try:
+                ORIGIN.reset(tok)
+            except ValueError:   # générateur repris dans un autre contexte : la variable y est déjà locale
+                ORIGIN.set("auto")
+
+    def _ask_events(self, question: str, ctx: dict):
         snap = ctx["snapshot"]
         s = self.ev.snapshot(snap)
         mode = ctx.get("mode", "copilot")

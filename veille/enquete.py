@@ -484,9 +484,13 @@ def verify(q: Inquiry, c: dict) -> dict:
     for k in c["constats"]:
         ps = [q.proofs[p] for p in k["preuves"] if p in q.proofs]
         k = {**k, "preuves": [p["id"] for p in ps]}
+        k.setdefault("nature_initiale", k["nature"])                 # ce que l'enquête affirmait, avant vérification
         ps = [p for p in ps if p.get("niveau") != "secondaire"]       # une source secondaire ne prouve rien
         k["preuves"] = [p["id"] for p in ps]
-        missing = [v for v in _numbers(k["texte"]) if not _supported(v, ps, q.proofs)]
+        # un chiffre est établi s'il est dans les preuves citées, ou s'il est un chiffre vérifié de l'événement ou un calcul du Desk
+        established = [p for pid, p in q.proofs.items() if pid.startswith("e:" + q.ev["id"]) or p.get("kind") == "calcul"]
+        missing = [v for v in _numbers(k["texte"]) if not _supported(v, ps, q.proofs) and not _supported(v, established, q.proofs)
+                   and not (v == 100 and "pair" in k["texte"])]
         if k["nature"] in ("fait", "calcul") and not ps:
             k.update(nature="non_verifie", alerte="aucune preuve valide citée")
         elif missing:   # chiffre non sourcé : marqué non vérifié, jamais requalifié en hypothèse
@@ -545,6 +549,16 @@ def _save(inv: dict):
 
 
 def investigate(event_id: str, trigger: str = "ali") -> dict:
+    """Enquête complète. Demandée par Ali : dépense « ali » (hors plafond du jour, plafond du mois seulement) ; lancée par le Desk : « auto »."""
+    from veille.budget import ORIGIN
+    tok = ORIGIN.set("ali" if trigger == "ali" else "auto")
+    try:
+        return _investigate(event_id, trigger)
+    finally:
+        ORIGIN.reset(tok)
+
+
+def _investigate(event_id: str, trigger: str) -> dict:
     ev = db.loads(db.q("SELECT * FROM events WHERE id=?", (event_id,))[0], "card", "figures", "mechanism", "sources")
     inv_id = db.new_id("inv")
     q = Inquiry(ev, inv_id)
@@ -666,8 +680,10 @@ def reverify(inv_id: str) -> dict:
         q.proofs[pid] = {**p, **({"text": p["extrait"]} if p.get("extrait") else {})}
     constats = [{k: v for k, v in c.items() if k != "alerte"} for c in r["constats"]]
     for c, old in zip(constats, r["constats"]):
-        if old.get("alerte"):
-            c["nature"] = "calcul" if any(q.proofs.get(p, {}).get("kind") == "calcul" for p in c["preuves"]) else "fait"
+        if old.get("nature_initiale"):
+            c["nature"] = old["nature_initiale"]
+        elif old.get("alerte"):   # enquêtes antérieures à « nature_initiale » : un constat sans preuve était un raisonnement
+            c["nature"] = ("calcul" if any(q.proofs.get(p, {}).get("kind") == "calcul" for p in c["preuves"]) else "fait") if c["preuves"] else "hypothese"
     chiffres = [{"libelle": f["label"], "preuve": f["id"]} for f in r["figures"]]
     mech = r.get("mechanism")
     rep = {"type": mech["type"], "why": mech["why"], "params_json": json.dumps(mech["params"])} if mech else {"type": "none", "why": "", "params_json": "{}"}

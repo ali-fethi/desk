@@ -76,6 +76,8 @@ def event(eid: str):
     if not rows:
         raise HTTPException(404, "événement inconnu")
     e = _event(rows[0], full=True)
+    from veille import histoires
+    e["histoire"] = histoires.of_event(eid)
     for s in e["sources"]:
         src = db.q("SELECT text FROM sources WHERE id=?", (s.get("id"),)) if s.get("id") else []
         s["has_text"] = bool(src)
@@ -103,16 +105,50 @@ def enquete_start(eid: str):
     """Approfondir, à la demande d'Ali : l'enquête part en arrière-plan ; son avancement se lit sur GET."""
     if not db.q("SELECT 1 FROM events WHERE id=?", (eid,)):
         raise HTTPException(404, "événement inconnu")
-    s = budget.status()
-    if s["day_spent_usd"] + 0.3 > s["day_cap_usd"] or s["month_remaining_usd"] < 0.3:
-        raise HTTPException(402, f"budget : {s['day_spent_usd']:.2f} $ dépensés aujourd'hui sur {s['day_cap_usd']:.2f} $ permis, "
-                                 f"{s['month_remaining_usd']:.2f} $ restants ce mois")
+    s = budget.status()   # demandée par Ali : seul le plafond du mois s'applique
+    if s["month_remaining_usd"] < 0.5:
+        raise HTTPException(402, f"budget du mois presque épuisé : {s['month_remaining_usd']:.2f} $ restants")
     return enquete.start(eid, "ali")
 
 
 @router.get("/event/{eid}/enquete")
 def enquete_get(eid: str):
     return enquete.latest(eid) or {"status": None}
+
+
+# ---------- mémoire : histoires suivies ----------
+@router.get("/threads")
+def threads_list(limit: int = 20):
+    from veille import histoires
+    return histoires.threads(limit)
+
+
+@router.get("/thread/{tid}")
+def thread_get(tid: str):
+    from veille import histoires
+    t = histoires.thread(tid)
+    if not t:
+        raise HTTPException(404, "histoire inconnue")
+    return t
+
+
+# ---------- articles apportés par Ali ----------
+@router.post("/import")
+def import_article(body: dict = Body(...)):
+    from veille import importer
+    s = budget.status()
+    if s["month_remaining_usd"] < 0.5:
+        raise HTTPException(402, f"budget du mois presque épuisé : {s['month_remaining_usd']:.2f} $ restants")
+    try:
+        return importer.submit(body.get("text", ""), body.get("url", ""))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@router.get("/imports")
+def imports_list():
+    from veille import importer
+    return importer.imports()
 
 
 @router.get("/budget")

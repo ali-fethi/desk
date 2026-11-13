@@ -143,6 +143,36 @@ Le Desk ne commente plus un document : il mène une enquête. **Événement → 
   - le poste « web » est compté à part (`purpose` web-…, frais de 0,01 $ par recherche inclus dans `llm.cost`).
 - **Constat Renault** : les sources accessibles (communiqué, dépêches AOF, MarketScreener) ne donnent ni prix, ni rendement, ni spread. Ces éléments paraissent chez IFR, Bloomberg ou GlobalCapital, inaccessibles. Une dépêche signale un document déposé, sans doute les conditions définitives, que l'enquête cherchera.
 
+### Mémoire, pages et articles apportés (13 novembre, soir)
+
+- **Histoires suivies** (`veille/histoires.py`, tables `threads`, `thread_entries`, `thread_links`, `thread_seen`) :
+  - chaque événement publié est examiné une fois, dans l'ordre chronologique : « suite » d'une histoire, « nouvelle » histoire, ou « indépendant » ;
+  - une suite écrit ce que l'on savait, ce qui change et pourquoi, l'état complet des hypothèses (ouverte, confirmée, affaiblie, invalidée), les nouvelles questions, les conséquences, le tournant et le changement de lecture ;
+  - point-in-time : `state_at(thread, T)` donne le dernier instantané daté ≤ T, et seul cet état est proposé au modèle ;
+  - une histoire inconnue ou postérieure n'est jamais rattachée ;
+  - les liens entre histoires exigent un mécanisme ;
+  - les chiffres absents des chiffres des événements sont signalés (`alerte`) ;
+  - le rattachement est appelé dans `editorial.publish` et par l'import ; la reprise de l'existant a coûté 0,43 $ (10 histoires ouvertes) ;
+  - le titre de l'histoire suit ce qu'elle devient.
+- **Pages** (composées des fragments d'origine de Claude Design, `design/build_home.py` et `dc_methods.js`) :
+  - route `#/h/<id>` pour la page d'une histoire : compréhension actuelle, dernier épisode, hypothèses, questions, conséquences, « comment la lecture a changé », chronologie interactive (cadre `/embed/mech/<id>/thread`), épisodes et histoires liées ;
+  - section « Son histoire » sur la page d'un événement ;
+  - bloc « Comprendre » (l'angle, puis deux ou trois temps de l'essentiel au technique) et second visuel (`card.mechanism2`, cadre `/embed/mech/<id>/2`) ;
+  - « Histoires suivies » sur l'accueil, celles à plusieurs épisodes d'abord.
+- **Articles apportés** (`veille/importer.py`, `POST /api/veille/import`) :
+  - bloc « Apporter un article » dans Mes recherches (le bloc « Ce que je retiens » d'origine, réutilisé) ;
+  - l'événement a le statut `private`, jamais dans le fil ;
+  - les chiffres de l'article sont « rapportés par <publication> (article importé) » ;
+  - une recherche indépendante (libellé court seulement) cherche la source primaire et une couverture de référence, l'article lui-même exclu ;
+  - `DESK_IMPORT_API=0` conserve sans aucun envoi ;
+  - testé avec un article TechCrunch sur SoftBank : analysé, privé, nouvelle histoire.
+- **Budget par origine** (`budget.ORIGIN`, colonne `llm_calls.origin`) :
+  - « auto » pour la veille et les enquêtes lancées par le Desk : plafond du jour de 6 % ;
+  - « ali » pour le professeur, les enquêtes demandées et l'import : plafond du mois seulement ;
+  - `budget.by_ali()` pour un passage lancé à la demande.
+- **Base de veille** : une connexion restée incohérente (« file is not a database » alors que le fichier est sain, vu le 13/11) est rouverte une fois (`db._retry`).
+- **Professeur** : `read_event` donne aussi `histoire_suivie` (cet épisode, l'état actuel, les autres épisodes, les histoires liées).
+
 ### Points ouverts
 
 - **Golfe :** pas de source officielle accessible. Choix à faire par Ali : accès licencié (Argaam, LSEG) ou communiqués diffusés par les fils.
