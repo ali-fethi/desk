@@ -13,7 +13,15 @@ const sg = (v: number, d = 1) => (Math.abs(v) < 0.5 * 10 ** -d ? fr(0, d) : (v >
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const unitTxt = (u: string) => (u === '%' ? ' %' : u ? ` ${u}` : '')
 const rawDecimals = (raw?: string) => { const m = (raw || '').replace(/,(?=\d{3})/g, '').match(/[.,](\d+)/); return m ? Math.min(m[1].length, 3) : 0 }
-export const figTxt = (f: Fig, d?: number) => `${fr(f.value, d ?? (f.raw ? rawDecimals(f.raw) : Math.abs(f.value) >= 100 ? 0 : 2))}${unitTxt(f.unit)}`
+export const figTxt = (f: Fig, d?: number) => {
+  // un compte d'actions ou un montant en unités se lit à l'échelle (825 M d'actions, 13,09 Md d'actions), jamais en neuf chiffres
+  if (Math.abs(f.value) >= 1e6 && ['actions', '$', '€', ''].includes(f.unit)) {
+    const k = Math.abs(f.value) >= 1e9 ? 1e9 : 1e6, sfx = k === 1e9 ? 'Md' : 'M'
+    const v = fr(f.value / k, Math.abs(f.value / k) >= 100 ? 0 : 2)
+    return f.unit === 'actions' ? `${v} ${sfx} d'actions` : `${v} ${sfx}${f.unit ? ` ${f.unit}` : ''}`
+  }
+  return `${fr(f.value, d ?? (f.raw ? rawDecimals(f.raw) : Math.abs(f.value) >= 100 ? 0 : 2))}${unitTxt(f.unit === 'autre' ? '' : f.unit)}`
+}
 
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null)
@@ -233,6 +241,65 @@ function Scenario({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any)
   )
 }
 
+// ---------------------------------------------------------------- contrôle : participation et seuils du droit français
+const SEUILS = [
+  { v: 50, nom: 'Majorité', effet: "décide seul en assemblée générale ordinaire (comptes, dividende, administrateurs)" },
+  { v: 100 * 2 / 3, nom: 'Deux tiers', effet: "décide seul en assemblée extraordinaire (statuts, augmentations de capital, fusions)" },
+  { v: 90, nom: '90 %', effet: "retrait obligatoire possible : les minoritaires ne détiennent plus que 10 % au plus du capital et des droits de vote (C. mon. fin., art. L. 433-4 ; RG AMF, art. 237-1)" },
+]
+function Controle({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any) => void }) {
+  const d0 = figs[p.detention_fig].value
+  const [t, setT] = useState(0)                         // part des titres restants apportés
+  const stake = d0 + ((100 - d0) * t) / 100, flot = 100 - stake
+  const need90 = d0 < 90 ? ((90 - d0) / (100 - d0)) * 100 : 0
+  useEffect(() => onState({ part_des_titres_restants_apportes_pct: t, participation_resultante_pct: +stake.toFixed(2) }), [t])
+  const crossed = SEUILS.filter(x => stake >= x.v - 1e-9)
+  return (
+    <div className="lv-mech">
+      <div className="lv-big"><span>Participation de l'acquéreur</span><b>{fr(stake, 1)} %</b>
+        <small>{t ? `si ${fr(t, 0)} % des titres restants sont apportés ; flottant résiduel ${fr(flot, 1)} %` : `aujourd'hui (${figTxt(figs[p.detention_fig])}) ; flottant ${fr(flot, 1)} %`}</small></div>
+      <div className="mk-ctrl">
+        <div className="mk-ctrl-bar"><i className="now" style={{ width: `${d0}%` }} /><i className="add" style={{ left: `${d0}%`, width: `${stake - d0}%` }} />
+          {SEUILS.map(x => <span key={x.nom} className={`mk-tick${stake >= x.v - 1e-9 ? ' on' : ''}`} style={{ left: `${x.v}%` }}><em>{x.nom}</em></span>)}</div>
+      </div>
+      <Slider label="Part des titres restants apportés à l'offre" value={t} min={0} max={100} step={1} onChange={setT} fmt={v => `${fr(v, 0)} %`} />
+      <ul className="mk-list">{SEUILS.map(x => <li key={x.nom} className={stake >= x.v - 1e-9 ? 'on' : ''}><b>{x.nom}</b> {x.effet}{stake >= x.v - 1e-9 ? ' : franchi.' : '.'}</li>)}</ul>
+      {d0 < 90 && <p className="lv-note">Pour atteindre 90 %, il faudrait que {fr(need90, 0)} % des titres encore en circulation soient apportés (calcul : (90 − {fr(d0, 1)}) ÷ (100 − {fr(d0, 1)})). Hypothèse : mêmes proportions en capital et en droits de vote ; titres donnant accès au capital non pris en compte.</p>}
+      {crossed.length === 0 && null}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- introduction en Bourse : ce que le prix implique
+const scaleOf = (u: string) => (u.startsWith('Md') ? 1e9 : u.startsWith('M') ? 1e6 : u.startsWith('k') ? 1e3 : 1)
+const big = (v: number) => (Math.abs(v) >= 1e12 ? `${fr(v / 1e12, 2)} billion` : Math.abs(v) >= 1e9 ? `${fr(v / 1e9, Math.abs(v) >= 1e11 ? 0 : 1)} Md` : `${fr(v / 1e6, 0)} M`)
+function Ipo({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any) => void }) {
+  const lo = figs[p.prix_bas_fig].value, hi = figs[p.prix_haut_fig].value, cur = figs[p.prix_bas_fig].unit.replace(/^[kM]d?/, '') || '$'
+  const S = figs[p.actions_apres_fig].value * scaleOf(figs[p.actions_apres_fig].unit)
+  const O = p.actions_offertes_fig != null ? figs[p.actions_offertes_fig].value * scaleOf(figs[p.actions_offertes_fig].unit) : null
+  const R = p.revenu_fig != null ? figs[p.revenu_fig] : null
+  const Rv = R ? R.value * scaleOf(R.unit) : null
+  const mid = (lo + hi) / 2
+  const [px, setPx] = useState(mid)
+  const cap = S * px
+  useEffect(() => onState({ prix_par_action: px, capitalisation: cap }), [px])
+  const pos = (v: number) => ((v - lo * 0.8) / (hi * 1.3 - lo * 0.8)) * 100
+  return (
+    <div className="lv-mech">
+      <div className="lv-big"><span>Capitalisation implicite à {fr(px, 2)} {cur} par action</span><b>{big(cap)} {cur}</b>
+        <small>{fr(S / 1e6, 0)} M actions en circulation après l'opération × prix{px < lo ? ' — sous la fourchette' : px > hi ? ' — au-dessus de la fourchette' : ' — dans la fourchette'}</small></div>
+      <div className="mk-range"><i style={{ left: `${pos(lo)}%`, width: `${pos(hi) - pos(lo)}%` }} /><b style={{ left: `${pos(px)}%` }} />
+        <span style={{ left: `${pos(lo)}%` }}>{fr(lo, 0)}</span><span style={{ left: `${pos(hi)}%` }}>{fr(hi, 0)}</span></div>
+      <Slider label="Prix d'introduction" value={px} min={+(lo * 0.8).toFixed(2)} max={+(hi * 1.3).toFixed(2)} step={0.5} neutral={mid} onChange={setPx} fmt={v => `${fr(v, 2)} ${cur}`} />
+      <div className="mk-grid">
+        {O != null && <div><span>Valeur des actions offertes</span><b>{big(O * px)} {cur}</b><small>{fr(O / 1e6, 0)} M actions × prix</small></div>}
+        {Rv != null && <div><span>Capitalisation ÷ {R!.label.toLowerCase()}</span><b>{fr(cap / Rv, 1)} x</b><small>multiple de capitalisation, pas de valeur d'entreprise (trésorerie et dette non retranchées)</small></div>}
+        <div><span>Écart au milieu de la fourchette</span><b>{sg(((px / mid) - 1) * 100, 1)} %</b><small>{big(cap - S * mid)} {cur} de capitalisation</small></div>
+      </div>
+    </div>
+  )
+}
+
 export function MechanismView({ m, figs, onState }: { m: Mechanism; figs: Fig[]; onState: (s: any) => void }) {
   const p = m.params
   switch (m.type) {
@@ -246,12 +313,14 @@ export function MechanismView({ m, figs, onState }: { m: Mechanism; figs: Fig[];
     case 'comparison': return <Comparison figs={figs} p={p} />
     case 'timeline': return <Timeline p={p} />
     case 'scenario': return <Scenario figs={figs} p={p} onState={onState} />
+    case 'controle': return <Controle figs={figs} p={p} onState={onState} />
+    case 'ipo': return <Ipo figs={figs} p={p} onState={onState} />
   }
   return null
 }
 
 export const MECH_LABEL: Record<string, string> = {
   bond_sensitivity: 'sensibilité obligataire', treasury_spread: 'Treasury + spread', capex_vs_cfo: 'capex contre flux', dilution: 'dilution',
-  real_rate: 'taux réel', data_revision: 'révisions', series_chart: 'courbes', comparison: 'comparaison', timeline: 'chronologie', scenario: 'scénarios',
+  real_rate: 'taux réel', data_revision: 'révisions', series_chart: 'courbes', comparison: 'comparaison', timeline: 'chronologie', scenario: 'scénarios', controle: 'contrôle', ipo: 'introduction en Bourse',
 }
 export { useMemo }

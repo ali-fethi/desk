@@ -18,6 +18,8 @@ CATALOG = {
     "comparison": "Barres comparant 2 à 6 chiffres vérifiés de même unité. Paramètre : items [{label, fig}].",
     "timeline": "Chronologie de 2 à 8 dates tirées de la source. Paramètre : events [{date, label}].",
     "scenario": "Un chiffre vérifié et 2 à 4 variantes en pourcentage, présentées comme hypothèses. Paramètres : base_fig, scenarios [{label, pct}].",
+    "controle": "Offre publique ou montée au capital : la participation de l'acquéreur face aux seuils du droit français (majorité, deux tiers en assemblée extraordinaire, 90 % du retrait obligatoire), et ce que change la part des titres restants apportés. Paramètres : detention_fig (% du capital), prix_fig (facultatif).",
+    "ipo": "Introduction en Bourse : capitalisation implicite selon le prix dans la fourchette (et au-delà), produit levé, multiple d'un revenu publié. Paramètres : prix_bas_fig, prix_haut_fig, actions_apres_fig (actions en circulation après l'opération), actions_offertes_fig (facultatif), revenu_fig (facultatif, ex. revenu annualisé).",
 }
 TYPES = list(CATALOG)
 
@@ -34,7 +36,9 @@ PARAMS_SCHEMA = {
                                              "required": ["label", "fig"], "additionalProperties": False}},
         "events": {"type": "array", "items": {"type": "object", "properties": {"date": {"type": "string"}, "label": {"type": "string"}},
                                               "required": ["date", "label"], "additionalProperties": False}},
-        "base_fig": {"type": "integer"},
+        "base_fig": {"type": "integer"}, "detention_fig": {"type": "integer"}, "prix_fig": {"type": "integer"},
+        "prix_bas_fig": {"type": "integer"}, "prix_haut_fig": {"type": "integer"}, "actions_apres_fig": {"type": "integer"},
+        "actions_offertes_fig": {"type": "integer"}, "revenu_fig": {"type": "integer"},
         "scenarios": {"type": "array", "items": {"type": "object", "properties": {"label": {"type": "string"}, "pct": {"type": "number"}},
                                                  "required": ["label", "pct"], "additionalProperties": False}},
         "why": {"type": "string"},
@@ -102,6 +106,20 @@ def validate(m: dict | None, figs: list[dict]) -> tuple[dict | None, str]:
             if len(sc) < 2:
                 raise ValueError("scénario : au moins deux variantes")
             out = {"base_fig": _fig(figs, m.get("base_fig")), "scenarios": sc}
+        elif t == "controle":
+            out = {"detention_fig": _fig(figs, m.get("detention_fig"), {"%"})}
+            if not 0 < figs[out["detention_fig"]]["value"] < 100:
+                raise ValueError("participation hors de 0-100 %")
+            if m.get("prix_fig") is not None:
+                out["prix_fig"] = _fig(figs, m.get("prix_fig"), MONEY)
+        elif t == "ipo":
+            out = {"prix_bas_fig": _fig(figs, m.get("prix_bas_fig"), MONEY), "prix_haut_fig": _fig(figs, m.get("prix_haut_fig"), MONEY),
+                   "actions_apres_fig": _fig(figs, m.get("actions_apres_fig"), {"actions", "M actions", "Md actions"})}
+            for k, units in (("actions_offertes_fig", {"actions", "M actions", "Md actions"}), ("revenu_fig", MONEY)):
+                if m.get(k) is not None:
+                    out[k] = _fig(figs, m.get(k), units)
+            if figs[out["prix_bas_fig"]]["value"] > figs[out["prix_haut_fig"]]["value"]:
+                raise ValueError("fourchette inversée")
         else:
             return None, f"type inconnu {t}"
     except (ValueError, TypeError, KeyError) as e:

@@ -71,7 +71,7 @@ def _ensure_schema(c):
         c.executescript(TH_SCHEMA)
         for table, col, typ in (("items", "zone", "TEXT"), ("events", "zone", "TEXT"), ("events", "links", "TEXT"), ("events", "quality", "TEXT"),
                                 ("events", "statut", "TEXT"), ("events", "story", "TEXT"), ("events", "domain", "TEXT"),
-                                ("llm_calls", "origin", "TEXT"), ("events", "angle", "TEXT"), ("events", "attribution", "TEXT")):
+                                ("llm_calls", "origin", "TEXT"), ("events", "angle", "TEXT"), ("events", "attribution", "TEXT"), ("events", "page", "TEXT"), ("threads", "page", "TEXT")):
             if col not in {r[1] for r in c.execute(f"PRAGMA table_info({table})")}:
                 c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
         c.commit()

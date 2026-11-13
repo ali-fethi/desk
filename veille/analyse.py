@@ -235,8 +235,12 @@ def read_source(item) -> dict:
         names = [x["name"] for x in listing["directory"]["item"] if x["name"].lower().endswith((".htm", ".html"))
                  and "index" not in x["name"].lower() and not re.fullmatch(r"R\d+\.htm", x["name"])]
         ex99 = [n for n in names if re.search(r"ex[-_]?99|exhibit99|dex99", n, re.I)]
-        main = [n for n in names if n not in ex99 and not re.search(r"ex[-_]?\d", n, re.I)]
-        main.sort(key=lambda n: 0 if re.search(r"8k|8-k|fwp|424b", n, re.I) else 1)
+        doc = item["url"].rsplit("/", 1)[1]
+        if doc.lower().endswith((".htm", ".html")) and "index" not in doc.lower():
+            main = [doc]   # l'élément désigne déjà son document principal (ex. un S-1 retrouvé par la recherche plein texte)
+        else:
+            main = [n for n in names if n not in ex99 and not re.search(r"ex[-_]?\d|exhibit|exfiling", n, re.I)]
+            main.sort(key=lambda n: 0 if re.search(r"8k|8-k|fwp|424b|s-?1|f-?1|sc ?to", n, re.I) else 1)
         for n in (ex99[:2] + main[:1]) or names[:1]:
             html, _ = get(f"{base}/{n}", ttl_s=None)
             parts.append((n, _text_of(html)))
@@ -484,9 +488,22 @@ def _norm(s):
 
 
 def _num(raw):
-    r = raw.strip().replace("$", "").replace("%", "").replace("€", "").replace(" ", "")
+    r0 = raw.strip()
+    neg = bool(re.fullmatch(r"\$?\s*\(.*\)\s*\S*", r0)) or r0.startswith("-") or r0.startswith("−")   # (104,039) : convention comptable d'un montant négatif
+    r = re.sub(r"[^\d,.]", "", r0.replace("\u202f", "").replace("\xa0", ""))                      # « 13,086,672,593 shares », « $ 70.00 »
+    if not r:
+        return None
+    v = _num_core(r)
+    return -v if (v is not None and neg) else v
+
+
+def _num_core(r):
     if re.fullmatch(r"-?\d{1,3}(,\d{3})+(\.\d+)?", r):
         r = r.replace(",", "")
+    elif re.fullmatch(r"-?\d{1,3}(\.\d{3}){2,}(,\d+)?|-?\d{1,3}(\.\d{3})+,\d+", r):   # 1.250,5 ou 7.427.991 (mais 5.200 reste 5,2)
+        r = r.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"-?\d+,\d{1,2}|-?\d+,\d{4,}", r):          # virgule décimale : 69,3 ; 81,16 (trois chiffres après la virgule : séparateur de milliers)
+        r = r.replace(",", ".")
     try:
         return float(r)
     except ValueError:
@@ -505,7 +522,8 @@ def verify_figures(figs, text):
         n = _num(raw)
         v = float(f["value"])
         # la valeur peut être exprimée dans l'échelle de l'unité : « $3,995,715,000 » noté 3 995,715 M$ ou 3,995715 Md$
-        same = n is not None and any(abs(n - v * k) <= 1e-9 * max(1, abs(n)) for k in (1, SCALE.get(f["unit"], 1)))
+        # même nombre, signe compris ou non (une « perte nette » s'écrit (104,039) dans les comptes et 104 039 M$ dans le libellé)
+        same = n is not None and any(abs(abs(n) - abs(v) * k) <= 1e-9 * max(1, abs(n)) for k in (1, SCALE.get(f["unit"], 1)))
         ok = bool(q) and len(q) >= 12 and q in nt and raw.lower() in q and same
         out.append({**f, "id": f"fig{i}", "verified": ok})
     return out
@@ -521,6 +539,10 @@ def _unsourced_numbers(card, figs):
         if f["verified"]:  # un montant peut s'écrire en M$ ou en Md$ dans le texte
             ok |= {round(f["value"] * k, 6) for k in ((1, 1e-3, 1e3) if f.get("unit") in SCALE else (1,))}
             ok |= {abs(o) for o in list(ok)}      # une baisse calculée (−29,1 %) s'écrit « un recul d'environ 29 % »
+            if f.get("unit") == "%" and abs(f["value"]) < 10:      # un écart de taux de 0,12 point s'écrit aussi « 12 pb »
+                ok |= {round(abs(f["value"]) * 100, 6)}
+            if f.get("unit") == "pb":
+                ok |= {round(abs(f["value"]) / 100, 6)}
     text = " ".join([card["headline"], card["dek"], *[p["text"] for p in card["points"]], card.get("caveat", "")])
     bad = []
     for m in DIGITS.finditer(text):
@@ -557,6 +579,40 @@ def _sources(item, extra) -> list[dict]:
     return srcs
 
 
+LONG_KEYS = ["the offering", "price range", "initial public offering price", "concurrent private placement", "use of proceeds", "net proceeds",
+             "summary consolidated financial", "selected financial", "total revenue", "net loss", "net income", "operating loss", "free cash flow",
+             "capitalization", "dilution", "shares outstanding", "outstanding after this offering", "consideration", "per share in cash",
+             "purchase price", "merger agreement", "termination fee", "financing", "guidance", "outlook", "run-rate revenue was", "revenue was",
+             "to be outstanding after this offering", "backlog", "voting power", "detient", "détient", "seuil"]
+
+
+def long_excerpt(text: str, budget: int) -> str:
+    """Extrait d'un document long : son début (page de garde, résumé), puis les passages les plus denses en notions financières
+    clés et en chiffres, dans l'ordre du document."""
+    head_n = budget // 4
+    low = text.lower()
+    cands = {}
+    for k in LONG_KEYS:
+        for m in re.finditer(re.escape(k), low):
+            a = max(head_n, (m.start() - 500) // 500 * 500)
+            cands.setdefault(a, set()).add(k)
+    scored = []
+    for a, ks in cands.items():
+        seg = text[a:a + 2200]
+        digits = len(re.findall(r"\d[\d,.]*", seg))
+        scored.append((len(ks) * 3 + min(digits, 40) / 10, a))
+    scored.sort(reverse=True)
+    picked, used = [], head_n
+    for _, a in scored:
+        if used + 2200 > budget:
+            break
+        if any(abs(a - b) < 2200 for b in picked):
+            continue
+        picked.append(a)
+        used += 2200
+    return "\n".join([text[:head_n]] + ["[…] " + text[a:a + 2200] for a in sorted(picked)])
+
+
 def verify_figures_multi(figs, srcs):
     """Chaque chiffre est vérifié dans la source qu'il cite ; sa nature suit celle de la source (vérifié, ou rapporté par un titre de référence).
     Une source secondaire ne fonde jamais un chiffre."""
@@ -580,8 +636,11 @@ def analyse(item, extra=None, statut=None, story=None) -> dict:
     srcs = _sources(item, extra)
     statut = statut or ("confirmé" if any(x["role"] == "primaire" for x in srcs) else "rapporté")
     room = {"primaire": 50_000, "presse": 10_000, "importe": 40_000, "donnees": 8_000}
+    for x in srcs:   # document très long (prospectus, rapport annuel) : début et passages financiers clés, pas une troncature aveugle
+        if x["role"] == "primaire" and len(x.get("text") or "") > room["primaire"]:
+            x["text_extrait"] = long_excerpt(x["text"], room["primaire"])
     excerpt = "\n\n".join(f'<source n="{i}" role="{x["role"]}" niveau="{x.get("niveau")}" titre_source="{x.get("publisher")}" date="{x.get("published_at")}"'
-                           f'{(" lecture=" + chr(34) + x["lu"] + chr(34)) if x.get("lu") else ""}>\n{(x.get("text") or "")[:room[x["role"]]]}\n</source>'
+                           f'{(" lecture=" + chr(34) + x["lu"] + chr(34)) if x.get("lu") else ""}>\n{(x.get("text_extrait") or x.get("text") or "")[:room[x["role"]]]}\n</source>'
                            for i, x in enumerate(srcs))
     src = {"id": srcs[0]["id"], "text": "\n\n".join(x.get("text") or "" for x in srcs)}
     recent = db.q("SELECT id, title, category, zone FROM events WHERE status='published' AND id != ? AND published_at >= datetime('now','-10 days') "
@@ -683,9 +742,16 @@ def analyse(item, extra=None, statut=None, story=None) -> dict:
                          "rejected_figures": len(figs) - len(kept) + len(refused_calcs)})
     db.x("UPDATE items SET status=?, event_id=? WHERE id=?", (status if status in ("published", "flat") else "held", ev_id, item["id"]))
     # les détections presse rattachées deviennent des sources secondaires
+    from veille import web as _web
     for p in db.q("SELECT url, title, publisher, published_at FROM items WHERE status='corroborates' AND event_id=?", (item["id"],)):
+        tier, name = _web.tier_of_item(p)
+        if tier == "secondaire":   # blogs et agrégateurs : détection seulement, jamais une source affichée
+            continue
         ev = db.loads(db.q("SELECT sources FROM events WHERE id=?", (ev_id,))[0], "sources")
-        ev["sources"].append({**p, "role": "presse"})
+        if any(x.get("url") == p["url"] for x in ev["sources"]):
+            continue
+        ev["sources"].append({**p, "publisher": name if "news.google.com" in p["url"] else p["publisher"], "role": "presse", "niveau": tier,
+                              "lu": "titre seulement (via un agrégateur)" if "news.google.com" in p["url"] else None})
         db.x("UPDATE events SET sources=? WHERE id=?", (json.dumps(ev["sources"], ensure_ascii=False), ev_id))
     return {"event": ev_id, "status": status, "cost": r["cost"], "figures": f"{len(kept)}/{len(figs)}", "mechanism": mech["type"] if mech else why}
 

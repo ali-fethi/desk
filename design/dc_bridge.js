@@ -15,7 +15,9 @@ const deskWhen = iso => { if (!iso) return ""; const d = new Date(iso), h = (Dat
   if (h < 1) return "il y a " + Math.max(1, Math.round(h * 60)) + " min"; if (h < 24) return "il y a " + Math.round(h) + " h";
   return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }); };
 const deskDec = raw => { const m = String(raw || "").replace(/,(?=\d{3})/g, "").match(/[.,](\d+)/); return m ? Math.min(m[1].length, 3) : 0; };
-const deskFig = f => deskU(f.value, f.unit, f.calc ? (Math.abs(f.value) >= 100 ? 0 : 2) : (f.raw ? deskDec(f.raw) : (Math.abs(f.value) >= 100 ? 0 : 2)));
+const deskFig = f => deskU(f.value, f.unit, f.unit === "pb" ? 0 : f.calc ? (Math.abs(f.value) >= 100 ? 0 : 2) : (f.raw ? deskDec(f.raw) : (Math.abs(f.value) >= 100 ? 0 : 2)));
+// deux premières phrases : l'essentiel d'un récit, pour une liste
+const deskLead = s => { const m = String(s || "").match(/^(.+?[.!?])\s+(.+?[.!?])(\s|$)/); return m ? m[1] + " " + m[2] : String(s || ""); };
 // les renvois aux faits disparaissent ; les citations de cours [cours: …] restent
 const deskPlain = s => String(s || "").replace(/\s*\[(?!cours:)[^\]]{1,160}\]/g, "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/^#+\s*/gm, "").replace(/^\s*[-*]\s+/gm, "• ");
 const deskJ = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + " : " + r.status); return r.json(); });

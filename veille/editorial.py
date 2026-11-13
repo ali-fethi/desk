@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from datetime import datetime, timedelta
@@ -136,7 +137,48 @@ def _primary_in_db(g):
     cik = analyse._match_company(g["company"])
     if cik:
         rows = db.q("SELECT * FROM items WHERE source='edgar' AND cik=? AND published_at BETWEEN ? AND ? ORDER BY published_at DESC", (cik, lo, hi))
-        return rows[0] if rows else analyse._edgar_recent(cik, t0)
+        r = rows[0] if rows else analyse._edgar_recent(cik, t0)
+        if r:
+            return r
+    return _edgar_fts(g["company"], max(i["published_at"] for i in g["items"]))
+
+
+EDGAR_FORMS = "8-K,6-K,S-1,S-1/A,F-1,F-1/A,424B4,424B1,SC TO-T,SC TO-T/A,SC 14D9,DEFM14A,425,SC 13D"
+
+
+def _edgar_fts(company: str, when: str, days: int = 21):
+    """Dépôt SEC de l'acteur, par la recherche plein texte d'EDGAR : pour toute société qui dépose à la SEC, même hors de la liste suivie
+    (ex. un document d'enregistrement d'introduction en Bourse). Renvoie un élément au format de la veille, ou None."""
+    from urllib.parse import quote
+    from veille.fetch import get
+    name = (company or "").strip()
+    if len(name) < 3:
+        return None
+    t0 = datetime.fromisoformat(when.replace("Z", "+00:00"))
+    url = (f"https://efts.sec.gov/LATEST/search-index?q=%22{quote(name)}%22&forms={quote(EDGAR_FORMS)}&dateRange=custom"
+           f"&startdt={(t0 - timedelta(days=days)).date()}&enddt={(t0 + timedelta(days=1)).date()}")
+    try:
+        hits = json.loads(get(url, ttl_s=3600, category="veille")[0]).get("hits", {}).get("hits", [])
+    except Exception:
+        return None
+    key = analyse._company_key(name)
+    for h in sorted(hits, key=lambda h: h["_source"].get("file_date", ""), reverse=True):
+        src = h["_source"]
+        names = " ".join(src.get("display_names") or [])
+        if key and f" {key} " not in f" {analyse._company_key(names)} ":
+            continue
+        acc, fname = h["_id"].split(":", 1)
+        cik = str(int((src.get("ciks") or ["0"])[0]))
+        if fname.lower().startswith(("ex", "exhibit")) and src.get("form") not in ("8-K", "6-K"):
+            continue   # le document principal, pas une annexe
+        base = f"https://www.sec.gov/Archives/edgar/data/{cik}/{acc.replace('-', '')}"
+        row = {"id": hashlib.sha1(f"edgar|{base}".encode()).hexdigest()[:16], "source": "edgar", "publisher": "SEC EDGAR", "kind": "filing",
+               "url": f"{base}/{fname}", "title": f"{names} : {src.get('form')} du {src.get('file_date')}", "summary": "",
+               "published_at": f"{src.get('file_date')}T21:00:00Z", "cik": cik.zfill(10), "company": name, "form": src.get("form"), "items": "",
+               "status": "filtered", "reason": "source primaire retrouvée par la recherche plein texte d'EDGAR", "fetched_at": db.now()}
+        if not db.q("SELECT 1 FROM items WHERE id=?", (row["id"],)):
+            db.upsert("items", row)
+        return db.q("SELECT * FROM items WHERE id=?", (row["id"],))[0]
     return None
 
 
@@ -304,4 +346,8 @@ def publish(g, lead_id: str | None = None) -> dict:
             raise
         except Exception as e:
             r["memoire"] = {"error": f"{type(e).__name__}: {str(e)[:160]}"}
+    if r.get("status") in ("published", "held"):   # le rédacteur en chef compose la page (ou, à défaut, une page simple)
+        from veille import redaction
+        pg = redaction.ensure_page(r["event"])
+        r["page"] = "simple" if pg.get("simple") else pg.get("profondeur")
     return {"histoire": g["histoire"], "domaine": g["domaine"], "score": g["score"], "statut": v["statut"], **r}

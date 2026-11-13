@@ -122,7 +122,7 @@
       go: () => this.openCase("oracle"), status: "5 parties", statusFg: "#A89A8E" };
     const lead = DK.events[0] && DK.events[0].id;
     return [oracle, ...DK.events.filter(e => e.id !== lead).slice(0, 9).map(e => ({ theme: e.category + (e.zone ? ", " + e.zone : ""), date: deskWhen(e.source_published_at),
-      title: e.title, dek: e.dek, spark: false, go: () => { location.hash = "#/e/" + e.id; }, status: e.publisher || "", statusFg: "#A89A8E" }))];
+      title: e.title, dek: e.dek, spark: false, go: () => { location.href = "/#/e/" + e.id; }, status: e.publisher || "", statusFg: "#A89A8E" }))];
   }
   deskVals() {
     const s = this.state, DK = s.desk || { tape: [], events: [] }, L = DK.lead, Le = DK.events[0];
@@ -133,15 +133,19 @@
       showLearning: false, showBack: s.view !== "home",
       homeHasThreads: (DK.threads || []).length > 0,
       homeThreads: (DK.threads || []).map(t => ({ theme: "Histoire suivie" + (t.domain ? ", " + t.domain : ""), date: deskWhen(t.updated_at),
-        title: t.title, dek: t.last ? t.last.change : t.comprehension, spark: false, go: () => { location.hash = "#/h/" + t.id; },
+        title: t.title, dek: deskLead(t.comprehension), spark: false, go: () => { location.href = "/#/h/" + t.id; },
         status: t.n + (t.n > 1 ? " épisodes" : " épisode"), statusFg: "#A89A8E" })),
       leadChip: Le ? "À la une" : "Dossier en cours", leadTheme: Le ? Le.category + (Le.zone ? ", " + Le.zone : "") : CASES.oracle.theme,
       leadDate: Le ? deskWhen(Le.source_published_at) : CASES.oracle.date, leadTitle: Le ? Le.title : CASES.oracle.title,
-      leadDek: Le ? Le.dek : "", openLead: () => { if (Le) location.hash = "#/e/" + Le.id; else this.openCase("oracle"); },
+      leadDek: Le ? Le.dek : "", openLead: () => { if (Le) location.href = "/#/e/" + Le.id; else this.openCase("oracle"); },
       resumeLabel: Le ? "Ouvrir l'analyse ↗" : "Ouvrir le dossier ↗",
       leadIsOracle: !Le, leadNotOracle: !!Le,
-      leadFigs: figs.slice(0, 3).map(f => ({ label: f.label, value: deskFig(f), title: "« " + f.quote + " »", color: f.value < 0 ? "#C2361D" : "#D9561C" })),
-      leadParts: L ? L.card.points.map((p, i) => deskRow(i, p.text, p.title, () => { location.hash = "#/e/" + L.id; }, false)) : this.renderPartsOracle(),
+      // la une reprend la page composée par le rédacteur en chef : ses chiffres clés et ses blocs, jamais la carte brute de l'analyste
+      leadFigs: (L && L.page ? (L.page.chiffres_cles || []).map(i => L.page.figures[i]).filter(Boolean) : figs).slice(0, 3)
+        .map(f => ({ label: deskShort(f.label), value: deskFig(f), title: f.label, color: f.value < 0 ? "#C2361D" : "#D9561C" })),
+      leadParts: L && L.page ? L.page.blocs.slice(0, 4).map((b, i) => deskRow(i, b.titre, { lecture: "lecture", concept: "notion", acteurs: "acteurs", inconnues: "ce qui manque", visuel: "à manipuler", texte: "analyse" }[b.type] || "",
+          () => { location.href = "/#/e/" + L.id; }, false))
+        : L ? L.card.points.map((p, i) => deskRow(i, p.text, p.title, () => { location.href = "/#/e/" + L.id; }, false)) : this.renderPartsOracle(),
       // textes des dessins SVG d'origine : passés en liste pour être rendus en texte nu (pas de <span> dans un SVG)
       gapText: ["Trou : " + deskU(-deskV("c_o_fcf_fy26"), "Md$", 2)], worstText: ["Pire trimestre : " + deskFr(worst.o - worst.c, 2)],
       cfoBubble: [deskFr(deskV("o_cfo_fy26"), 2)], capexBubble: ["Capex " + deskU(deskV("o_capex_fy26"), "Md$", 2) + " dépensés"],
@@ -206,7 +210,7 @@
       evHasMech: !!e.mechanism, evMechSrc: e.mechanism ? "/?embed=1#/embed/mech/" + e.id : "", evMechH: this.state.evMechH || "320px",
       evHasCaveat: !!e.card.caveat, evCaveat: e.card.caveat || "",
       evLinks: (e.links || []).map(l => { const o = ((this.state.desk || {}).events || []).find(x => x.id === l.event_id) || {};
-        return { theme: o.category || "Lien avec le fil", date: o.source_published_at ? deskWhen(o.source_published_at) : "dans le fil", title: l.title, dek: l.why, spark: false, go: () => { location.hash = "#/e/" + l.event_id; }, status: o.publisher || "", statusFg: "#A89A8E" }; }),
+        return { theme: o.category || "Lien avec le fil", date: o.source_published_at ? deskWhen(o.source_published_at) : "dans le fil", title: l.title, dek: l.why, spark: false, go: () => { location.href = "/#/e/" + l.event_id; }, status: o.publisher || "", statusFg: "#A89A8E" }; }),
       evHasLinks: (e.links || []).length > 0,
     };
   }
@@ -225,7 +229,7 @@
     return { stShow: true, stLabel: "Son histoire : " + H.thread.title, stMark: (ouverture ? "ouverte ici" : "épisode") + (E.tournant ? ", un tournant" : "") + (H.episodes_apres ? ", " + H.episodes_apres + " épisode" + (H.episodes_apres > 1 ? "s" : "") + " depuis" : ""),
       stH2: ouverture ? "Une histoire s'ouvre" : E.change, stLede: ouverture ? E.comprehension : E.pourquoi, stBlocks: blocks,
       stHasMech: H.thread.n > 1, thMechH: this.state.thMechH || "320px", stMechSrc: "/?embed=1#/embed/mech/" + H.thread.id + "/thread",
-      stActions: [{ label: "Ouvrir l'histoire", go: () => { location.hash = "#/h/" + H.thread.id; }, ...DESK_PILL }],
+      stActions: [{ label: "Ouvrir l'histoire", go: () => { location.href = "/#/h/" + H.thread.id; }, ...DESK_PILL }],
       stHasAlert: !!E.alerte, stAlert: E.alerte ? "Mémoire : " + E.alerte + " (non vérifiés)." : "" };
   }
   deskThreadVals() {
@@ -248,10 +252,10 @@
       thCount: t.entries.length + (t.entries.length > 1 ? " épisodes" : " épisode"),
       thEpisodes: t.entries.slice().reverse().map(x => ({ theme: (x.kind === "revision" ? "Révision" : x.kind === "ouverture" ? "Ouverture" : x.tournant ? "Tournant" : "Épisode") + (x.event_status === "private" ? ", article importé" : ""),
         date: day(x.at), title: x.kind === "revision" ? "Le Desk révise sa lecture" : (x.event_title || ""), dek: x.kind === "ouverture" ? x.pourquoi : x.change, spark: false,
-        go: () => { if (x.event_id) location.hash = "#/e/" + x.event_id; }, status: x.event_statut === "rapporté" ? "information rapportée" : "", statusFg: "#A89A8E" })),
+        go: () => { if (x.event_id) location.href = "/#/e/" + x.event_id; }, status: x.event_statut === "rapporté" ? "information rapportée" : "", statusFg: "#A89A8E" })),
       thHasLinks: (t.links || []).length > 0,
       thLinks: (t.links || []).map(l => ({ theme: "Histoire liée", date: day(l.at), title: l.title || "", dek: l.mecanisme + (l.pourquoi ? " " + l.pourquoi : ""), spark: false,
-        go: () => { location.hash = "#/h/" + l.thread_id; }, status: "", statusFg: "#A89A8E" })) };
+        go: () => { location.href = "/#/h/" + l.thread_id; }, status: "", statusFg: "#A89A8E" })) };
   }
   deskInvVals() {
     const s = this.state, e = s.ev, inv = s.inv;
@@ -301,14 +305,14 @@
       caseDek: r.saved.length ? "Les événements que tu as sauvegardés, tes notes, et ce que tu as demandé au professeur." : "Rien de sauvegardé pour l'instant. Sur un événement : « Sauvegarder », ou écris dans « Ce que je retiens ».",
       resCount: r.saved.length + " sauvegardée" + (r.saved.length > 1 ? "s" : ""),
       resSaved: r.saved.map(x => ({ theme: x.category || "", date: "sauvegardé " + deskWhen(x.at), title: x.title || "", dek: x.note || "", spark: false,
-        go: () => { location.hash = "#/e/" + x.event_id; }, status: "", statusFg: "#A89A8E" })),
-      resQuestions: (r.memory.questions || []).slice(0, 12).map((q, i) => deskRow(i, q.question, deskWhen(q.at), () => { if (q.event_id) location.hash = "#/e/" + q.event_id; }, false)),
-      resViewed: (r.memory.viewed || []).slice(0, 12).map((v, i) => deskRow(i, v.title, deskWhen(v.at), () => { location.hash = "#/e/" + v.event_id; }, false)),
+        go: () => { location.href = "/#/e/" + x.event_id; }, status: "", statusFg: "#A89A8E" })),
+      resQuestions: (r.memory.questions || []).slice(0, 12).map((q, i) => deskRow(i, q.question, deskWhen(q.at), () => { if (q.event_id) location.href = "/#/e/" + q.event_id; }, false)),
+      resViewed: (r.memory.viewed || []).slice(0, 12).map((v, i) => deskRow(i, v.title, deskWhen(v.at), () => { location.href = "/#/e/" + v.event_id; }, false)),
       impText: this.state.impText || "", impStatus: this.state.impStatus || "", setImpText: e => this.setImpText(e),
       impActions: [{ label: "Analyser l'article", go: () => this.deskImport(), ...((this.state.impText || "").length > 300 ? DESK_PILL_ON : DESK_PILL) }],
       resHasImports: (this.state.imports || []).length > 0,
       resImports: (this.state.imports || []).map((x, i) => deskRow(i, x.title + (x.publisher ? " (" + x.publisher.replace(" (article importé)", "") + ")" : ""),
         { "import-en-cours": "analyse en cours", "import-fait": "analysé", "import-echec": "échec : " + (x.reason || "").slice(0, 80), "import-conserve": "conservé sans analyse" }[x.status] || x.status,
-        () => { if (x.event_id) location.hash = "#/e/" + x.event_id; }, x.status === "import-en-cours")),
+        () => { if (x.event_id) location.href = "/#/e/" + x.event_id; }, x.status === "import-en-cours")),
     };
   }

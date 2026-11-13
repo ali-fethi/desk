@@ -164,6 +164,11 @@ def attach(event_id: str) -> dict:
             db.upsert("thread_links", {"id": f"lk_{a}_{b}", "a": a, "b": b, "pourquoi": l["pourquoi"], "mecanisme": l["mecanisme"], "at": at, "event_id": event_id})
     db.upsert("thread_seen", {"event_id": event_id, "decision": decision, "thread_id": tid, "raison": d["raison"], "at": db.now(), "cost_usd": r["cost"]},
               key="event_id")
+    if tid:   # la page de l'histoire suit : un récit, pas un journal
+        try:
+            narrate(tid)
+        except Exception:
+            pass
     return {"event": event_id, "decision": decision, "thread": tid, "raison": d["raison"], "cost": r["cost"]}
 
 
@@ -200,7 +205,7 @@ def thread(tid: str) -> dict | None:
     t = db.q("SELECT * FROM threads WHERE id=?", (tid,))
     if not t:
         return None
-    t = db.loads(t[0], "entities", "hypotheses", "questions", "consequences")
+    t = db.loads(t[0], "entities", "hypotheses", "questions", "consequences", "page")
     t["entries"] = [db.loads(e, "hypotheses", "questions", "consequences") for e in db.q(
         "SELECT e.*, ev.title AS event_title, ev.statut AS event_statut, ev.status AS event_status FROM thread_entries e "
         "LEFT JOIN events ev ON ev.id=e.event_id WHERE e.thread_id=? ORDER BY e.at", (tid,))]
@@ -214,12 +219,17 @@ def thread(tid: str) -> dict | None:
 
 def threads(limit=20) -> list[dict]:
     init()
-    rows = db.q("SELECT id, title, domain, opened_at, updated_at, n, comprehension FROM threads ORDER BY (n > 1) DESC, updated_at DESC LIMIT ?", (limit,))
+    rows = db.q("SELECT id, title, domain, opened_at, updated_at, n, comprehension, page FROM threads ORDER BY updated_at DESC LIMIT ?", (limit * 2,))
     for r in rows:
+        pg = json.loads(r.pop("page") or "null")
+        if pg:   # le récit rédigé fait foi pour l'accueil : où en est la situation, pas l'état interne de la mémoire
+            r["title"], r["comprehension"] = pg.get("titre") or r["title"], pg.get("ou_en_est") or r["comprehension"]
         last = db.q("SELECT e.change, e.tournant, e.event_id, ev.title FROM thread_entries e LEFT JOIN events ev ON ev.id=e.event_id "
-                    "WHERE e.thread_id=? ORDER BY e.at DESC LIMIT 1", (r["id"],))
+                    "WHERE e.thread_id=? AND e.kind != 'revision' ORDER BY e.at DESC LIMIT 1", (r["id"],))   # un épisode, jamais une révision interne
+        r["n"] = db.q("SELECT COUNT(*) n FROM thread_entries WHERE thread_id=? AND kind != 'revision'", (r["id"],))[0]["n"]
         r["last"] = last[0] if last else None
-    return rows
+    rows.sort(key=lambda r: (r["n"] > 1, r["updated_at"]), reverse=True)
+    return rows[:limit]
 
 
 def of_event(event_id: str) -> dict | None:
@@ -322,3 +332,45 @@ def _refresh(tid: str):
     n = db.q("SELECT COUNT(*) n FROM thread_entries WHERE thread_id=?", (tid,))[0]["n"]
     db.x("UPDATE threads SET updated_at=?, comprehension=?, hypotheses=?, questions=?, consequences=?, n=? WHERE id=?",
          (l["at"], l["comprehension"], l["hypotheses"], l["questions"], l["consequences"], n, tid))
+
+
+NARRATE_SYSTEM = """Tu es le rédacteur en chef d'une publication financière. Tu rédiges la page d'une histoire suivie : comment une situation
+évolue. Tu reçois sa compréhension actuelle (déjà révisée : elle fait foi), ses hypothèses, et ses épisodes dans l'ordre (chaque événement,
+tel que sa page le présente). Rédige :
+- « titre » : le nom de l'histoire, court, neutre ;
+- « ou_en_est » : deux à quatre phrases de récit, claires, qui disent où en est la situation et ce qui la rend importante. Pas de liste,
+  pas de « établi / non établi », pas de numérotation : un texte de journal, qui distingue sobrement ce qui est sûr de ce qui reste ouvert ;
+- « episodes » : pour chaque épisode (même identifiant d'événement), une ou deux phrases sur ce qui a changé ce jour-là, dans les faits
+  connus à cette date, sans reprendre une lecture que la compréhension actuelle ne soutient plus ;
+- « hypotheses » : reformulées clairement, avec leur statut (ouverte, confirmée, affaiblie, invalidée) et, si elle a bougé, pourquoi ;
+- « a_suivre » : deux à quatre éléments concrets à surveiller (une publication, une décision, une donnée).
+Jamais d'allusion aux corrections ou révisions du Desk, ni à la façon dont une source a été lue (titre, chapeau, extrait, flux) :
+dis seulement qui affirme quoi. Aucun chiffre absent des éléments fournis. Français, phrases courtes.
+""" + LIMITES
+
+
+def narrate(tid: str) -> dict:
+    """Page d'une histoire, rédigée comme un récit de son évolution, stockée dans threads.page."""
+    t = thread(tid)
+    eps = []
+    for e in t["entries"]:
+        if e["kind"] == "revision" or not e.get("event_id"):
+            continue
+        ev = db.q("SELECT page, card FROM events WHERE id=?", (e["event_id"],))
+        pg = json.loads(ev[0]["page"]) if ev and ev[0]["page"] else None
+        c = json.loads(ev[0]["card"]) if ev else {}
+        eps.append({"event_id": e["event_id"], "date": e["at"][:10], "titre": (pg or {}).get("titre") or c.get("headline"),
+                    "chapeau": (pg or {}).get("chapeau") or c.get("dek"), "statut": (pg or {}).get("statut"), "lecture_d_alors": e["change"]})
+    s_, a_ = {"type": "string"}, lambda x: {"type": "array", "items": x}
+    o = lambda props, req: {"type": "object", "properties": props, "required": req, "additionalProperties": False}
+    schema = o({"titre": s_, "ou_en_est": s_, "episodes": a_(o({"event_id": s_, "ce_qui_change": s_}, ["event_id", "ce_qui_change"])),
+                "hypotheses": a_(o({"texte": s_, "statut": {"type": "string", "enum": STATUTS}, "pourquoi": s_}, ["texte", "statut", "pourquoi"])),
+                "a_suivre": a_(s_)}, ["titre", "ou_en_est", "episodes", "hypotheses", "a_suivre"])
+    user = json.dumps({"comprehension_actuelle": t["comprehension"], "hypotheses": t["hypotheses"], "questions": t["questions"], "episodes": eps}, ensure_ascii=False)
+    r = call(ANALYSIS_MODEL, NARRATE_SYSTEM, user, max_tokens=8000, purpose="veille-analyse", ref=tid + ":recit", schema=schema, effort="medium")
+    d = r["data"]
+    known = {e["event_id"] for e in eps}
+    d["episodes"] = [x for x in d["episodes"] if x["event_id"] in known]
+    d["at"] = db.now()
+    db.x("UPDATE threads SET page=?, title=COALESCE(NULLIF(?, ''), title) WHERE id=?", (json.dumps(d, ensure_ascii=False), d["titre"].strip()[:140], tid))
+    return {**d, "cost": r["cost"]}

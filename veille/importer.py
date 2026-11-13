@@ -108,6 +108,8 @@ def analyse_import(iid: str) -> dict:
         pass
     statut = "confirmé" if any(x["role"] == "primaire" for x in extra) else "rapporté"
     r = analyse.analyse(it, extra=extra, statut=statut, story={"histoire": m["histoire"], "domaine": m["domaine"]})
+    from veille import redaction
+    redaction.ensure_page(r["event"])
     db.x("UPDATE events SET status='private', published_at=? WHERE id=?", (db.now(), r["event"]))   # jamais dans le fil
     try:
         r["memoire"] = histoires.attach(r["event"])

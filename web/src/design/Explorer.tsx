@@ -29,22 +29,30 @@ function delta(a: number, b: number, unit: string) {
   return { txt: `${sg((b / a - 1) * 100, 1)} %`, formula: `(${fr(b)} ÷ ${fr(a)} − 1) × 100 = ${sg((b / a - 1) * 100, 1)} %` }
 }
 
-export function Explorer({ series: initial, eventDate, onHeight, compact = false }: { series: string[]; eventDate: string; onHeight?: (h: number) => void; compact?: boolean }) {
+type Ann = { date: string; texte: string }
+export function Explorer({ series: initial, eventDate, onHeight, compact = false, before, after, annotations = [], measure, onState }: {
+  series: string[]; eventDate: string; onHeight?: (h: number) => void; compact?: boolean
+  before?: number; after?: number; annotations?: Ann[]; measure?: string[] | null; onState?: (s: any) => void
+}) {
+  // la période choisie par le rédacteur (« avant », « après ») devient la fenêtre « autour de l'événement »
+  const custom = before ? { key: 'ev', label: "Autour de l'événement", before, after: after ?? 7 } : null
   const [win, setWin] = useState('ev')
   const [ids, setIds] = useState<string[]>(initial)
   const [data, setData] = useState<Record<string, S>>({})
   const [cat, setCat] = useState<Cat[]>([])
   const [err, setErr] = useState('')
   const [hx, setHx] = useState<number | null>(null)
-  const [marks, setMarks] = useState<string[]>([])
+  const [marks, setMarks] = useState<string[]>(measure && measure.length === 2 ? [...measure].sort() : [])
   const [spread, setSpread] = useState(false)
   const [overlay, setOverlay] = useState(false)   // par défaut, un panneau par série : chaque échelle rend lisible la période
   const rootRef = useRef<HTMLDivElement>(null)
   const [W, setW] = useState(0)
-  const w = WINDOWS.find(x => x.key === win)!
+  const W_ = custom ? [custom, ...WINDOWS.slice(1)] : WINDOWS
+  const w = W_.find(x => x.key === win)!
   const start = addDays(eventDate, -w.before), end = [addDays(eventDate, w.after), today()].sort()[0]
 
   useEffect(() => { get<Cat[]>('/api/live/catalog').then(setCat).catch(() => {}) }, [])
+  useEffect(() => { onState?.({ periode: w.label, du: start, au: end, series: ids, mesure: marks.length === 2 ? { du: marks[0], au: marks[1] } : null, ecart_10a_2a: spread }) }, [win, ids.join(), marks.join(), spread])
   useEffect(() => {
     setErr('')
     Promise.all(ids.map(id => get<S>(`/api/live/series/${encodeURIComponent(id)}`, { start, end }).then(r => [id, r] as [string, S])))
@@ -73,7 +81,9 @@ export function Explorer({ series: initial, eventDate, onHeight, compact = false
     return Object.entries(g)
   }, [all.map(s => s.id + s.observations.length).join(), overlay])
 
-  const H = overlay ? (compact ? 200 : 260) : (compact ? 132 : 170), m = { l: 52, r: 16, t: 18, b: 22 }
+  const annIn = annotations.filter(a => a.date >= start && a.date <= end && a.date !== eventDate.slice(0, 10))
+  const top = 18 + annIn.length * 13          // une ligne d'étiquette par annotation, au-dessus du premier panneau
+  const H = (overlay ? (compact ? 200 : 260) : (compact ? 132 : 170)) + top - 18, m = { l: 52, r: 16, t: top, b: 22 }
   const pw = Math.max(120, W - m.l - m.r), ph = H - m.t - m.b
   const t0 = Date.parse(start), t1 = Date.parse(end)
   const X = (d: string) => m.l + ((Date.parse(d) - t0) / Math.max(1, t1 - t0)) * pw
@@ -90,7 +100,7 @@ export function Explorer({ series: initial, eventDate, onHeight, compact = false
   return (
     <div ref={rootRef} className="dx">
       <div className="dx-bar">
-        <div className="dx-seg" role="group" aria-label="Période">{WINDOWS.map(x => <button key={x.key} className={win === x.key ? 'on' : ''} aria-pressed={win === x.key} onClick={() => { setWin(x.key); setMarks([]) }}>{x.label}</button>)}</div>
+        <div className="dx-seg" role="group" aria-label="Période">{W_.map(x => <button key={x.key} className={win === x.key ? 'on' : ''} aria-pressed={win === x.key} onClick={() => { setWin(x.key); setMarks([]) }}>{x.label}</button>)}</div>
         <div className="dx-chips">
           {ids.map((id, i) => <button key={id} className="dx-chip" onClick={() => setIds(ids.filter(x => x !== id))} title="Retirer cette série"><i style={{ background: COLORS[i % COLORS.length] }} />{data[id]?.label || id} <span aria-hidden>×</span></button>)}
           <select className="dx-add" value="" onChange={e => { if (e.target.value) setIds([...ids, e.target.value]) }} aria-label="Ajouter une série">
@@ -120,6 +130,10 @@ export function Explorer({ series: initial, eventDate, onHeight, compact = false
               {xt.map(d => <text key={d} x={X(d)} y={H - 6} textAnchor="middle" className="dx-tick">{day(d)}</text>)}
               {ev >= start && ev <= end && <g><rect x={X(ev)} y={m.t} width={Math.max(0, m.l + pw - X(ev))} height={ph} className="dx-after" />
                 <line x1={X(ev)} x2={X(ev)} y1={m.t} y2={m.t + ph} className="dx-event" /><text x={X(ev) > m.l + pw * 0.75 ? X(ev) - 5 : X(ev) + 5} y={m.t - 4} textAnchor={X(ev) > m.l + pw * 0.75 ? 'end' : 'start'} className="dx-evlab">l'événement, {day(ev)}</text></g>}
+              {annIn.map((a, i) => <g key={a.date + i}>
+                <line x1={X(a.date)} x2={X(a.date)} y1={ss === groups[0][1] ? 6 + i * 13 : m.t} y2={m.t + ph} className="dx-ann" />
+                {ss === groups[0][1] && <text x={X(a.date) > m.l + pw * 0.6 ? X(a.date) - 4 : X(a.date) + 4} y={14 + i * 13} textAnchor={X(a.date) > m.l + pw * 0.6 ? 'end' : 'start'} className="dx-annlab">{a.texte}</text>}
+              </g>)}
               {marks.map(d => <line key={d} x1={X(d)} x2={X(d)} y1={m.t} y2={m.t + ph} className="dx-mark" />)}
               {ss.map(s => { const i = s.id === 'calc' ? 5 : ids.indexOf(s.id); const o = s.observations.filter(o => o[0] >= start && o[0] <= end)
                 return <path key={s.id} d={o.map((p, j) => `${j ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('')} className="dx-line" style={{ stroke: COLORS[i % COLORS.length] }} strokeDasharray={s.id === 'calc' ? '4 3' : undefined} /> })}

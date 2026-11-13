@@ -205,6 +205,34 @@ Le Desk ne commente plus un document : il mène une enquête. **Événement → 
   - la page d'événement a une section « Explorer les données » (`/embed/explore/:id`) et un bouton « Ouvrir l'atelier » ;
   - l'atelier `/#/atelier/:id` (`Atelier.tsx`) réunit l'explorateur, les chiffres et leur nature, les sources, l'enquête (avec ses retraits) et le professeur, sans question imposée.
 
+### Expérience éditoriale (13 novembre, soir)
+
+- **Rédacteur en chef** (`veille/redaction.py`, colonne `events.page`) :
+  - `compose(event_id)` lit la carte, les chiffres (avec leur nature), les sources (extraits ciblés des documents longs), les données du Desk, l'enquête et l'histoire suivie ;
+  - il produit une page : idée centrale, profondeur (simple ou riche), rubrique et zone, titre, chapeau, statut de confirmation et sa phrase, visuel central, blocs (texte, concept, lecture, acteurs, inconnues, visuel), chiffres clés, pistes ;
+  - garde-fous en code : nouveaux chiffres vérifiés mot pour mot (`verify_figures_multi`), calculs déclarés (`compute`), tout nombre affiché contrôlé (une correction, puis retrait), chapeau et titre jamais vides (repli sur la carte), « confirmé » seulement avec une source primaire, visuels validés par le catalogue ou l'existence des séries ;
+  - une page vérifiée publie un événement retenu pour un nombre non sourcé de la carte ;
+  - `ensure_page` : composition, sinon page simple sans modèle (`simple_page`), jamais de page vide ; effort « medium » en automatique, « high » à la demande d'Ali ;
+  - appelé par `editorial.publish` et par l'import.
+- **Rendu** (`web/src/design/EventPage.tsx`, route `/#/e/:id`) :
+  - en-tête (rubrique, date, statut, attribution), titre, chapeau ;
+  - visuel central et chiffres clés ;
+  - blocs avec « Approfondir » ;
+  - colonne : histoire, sources, pistes, atelier ;
+  - le professeur passe par la barre de question du bandeau d'origine (`desk:ask`), s'ouvre dessous, et reçoit la page lue et ce que le lecteur manipule (`objets_ouverts.ce_que_le_lecteur_manipule`, `read_event.page_lue_par_ali`).
+- **Nouveaux mécanismes** : `controle` (participation et seuils du droit français, part des titres restants nécessaire pour 90 %) et `ipo` (capitalisation implicite, valeur offerte, multiple d'un revenu, selon le prix).
+- **Explorateur** : période, annotations et mesure choisies par le rédacteur ; il remonte son état ; étiquettes d'annotation étagées.
+- **Histoires** :
+  - `histoires.narrate(tid)` (colonne `threads.page`) écrit un récit (où en est la situation, épisodes, hypothèses, à suivre), sans allusion aux révisions ni à la lecture des sources ;
+  - `StoryPage.tsx`, route `/#/h/:id`.
+  - L'accueil reprend le récit et les pages composées. Les liens de l'accueil mènent aux nouvelles pages ; l'ancienne vue d'événement de `/dc/` n'est plus liée.
+- **Sources primaires retrouvées** :
+  - `editorial._edgar_fts` (recherche plein texte EDGAR : S-1, 424B4, 8-K, SC TO…) pour tout acteur qui dépose à la SEC ; le S-1/A d'Anthropic a ainsi été retrouvé ;
+  - `analyse.long_excerpt` lit le début et les passages les plus denses des documents longs ;
+  - lecture du document principal désigné par l'URL.
+- **Lecture des nombres** : virgule décimale française (69,3), mots dans le nombre (« 13,086,672,593 shares »), montants entre parenthèses (pertes) ; les écarts entre deux taux sont en points de base, y compris dans les cartes existantes.
+- **Sources secondaires** : elles ne sont plus jamais jointes aux événements (agrégateurs et blogs restent de la détection).
+
 ### Points ouverts
 
 - **Golfe :** pas de source officielle accessible. Choix à faire par Ali : accès licencié (Argaam, LSEG) ou communiqués diffusés par les fils.

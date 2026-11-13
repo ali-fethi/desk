@@ -54,3 +54,15 @@ Quelques idées essentielles tout de suite ; puis un professeur capable d'aller 
 - **Aucune gamification, aucune notation demandée à Ali.** Pas de bouton « j'ai appris quelque chose », pas de « intéressant / sans intérêt », pas de badges, pas de score de progression. La pertinence se mesure à ce qu'Ali fait réellement : ce qu'il ouvre, ce qu'il sauvegarde, les questions qu'il pose, les enquêtes qu'il demande. Le juge automatique n'est qu'un indice interne.
 - **Budget strict.** 100 $ par mois pour tout (veille, enquêtes, professeur, recherche web), réservés avant chaque appel. Les dépenses automatiques ne dépassent jamais 6 % par jour de ce qui restait le matin ; ce qu'Ali déclenche lui-même (une question, une enquête, un article apporté) n'est limité que par le mois. Les deux sont comptés séparément.
 - **Claude Design possède l'interface, le Desk possède les données.** On relie les deux sans réécrire le rendu.
+
+## Ce qui fait une bonne page (tiré des trois pages de référence : Treasuries, Anthropic, Fnac Darty)
+
+Une page est conçue comme un tout par le rédacteur en chef (`veille/redaction.py`), à partir de ce que produisent les moteurs ; rien de brut n'est affiché.
+
+1. **Une idée centrale, qui n'est pas le fait.** Treasuries : « une semaine difficile surtout pour le 2 ans, compatible avec une révision de la trajectoire de la Fed sans la démontrer ». Anthropic : « une demande rapportée ne dit pas la valeur ; le prix décide d'une capitalisation de l'ordre de mille milliards ». Fnac Darty : « EP Group contrôle déjà Fnac Darty sans l'absorber ; l'enjeu des minoritaires est la liquidité ».
+2. **Un visuel central qui démontre cette idée**, choisi selon ce que l'événement permet de comprendre : courbes cadrées sur la semaine, avec la mesure du 3 au 10 novembre déjà posée (+12 pb contre +3 pb) ; valorisation implicite d'une introduction en Bourse, selon le prix ; participation face aux seuils du droit français (50 %, deux tiers, 90 %), et la part des titres restants qu'il faudrait pour franchir le dernier. La légende dit quoi voir ; une phrase dit quoi manipuler et ce qu'on observera.
+3. **Le statut de confirmation, exact.** Confirmé (source primaire), partiellement confirmé (le cadre l'est, l'information phare non : le prospectus d'Anthropic contre la sursouscription rapportée), rapporté.
+4. **Des blocs choisis, pas un gabarit** : une notion expliquée par le cas (prime de terme, retrait obligatoire, juste valeur des convertibles) ; une lecture qui classe chaque affirmation (établi, calculé, rapporté, hypothèse, non démontré) ; les acteurs quand gains et pertes diffèrent ; ce qui empêche de conclure, une fois, avec ce que cela changerait.
+5. **Corps court, profondeur à la demande** (« Approfondir »), professeur qui voit ce que le lecteur regarde et manipule.
+6. **Rien d'interne** : ni révisions, ni contrôles, ni façon dont une source a été lue. Sources, calculs, enquête restent accessibles à côté, et dans l'atelier.
+7. **Chaque nombre vérifié** : relevé mot pour mot dans une source, ou calculé et déclaré ; sinon corrigé, puis retiré. Un événement simple reçoit une page simple.

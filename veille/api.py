@@ -21,6 +21,9 @@ def _event(e, full=False):
     db.loads(e, "card", "figures", "mechanism", "sources", "links")
     out = {k: e[k] for k in ("id", "title", "category", "importance", "status", "source_published_at", "detected_at", "published_at", "company")}
     out["dek"] = (e["card"] or {}).get("dek")
+    pg = json.loads(e["page"]) if isinstance(e.get("page"), str) and e["page"] else None
+    if pg:   # la page composée fait foi pour le fil : même titre, même chapeau, même statut
+        out["title"], out["dek"], out["statut_page"] = pg["titre"], pg["chapeau"], pg["statut"]
     # étiquette d'attribution : celle de l'analyse (qui le dit), sinon le premier titre de presse ou la source primaire réelle
     src = [x for x in (e["sources"] or []) if x.get("role") != "donnees"]
     out["publisher"] = (e["card"] or {}).get("attribution") or (src[0].get("publisher") if src else None)
@@ -79,6 +82,7 @@ def event(eid: str):
     if not rows:
         raise HTTPException(404, "événement inconnu")
     e = _event(rows[0], full=True)
+    e["page"] = json.loads(rows[0]["page"]) if rows[0].get("page") else None   # page composée par le rédacteur en chef
     from veille import histoires
     e["histoire"] = histoires.of_event(eid)
     for s in e["sources"]:

@@ -24,6 +24,9 @@ EVENT_RULES = """
 Cette conversation porte sur un événement financier détecté par la veille, publié récemment (nous sommes le {today}).
 - Commence par l'outil read_event : ses chiffres sont vérifiés (citation exacte retrouvée dans la source). Cite-les par leur id entre crochets.
 - Si le Desk a mené une enquête (« enquete_du_desk »), appuie-toi d'abord sur elle : faits, calculs et hypothèses y sont distingués ; garde ces distinctions.
+- « page_lue_par_ali » est la page qu'il a sous les yeux ; « objets_ouverts.ce_que_le_lecteur_manipule » dit ce qu'il regarde ou manipule
+  (période d'un graphique, mesure entre deux dates, position d'un curseur). Pars de là : réponds sur ce qu'il voit, avec les chiffres
+  de la page. S'il soumet un raisonnement, confronte-le aux données et aux sources, sans complaisance ni leçon.
 - Si l'événement appartient à une histoire suivie (« histoire_suivie »), situe-le dans cette histoire quand c'est utile : ce que l'on savait,
   ce qui change, l'état des hypothèses. Une information « rapportée » reste attribuée à sa source ; un article importé par Ali n'est pas une source primaire.
 - Pour un détail, utilise search_event_source. Les outils historiques (instantanés) ne servent qu'à mettre en perspective, en le disant.
@@ -68,6 +71,21 @@ TOOLS = {
     "save_note": {"description": "Enregistre une note dans la mémoire de l'utilisateur (seulement s'il le demande ou l'accepte).",
                   "input_schema": _schema({"text": {"type": "string"}, "entity": {"type": "string"}}, ["text"])},
 }
+
+
+def _page(row):
+    """La page telle qu'Ali la lit (composée par le rédacteur en chef) : ce qui lui est montré, avec les chiffres et leur nature."""
+    try:
+        pg = json.loads(row.get("page") or "null")
+    except ValueError:
+        return None
+    if not pg:
+        return None
+    return {"titre": pg["titre"], "chapeau": pg["chapeau"], "statut": pg["statut"], "statut_detail": pg["statut_detail"], "idee_centrale": pg["idee_centrale"],
+            "visuel": {k: (pg.get("visuel") or {}).get(k) for k in ("type", "legende", "series", "mechanism")},
+            "blocs": [{"titre": b["titre"], "corps": b["corps"], "items": b.get("items"), "approfondir": b["approfondir"]} for b in pg["blocs"]],
+            "chiffres": [{"id": f["id"], "label": f["label"], "value": f["value"], "unit": f["unit"], "nature": "calcul" if f.get("calc") else f.get("nature") or "verifie"}
+                         for f in pg["figures"]]}
 
 
 def _story(eid):
@@ -208,6 +226,7 @@ class Professor:
                                   "publie_a_la_source": e["source_published_at"]},
                         "enquete_du_desk": enq or "aucune enquête menée sur cet événement (Ali peut la demander : « Approfondir »)",
                         "histoire_suivie": _story(eid),
+                        "page_lue_par_ali": _page(rows[0]),
                         "facts": [{"id": f"{eid}:{f['id']}", "label": f["label"], "value": f["value"], "unit": f["unit"], "period": f.get("period", ""),
                                    "quote": f["quote"], "verification": "citation exacte retrouvée dans la source"} for f in e["figures"]]}
             src = vdb.q("SELECT text FROM sources WHERE id=?", (e["sources"][0]["id"],))

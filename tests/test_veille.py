@@ -186,3 +186,13 @@ def test_spending_triggered_by_ali_is_exempt_from_the_daily_cap_but_not_the_mont
     _spend("professeur", 84.5)
     with budget.by_ali(), pytest.raises(budget.BudgetExceeded, match="mois"):
         llm.reserve("claude-opus-5-5", 20_000, 8000, "professeur", "x")
+
+
+def test_french_decimal_commas_are_read():
+    from veille.analyse import _num
+    assert _num("69,3") == 69.3 and _num("81,16") == 81.16 and _num("1,250") == 1250 and _num("1.250,5") == 1250.5 and _num("4.73") == 4.73
+
+
+def test_numbers_with_words_and_accounting_parentheses():
+    from veille.analyse import _num
+    assert _num("13,086,672,593 shares") == 13086672593 and _num("$ (104,039)") == -104039 and _num("(1,260)") == -1260 and _num("$70.00") == 70

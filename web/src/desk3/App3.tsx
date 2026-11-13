@@ -16,6 +16,8 @@ import { EventPage, Quality, Saved, SourcePage } from '../live/live'
 import { DzHeader, HomeDz } from '../design/Home'
 import { EventDz, SourceDz } from '../design/EventDz'
 import { Atelier } from '../design/Atelier'
+import { StoryPage } from '../design/StoryPage'
+import { EventPage as ComposedEventPage } from '../design/EventPage'
 import { ExploreEmbed } from '../design/ExploreEmbed'
 import { MechEmbed } from '../design/MechEmbed'
 import type { Chapter, Subject } from './types'
@@ -60,6 +62,8 @@ export default function App3({ seg, params }: { seg: string[]; params: URLSearch
   const work = seg[0] === 'w' && subject
   if (seg[0] === 'embed' && seg[1] === 'mech') return <div className="d3 dz dz-embed-root"><MechEmbed id={seg[2]} variant={seg[3] || ''} /></div>
   if (seg[0] === 'embed' && seg[1] === 'explore') return <div className="d3 dz dz-embed-root"><ExploreEmbed id={seg[2]} /></div>
+  if (seg[0] === 'e' && seg[1] && !seg[2] && !params.get('m')) return <div className="d3 dz"><DzHeader home={false} active="e" /><ComposedEventPage id={seg[1]} /></div>
+  if (seg[0] === 'h' && seg[1]) return <div className="d3 dz"><DzHeader home={false} active="h" /><StoryPage id={seg[1]} /></div>
   if (seg[0] === 'atelier' && seg[1]) return <div className="d3 dz"><DzHeader home={false} active="atelier" /><Atelier id={seg[1]} /></div>
   const dz = !seg.length || ['e', 'r', 'veille', 'lab', 'atelier'].includes(seg[0]) || (seg[0] === 's' && seg[2] === 'coupon')  // écrans migrés sur le design de référence (design/Desk_v11.html)
   return (
