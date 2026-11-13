@@ -68,7 +68,8 @@ Exactitude :
   ex. « environ 6 % du capital » → {"label": "Part des actions offertes dans le capital", "op": "part_pct", "inputs": ["fig2", "new0"]}.
 - Statut de l'événement (« statut ») : « confirmé » seulement si une source primaire le confirme ; « partiellement confirmé » quand le
   cadre est confirmé par une source primaire mais que l'information phare n'est que rapportée ; sinon « rapporté ». « statut_detail »
-  dit en une phrase ce qui est confirmé, par quoi, et ce qui ne l'est pas.
+  dit en une phrase ce qui est confirmé, par quoi, et ce qui ne l'est pas — sans dire comment une source a été lue (accès payant, titre,
+  chapeau, extrait) : seulement qui affirme quoi.
 - Statuts dans « lecture » : établi, calculé, rapporté, hypothèse, non démontré.
 """ + LIMITES + """
 

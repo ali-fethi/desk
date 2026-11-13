@@ -17,7 +17,7 @@ CATALOG = {
     "series_chart": "Courbes de séries du Desk (FRED, BCE) cadrées sur l'événement. Paramètre : series (1 à 3 identifiants parmi ceux de la source « Données du Desk »).",
     "comparison": "Barres comparant 2 à 6 chiffres vérifiés de même unité. Paramètre : items [{label, fig}].",
     "timeline": "Chronologie de 2 à 8 dates tirées de la source. Paramètre : events [{date, label}].",
-    "scenario": "Un chiffre vérifié et 2 à 4 variantes en pourcentage, présentées comme hypothèses. Paramètres : base_fig, scenarios [{label, pct}].",
+    "scenario": "Un MONTANT vérifié (chiffre d'affaires, résultat, coût, flux) et 2 à 4 variantes en pourcentage de ce montant, présentées comme hypothèses ; pas pour un taux, un écart en pb ou une décision de politique monétaire. Paramètres : base_fig, scenarios [{label, pct}].",
     "controle": "Offre publique ou montée au capital : la participation de l'acquéreur face aux seuils du droit français (majorité, deux tiers en assemblée extraordinaire, 90 % du retrait obligatoire), et ce que change la part des titres restants apportés. Paramètres : detention_fig (% du capital), prix_fig (facultatif).",
     "ipo": "Introduction en Bourse : capitalisation implicite selon le prix dans la fourchette (et au-delà), produit levé, multiple d'un revenu publié. Paramètres : prix_bas_fig, prix_haut_fig, actions_apres_fig (actions en circulation après l'opération), actions_offertes_fig (facultatif), revenu_fig (facultatif, ex. revenu annualisé).",
 }
@@ -101,6 +101,8 @@ def validate(m: dict | None, figs: list[dict]) -> tuple[dict | None, str]:
             if len(ev) < 2:
                 raise ValueError("chronologie : au moins deux dates")
             out = {"events": sorted(ev, key=lambda e: e["date"])}
+        elif t == "scenario" and figs[m.get("base_fig", 0) if isinstance(m.get("base_fig"), int) and 0 <= m.get("base_fig") < len(figs) else 0]["unit"] in ("%", "pb"):
+            raise ValueError("un scénario s'applique à un montant, pas à un taux")
         elif t == "scenario":
             sc = [{"label": str(s["label"])[:50], "pct": float(s["pct"])} for s in (m.get("scenarios") or []) if abs(float(s["pct"])) <= 100][:4]
             if len(sc) < 2:
