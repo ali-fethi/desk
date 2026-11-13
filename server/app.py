@@ -429,6 +429,11 @@ if DIST.exists():
     @app.get("/{path:path}")
     def spa(path: str):
         f = DIST / path
+        if path and f.is_dir() and (f / "index.html").is_file():  # /dc/ : accueil du design d'origine
+            return FileResponse(f / "index.html")
+        if path.startswith("dc/") and f.is_file() and not f.suffix:  # fichiers du paquet nommés par identifiant
+            head = f.read_bytes()[:4]
+            return FileResponse(f, media_type="font/woff2" if head == b"wOF2" else "text/javascript")
         if path and f.is_file():
             return FileResponse(f)
         return FileResponse(DIST / "index.html")
