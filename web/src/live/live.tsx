@@ -204,6 +204,7 @@ export function Quality() {
         <div><b>{q.missed}</b><span>manqués signalés</span></div>
         <div><b>{q.duplicates + q.false_signals}</b><span>doublons et faux signaux</span></div>
         <div><b>{q.shallow}</b><span>analyses trop plates</span></div>
+        <div><b>{q.learned}</b><span>« j'ai appris quelque chose »</span></div>
         <div><b>{q.median_detection_h == null ? '—' : `${fr(q.median_detection_h, 1)} h`}</b><span>publication → détection (médiane)</span></div>
         <div><b>{q.median_publication_h == null ? '—' : `${fr(q.median_publication_h, 1)} h`}</b><span>détection → mise en ligne</span></div>
         <div><b>{q.cost_per_interesting_usd == null ? '—' : `${fr(q.cost_per_interesting_usd, 2)} $`}</b><span>coût par événement utile</span></div>

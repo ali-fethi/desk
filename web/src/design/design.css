@@ -237,3 +237,6 @@
 .dz .lv-btn.primary { background: var(--dz-accent); border-color: var(--dz-accent); border-radius: 999px; }
 .dz .lv-btn { border-radius: 999px; }
 @media (max-width: 760px) { .dz .lv { padding: 18px 16px 60px; } .dz .lv-quality > section { overflow-x: auto; } }
+/* mécanisme intégré dans la page d'événement d'origine : fond transparent, pas de marges propres */
+.dz-embed-root, .dz-embed-root.d3 { min-height: 0 !important; background: transparent !important; }
+.dz-embed { padding: 2px 0; }

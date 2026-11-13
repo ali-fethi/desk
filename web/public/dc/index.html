@@ -827,6 +827,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #D9561C;outline-offse
               </div>
               <div style="flex:1 1 360px;min-width:0;padding:24px 32px 28px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px">
                 <sc-if value="{{ evHasFigs }}" hint-placeholder-val="{{ true }}"><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-bottom:12px;border-bottom:1px solid #F3EAE1"><sc-for list="{{ evTop }}" as="x" hint-placeholder-count="3"><div style="min-width:0" title="{{ x.title }}"><div style="font-size:12px;color:#8C8077;white-space:nowrap">{{ x.label }}</div><div style="font:400 clamp(18px, 1.7vw, 24px)/1.2 'Newsreader', serif;white-space:nowrap;font-variant-numeric:tabular-nums;color:{{ x.color }}">{{ x.value }}</div></div></sc-for></div></sc-if>
+                <sc-if value="{{ evHasMech }}" hint-placeholder-val="{{ false }}"><iframe src="{{ evMechSrc }}" title="Mécanisme de l'événement" style="display:block;width:100%;border:0;margin-top:18px;height:{{ evMechH }}"></iframe></sc-if>
                 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:18px"><sc-for list="{{ evActions }}" as="x" hint-placeholder-count="3"><button sc-camel-on-click="{{ x.go }}" style="cursor:pointer;border:1.5px solid {{ x.line }};background:{{ x.bg }};box-shadow:none;color:{{ x.fg }};border-radius:999px;padding:7px 16px;font:500 13px 'Geist', sans-serif">{{ x.label }}</button></sc-for></div>
                 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><sc-for list="{{ evGestures }}" as="x" hint-placeholder-count="3"><button sc-camel-on-click="{{ x.go }}" style="cursor:pointer;border:1.5px solid {{ x.line }};background:{{ x.bg }};box-shadow:none;color:{{ x.fg }};border-radius:999px;padding:7px 16px;font:500 13px 'Geist', sans-serif">{{ x.label }}</button></sc-for></div>
               </div>
@@ -1010,7 +1011,8 @@ const deskWhen = iso => { if (!iso) return ""; const d = new Date(iso), h = (Dat
   return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }); };
 const deskDec = raw => { const m = String(raw || "").replace(/,(?=\d{3})/g, "").match(/[.,](\d+)/); return m ? Math.min(m[1].length, 3) : 0; };
 const deskFig = f => deskU(f.value, f.unit, f.calc ? (Math.abs(f.value) >= 100 ? 0 : 2) : (f.raw ? deskDec(f.raw) : (Math.abs(f.value) >= 100 ? 0 : 2)));
-const deskPlain = s => String(s || "").replace(/\s*\[[^\]]{1,160}\]/g, "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/^#+\s*/gm, "").replace(/^\s*[-*]\s+/gm, "• ");
+// les renvois aux faits disparaissent ; les citations de cours [cours: …] restent
+const deskPlain = s => String(s || "").replace(/\s*\[(?!cours:)[^\]]{1,160}\]/g, "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/^#+\s*/gm, "").replace(/^\s*[-*]\s+/gm, "• ");
 const deskJ = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + " : " + r.status); return r.json(); });
 const deskPost = (u, b) => fetch(u, { method: b === null ? "DELETE" : "POST", headers: { "Content-Type": "application/json" }, body: b === null ? undefined : JSON.stringify(b) }).then(r => r.json());
 const DESK_PILL = { line: "#1A1410", bg: "#FFFFFF", fg: "#1A1410" }, DESK_PILL_ON = { line: "#1A1410", bg: "#1A1410", fg: "#FFFFFF" };
@@ -1037,6 +1039,8 @@ class Component extends DCLogic {
       })
       .catch(e => this.setState({ desk: { error: String(e), tape: [], events: [], lead: null } }));
     window.addEventListener("hashchange", () => this.deskRoute());
+    // hauteur du mécanisme intégré (cadre /#/embed/mech/:id), transmise par le cadre lui-même
+    window.addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.type === "desk-mech-height" && e.data.id === this.state.evId) this.setState({ evMechH: e.data.h + "px" }); });
   }
   deskRoute() {
     const h = location.hash.replace(/^#/, ""); let m;
@@ -1073,6 +1077,7 @@ class Component extends DCLogic {
   }
   deskGesture(kind) {
     const ev = this.state.ev; if (!ev) return;
+    if (kind === "learned") return deskPost("/api/veille/event/" + ev.id + "/feedback", { kind: ev.learned ? "not_learned" : "learned" }).then(r => this.setState({ ev: { ...ev, learned: r.learned } }));
     if (kind === "shallow") return deskPost("/api/veille/event/" + ev.id + "/feedback", { kind: ev.shallow ? "not_shallow" : "shallow" }).then(r => this.setState({ ev: { ...ev, shallow: r.shallow } }));
     deskPost("/api/veille/event/" + ev.id + "/feedback", { kind: ev.feedback === kind ? "clear" : kind }).then(r => this.setState({ ev: { ...ev, feedback: r.kind } }));
   }
@@ -1165,10 +1170,11 @@ class Component extends DCLogic {
       evTop: verified.slice(0, 3).map(f => ({ label: f.label, value: deskFig(f), title: "« " + f.quote + " »", color: f.value < 0 ? "#C2361D" : "#D9561C" })),
       evHasFigs: verified.length > 0, evHasCalcs: calcs.length > 0,
       evActions: (e.card.questions || []).slice(0, 3).map(q => pill(q, () => this.ask(q), false)),
-      evGestures: [pill("Intéressant", () => this.deskGesture("interesting"), e.feedback === "interesting"), pill("Sans intérêt", () => this.deskGesture("not_interesting"), e.feedback === "not_interesting"),
+      evGestures: [pill(e.learned ? "J'ai appris quelque chose ✓" : "J'ai appris quelque chose", () => this.deskGesture("learned"), !!e.learned), pill("Intéressant", () => this.deskGesture("interesting"), e.feedback === "interesting"), pill("Sans intérêt", () => this.deskGesture("not_interesting"), e.feedback === "not_interesting"),
         pill("Analyse trop plate", () => this.deskGesture("shallow"), !!e.shallow), pill(this.state.evSaved ? "Sauvegardé" : "Sauvegarder", () => this.deskSave(), !!this.state.evSaved),
         pill("Lire la source", () => { location.href = "/#/e/" + e.id + "/source"; }, false),
-        ...(e.mechanism ? [pill("Manipuler le mécanisme ↗", () => { location.href = "/#/e/" + e.id + "?m=1"; }, false)] : [])],
+        ],
+      evHasMech: !!e.mechanism, evMechSrc: e.mechanism ? "/?embed=1#/embed/mech/" + e.id : "", evMechH: this.state.evMechH || "320px",
       evHasCaveat: !!e.card.caveat, evCaveat: e.card.caveat || "",
       evLinks: (e.links || []).map(l => { const o = ((this.state.desk || {}).events || []).find(x => x.id === l.event_id) || {};
         return { theme: o.category || "Lien avec le fil", date: o.source_published_at ? deskWhen(o.source_published_at) : "dans le fil", title: l.title, dek: l.why, spark: false, go: () => { location.hash = "#/e/" + l.event_id; }, status: o.publisher || "", statusFg: "#A89A8E" }; }),

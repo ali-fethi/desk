@@ -44,6 +44,26 @@
   - au-delà de 30 min, une trace de pile est écrite dans le journal.
 - **Coût :** environ 3 centimes par événement analysé ; environ 7 centimes par question au professeur.
 
+### Ajouts du 13 novembre (fin de journée)
+
+- **`PRINCIPES.md`** : le contenu d'abord, guidé par l'intelligence, interactif par conception. À relire avant toute évolution.
+- **Cours d'Ali** :
+  - huit PDF (BIWS, WSP Red Book) rangés dans `cours/`, non versionnés (droits d'auteur) ;
+  - index local FTS5 `cours/index.db`, 1 557 passages, reconstruit par `python -m server.cours` ;
+  - le professeur dispose de l'outil `search_course` et cite `[cours: titre, p. N]` ;
+  - les passages retrouvés sont envoyés à l'API Anthropic avec la question, au moment du traitement ;
+  - les cours servent pour les méthodes ; les faits viennent des sources primaires.
+- **Analyses plates** : sous 6/10 au juge, ou jugées comme une paraphrase, elles sont réécrites une fois (`DEEPEN_SYSTEM`), puis passent au statut `flat` (non publiées) si elles le restent.
+- **Geste « J'ai appris quelque chose »** : feedback `learned`, sur la page d'événement ; compté dans Qualité.
+- **Mécanisme dans la page d'événement d'origine** : la page `/dc/#/e/<id>` intègre le mécanisme du Desk dans un cadre (`/?embed=1#/embed/mech/<id>`, composant `web/src/design/MechEmbed.tsx`) qui transmet sa hauteur à la page parente (message `desk-mech-height`).
+- **Méthode d'analyse** : `refs/METHODES.md` est injecté dans le prompt d'analyse. Chaque carte porte un champ `raisonnement` (type d'événement, ce qui mérite d'être compris, représentation choisie, données manquantes) ; les données manquantes sont ajoutées à la mise en garde, sans estimation.
+- **Démonstration du 13 novembre** (réanalysées avec la nouvelle méthode) :
+  - Renault, 750 M€ à 5 % (dette, simulation de choc de taux, juge 9/10 après réécriture) : `ev_4e8ec41759da766d` ;
+  - Applied Materials, résultats (comparaison des marges, juge 8/10) : `ev_1a624d2c84795f1f` ;
+  - Fnac Darty, réouverture de l'OPA d'EP Group (chronologie, juge 7/10) : `ev_f357cffb31120a88`.
+- **Professeur et cours, testé** : sur Renault, il a cherché dans les cours, cité `[cours: BIWS, DCF Guide, p. 37]` et signalé les hypothèses de prix comme telles.
+- **Méthodes** : le dépôt `anthropics/financial-services` est cloné dans `refs/financial-services/` (non versionné). La synthèse se trouve dans `refs/METHODES.md`.
+
 ### Points ouverts
 
 - **Golfe :** pas de source officielle accessible. Choix à faire par Ali : accès licencié (Argaam, LSEG) ou communiqués diffusés par les fils.
@@ -56,7 +76,7 @@
     - Mes recherches (`#/r`).
   - **Code :** le pont de données est dans `design/dc_bridge.js` (fonctions communes) et `design/dc_methods.js` (méthodes ajoutées à la classe d'origine) ; `design/build_home.py` les insère et vérifie chaque remplacement.
   - **Nature de chaque chiffre :** vérifiée, calculée ou saisie à la main ; elle s'affiche au survol, et en clair pour une saisie non vérifiée (clôture du 2 novembre, 119,22 $).
-  - **Restent dans l'ancien habillage :** la source surlignée (`/#/e/<id>/source`), les mécanismes interactifs (`/#/e/<id>?m=1`), Qualité (`/#/veille`) et les chapitres Oracle 3 à 5 (`/#/s/oracle…`).
+  - **Restent dans l’ancien habillage :** la source surlignée (`/#/e/<id>/source`), Qualité (`/#/veille`) et les chapitres Oracle 3 à 5 (`/#/s/oracle…`).
 
 ## 1. Ce qu'est le projet, en une phrase
 

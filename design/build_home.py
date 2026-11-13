@@ -191,6 +191,7 @@ def build():
               </div>
               {F["right"]}
                 <sc-if value="{{{{ evHasFigs }}}}" hint-placeholder-val="{{{{ true }}}}">{F["readrow"]}<sc-for list="{{{{ evTop }}}}" as="x" hint-placeholder-count="3"><div style="min-width:0" title="{{{{ x.title }}}}">{F["readlab"]}{{{{ x.label }}}}</div>{readval_c}{{{{ x.value }}}}</div></div></sc-for></div></sc-if>
+                <sc-if value="{{{{ evHasMech }}}}" hint-placeholder-val="{{{{ false }}}}"><iframe src="{{{{ evMechSrc }}}}" title="Mécanisme de l'événement" style="display:block;width:100%;border:0;margin-top:18px;height:{{{{ evMechH }}}}"></iframe></sc-if>
                 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:18px"><sc-for list="{{{{ evActions }}}}" as="x" hint-placeholder-count="3">{pill}</sc-for></div>
                 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><sc-for list="{{{{ evGestures }}}}" as="x" hint-placeholder-count="3">{pill}</sc-for></div>
               </div>

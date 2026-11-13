@@ -17,3 +17,7 @@ __pycache__/
 *.log
 # veille : base locale, caches, mémoire d'usage
 data/veille/
+# cours personnels (droits d'auteur) : index local seulement, jamais versionnés
+cours/*.pdf
+cours/index.db
+refs/financial-services/

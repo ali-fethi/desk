@@ -58,6 +58,10 @@ TOOLS = {
                    "input_schema": _schema({})},
     "search_event_source": {"description": "ÉVÉNEMENT seulement. Passages de la source primaire de l'événement (dépôt SEC, communiqué, discours) contenant les mots demandés.",
                             "input_schema": _schema({"query": {"type": "string"}}, ["query"])},
+    "search_course": {"description": "Cours d'Ali (BIWS : comptabilité, valorisation, EV/equity value, DCF, bridge, LBO, merger model ; Wall Street Prep Red Book), indexés en local. "
+                      "Pour les MÉTHODES seulement (définitions, formules, raisonnements) ; les faits viennent des sources primaires. Requête en mots-clés anglais. "
+                      "Renvoie des passages avec leur citation [cours: titre, p. N] à reprendre dans la réponse.",
+                      "input_schema": _schema({"query": {"type": "string"}}, ["query"])},
     "save_note": {"description": "Enregistre une note dans la mémoire de l'utilisateur (seulement s'il le demande ou l'accepte).",
                   "input_schema": _schema({"text": {"type": "string"}, "entity": {"type": "string"}}, ["text"])},
 }
@@ -160,6 +164,10 @@ class Professor:
             n = memory.add_item("notes", {"text": args["text"], "entity": args.get("entity"), "snapshot": snap, "author": "professeur"})
             turn["notes"].append(n)
             return {"status": "note enregistrée", "id": n["id"]}
+        if name == "search_course":
+            from server import cours
+            hits = cours.search(args.get("query", ""), 4)
+            return {"passages": hits} if hits else {"passages": [], "note": "aucun passage trouvé dans les cours"}
         if name in ("read_event", "search_event_source"):
             from veille import db as vdb
             eid = ctx.get("event_id")
@@ -216,6 +224,8 @@ class Professor:
                 return "Enregistre une note"
             if name == "read_event":
                 return "Relit l'événement et ses chiffres vérifiés"
+            if name == "search_course":
+                return f"Cherche « {args.get('query', '')} » dans tes cours"
             if name == "search_event_source":
                 return f"Cherche « {args.get('query', '')} » dans la source de l'événement"
         except Exception:

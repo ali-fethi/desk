@@ -16,7 +16,8 @@ const deskWhen = iso => { if (!iso) return ""; const d = new Date(iso), h = (Dat
   return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }); };
 const deskDec = raw => { const m = String(raw || "").replace(/,(?=\d{3})/g, "").match(/[.,](\d+)/); return m ? Math.min(m[1].length, 3) : 0; };
 const deskFig = f => deskU(f.value, f.unit, f.calc ? (Math.abs(f.value) >= 100 ? 0 : 2) : (f.raw ? deskDec(f.raw) : (Math.abs(f.value) >= 100 ? 0 : 2)));
-const deskPlain = s => String(s || "").replace(/\s*\[[^\]]{1,160}\]/g, "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/^#+\s*/gm, "").replace(/^\s*[-*]\s+/gm, "• ");
+// les renvois aux faits disparaissent ; les citations de cours [cours: …] restent
+const deskPlain = s => String(s || "").replace(/\s*\[(?!cours:)[^\]]{1,160}\]/g, "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/^#+\s*/gm, "").replace(/^\s*[-*]\s+/gm, "• ");
 const deskJ = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + " : " + r.status); return r.json(); });
 const deskPost = (u, b) => fetch(u, { method: b === null ? "DELETE" : "POST", headers: { "Content-Type": "application/json" }, body: b === null ? undefined : JSON.stringify(b) }).then(r => r.json());
 const DESK_PILL = { line: "#1A1410", bg: "#FFFFFF", fg: "#1A1410" }, DESK_PILL_ON = { line: "#1A1410", bg: "#1A1410", fg: "#FFFFFF" };

@@ -23,7 +23,8 @@ def _event(e, full=False):
     out["dek"] = (e["card"] or {}).get("dek")
     out["publisher"] = (e["sources"] or [{}])[0].get("publisher")
     out["mechanism_type"] = (e["mechanism"] or {}).get("type") if e["mechanism"] else None
-    fb = db.q("SELECT kind FROM feedback WHERE event_id=? AND kind != 'shallow' ORDER BY at DESC", (e["id"],))
+    fb = db.q("SELECT kind FROM feedback WHERE event_id=? AND kind NOT IN ('shallow','learned') ORDER BY at DESC", (e["id"],))
+    out["learned"] = bool(db.q("SELECT 1 FROM feedback WHERE event_id=? AND kind='learned'", (e["id"],)))
     out["feedback"] = fb[0]["kind"] if fb else None
     out["shallow"] = bool(db.q("SELECT 1 FROM feedback WHERE event_id=? AND kind='shallow'", (e["id"],)))
     q = json.loads(e["quality"]) if isinstance(e.get("quality"), str) and e["quality"] else (e.get("quality") or {})
@@ -99,6 +100,11 @@ def view(eid: str):
 @router.post("/event/{eid}/feedback")
 def feedback(eid: str, body: dict = Body(...)):
     kind = body.get("kind")
+    if kind in ("learned", "not_learned"):  # « J'ai appris quelque chose » : un simple signal, indépendant des autres
+        db.x("DELETE FROM feedback WHERE event_id=? AND kind='learned'", (eid,))
+        if kind == "learned":
+            db.upsert("feedback", {"id": db.new_id("fb"), "event_id": eid, "at": db.now(), "kind": "learned", "note": body.get("note", "")})
+        return {"ok": True, "learned": kind == "learned"}
     if kind in ("shallow", "not_shallow"):  # « analyse trop plate » : indépendant de l'intérêt de l'événement
         db.x("DELETE FROM feedback WHERE event_id=? AND kind='shallow'", (eid,))
         if kind == "shallow":
@@ -194,7 +200,7 @@ def quality(days: int = 7):
         "budget": {"month": month(), "veille_cap_usd": VEILLE_CAP_USD, "veille_spent_usd": round(sp["done"], 4), "veille_reserved_usd": round(sp["reserved"], 4),
                    "by_purpose": by_purpose, "total_credits_usd": TOTAL_CREDITS_USD, "professor_by_conversation": prof},
         "runs": [db.loads(r, "stats") for r in db.q("SELECT * FROM runs ORDER BY started_at DESC LIMIT 8")],
-        "shallow": k.get("shallow", 0),
+        "shallow": k.get("shallow", 0), "learned": k.get("learned", 0),
         "events": [_event(e) for e in db.q("SELECT * FROM events WHERE status='published' AND published_at >= datetime('now', ?) ORDER BY published_at DESC", (since,))],
         "by_zone": db.q("SELECT COALESCE(e.zone, '—') zone, COUNT(*) published, SUM(CASE WHEN f.kind='interesting' THEN 1 ELSE 0 END) interesting "
                         "FROM events e LEFT JOIN feedback f ON f.event_id=e.id AND f.kind='interesting' WHERE e.status='published' "

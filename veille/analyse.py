@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from pathlib import Path
 import json
 import re
 import time
@@ -20,6 +21,10 @@ from veille.collect import watchlist
 from veille.config import ANALYSIS_MODEL, TRIAGE_MODEL
 from veille.fetch import get
 from veille.llm import call
+
+_M = Path(__file__).resolve().parent.parent / "refs" / "METHODES.md"
+# les accolades sont doublées : le texte passe par str.format
+METHODES = (_M.read_text(encoding="utf-8") if _M.exists() else "(synthèse des méthodes absente)").replace("{", "{{").replace("}", "}}")
 
 CATEGORIES = ["banques centrales et taux", "crédit et obligations", "opérations sur le capital", "fusions et acquisitions", "marchés privés",
               "résultats et prévisions", "gouvernance et direction", "données macroéconomiques", "réglementation", "autre"]
@@ -254,11 +259,20 @@ Ce qui compte :
   scenario ou comparison. Une comparaison n'a de sens qu'entre grandeurs comparables.
   Choisis « none » (params_json « {{}} ») si rien n'est adapté. Catalogue :
 {catalog}
+- Raisonner avant de représenter (« raisonnement », à remplir AVANT le reste) : le type d'événement ; ce qui mérite vraiment d'être
+  compris ici (l'implication non triviale) ; la représentation qui aide le plus à le comprendre (simulation seulement si elle apporte une
+  compréhension en plus, sinon comparaison, chronologie ou analyse) ; et les données nécessaires que les sources primaires ne donnent pas
+  (consensus, prix de marché, estimations futures…) : elles se signalent, elles ne se simulent jamais.
+- Applique la méthode du type d'événement ci-dessous (questions de l'analyste, calculs à partir de chiffres [P] ou dérivés [D] ; tout
+  ce qui est [M] est signalé dans « donnees_manquantes », jamais estimé). Pas de recommandation d'achat ou de vente.
 - Liens (« liens ») : parmi « evenements_recents », ceux qui ont un lien financier réel avec celui-ci (même secteur ou concurrent,
   même canal de financement, effet d'une décision de banque centrale sur des émissions, même acheteur ou vendeur…). Une phrase qui dit
   le mécanisme du lien. Aucun lien forcé : liste vide si rien de solide.
 - Trois questions qu'un analyste curieux poserait ensuite (« questions »), courtes.
-La date du jour est le {today}."""
+La date du jour est le {today}.
+
+# Méthodes par type d'événement (synthèse de anthropics/financial-services, adaptée aux sources du Desk)
+{methodes}"""
 
 
 REPAIR_SYSTEM = """Tu corriges une carte d'événement financier écrite en français. Certains nombres du texte ne figurent pas parmi les chiffres
@@ -331,6 +345,18 @@ JUDGE_SCHEMA = {"type": "object", "properties": {k: {"type": "integer"} for k in
                 | {"commentaire": {"type": "string"}},
                 "required": ["implications", "pour_qui", "pourquoi_maintenant", "liens", "pas_un_resume", "commentaire"], "additionalProperties": False}
 JUDGE_MODEL = TRIAGE_MODEL
+FLAT_SCORE = 6  # sur 10
+
+
+def _flat(q) -> bool:
+    return isinstance(q.get("score"), int) and (q["score"] < FLAT_SCORE or q.get("pas_un_resume") == 0)
+
+
+DEEPEN_SYSTEM = """Tu réécris une carte d'analyse financière jugée trop plate (critique fournie). Le lecteur est un analyste en banque d'affaires.
+Approfondis l'interprétation à partir de la source : ce que l'événement change concrètement (coût du capital, structure financière,
+concurrence, politique), pour qui précisément, les conséquences moins évidentes, le moment, et les incertitudes que la source laisse.
+N'ajoute AUCUN nombre absent de « chiffres_autorises » (pas de nombre en lettres non plus). Garde les titres des trois points.
+Les liens avec « evenements_recents » ne sont permis que s'ils sont réels."""
 
 
 def judge(card, item) -> dict:
@@ -362,10 +388,15 @@ def analysis_schema():
                       "required": ["type", "why", "params_json"], "additionalProperties": False},
         "questions": {"type": "array", "items": {"type": "string"}},
         "entities": {"type": "array", "items": {"type": "string"}},
+        "raisonnement": {"type": "object", "properties": {
+            "type_evenement": {"type": "string", "enum": ["résultats", "fusion-acquisition", "dette", "capital", "banque centrale", "statistique", "gouvernance", "autre"]},
+            "a_comprendre": {"type": "string"}, "representation": {"type": "string"},
+            "donnees_manquantes": {"type": "array", "items": {"type": "string"}}},
+            "required": ["type_evenement", "a_comprendre", "representation", "donnees_manquantes"], "additionalProperties": False},
         "liens": {"type": "array", "items": {"type": "object", "properties": {"event_id": {"type": "string"}, "pourquoi": {"type": "string"}},
                                              "required": ["event_id", "pourquoi"], "additionalProperties": False}},
         "caveat": {"type": "string"}},
-        "required": ["headline", "dek", "points", "category", "importance", "figures", "calculs", "mechanism", "questions", "entities", "liens", "caveat"],
+        "required": ["headline", "dek", "points", "category", "importance", "figures", "calculs", "raisonnement", "mechanism", "questions", "entities", "liens", "caveat"],
         "additionalProperties": False}
 
 
@@ -438,9 +469,12 @@ def analyse(item) -> dict:
     user = json.dumps({"element": {k: item[k] for k in ("title", "publisher", "kind", "zone", "published_at", "url", "company", "form", "items") if item.get(k)},
                        "tri": tri, "evenements_recents": recent}, ensure_ascii=False) + "\n\n<source>\n" + excerpt + "\n</source>"
     system = ANALYSIS_SYSTEM.format(catalog="\n".join(f"  * {k} : {v}" for k, v in CATALOG.items()), today=time.strftime("%d/%m/%Y"),
-                                    ops="; ".join(f"{k} ({v})" for k, v in OPS.items()))
+                                    ops="; ".join(f"{k} ({v})" for k, v in OPS.items()), methodes=METHODES)
     r = call(ANALYSIS_MODEL, system, user, max_tokens=12000, purpose="veille-analyse", ref=item["id"], schema=analysis_schema(), effort="medium")
     card = r["data"]
+    miss = [m for m in (card.get("raisonnement") or {}).get("donnees_manquantes", []) if m.strip()]
+    if miss:
+        card["caveat"] = (card.get("caveat", "").rstrip(". ") + ". " if card.get("caveat") else "") + "Non disponible dans les sources primaires, donc non estimé : " + "; ".join(miss[:4]) + "."
     figs = verify_figures(card["figures"], src["text"])
     calcs, refused_calcs = compute(card.get("calculs"), figs)
     figs = figs + calcs
@@ -476,19 +510,34 @@ def analyse(item) -> dict:
     try:
         quality = judge(card, item)
         r["cost"] += quality.pop("_cost", 0)
+        if status == "published" and _flat(quality):  # « une analyse plate n'est pas publiée » : une réécriture, puis verdict
+            fix = call(ANALYSIS_MODEL, DEEPEN_SYSTEM, json.dumps({"carte": {k: card[k] for k in ("headline", "dek", "points", "caveat")},
+                       "critique": quality.get("commentaire"), "chiffres_autorises": [{"label": f["label"], "value": f["value"], "unit": f["unit"]} for f in figs if f["verified"]],
+                       "evenements_recents": recent}, ensure_ascii=False) + "\n\n<source>\n" + excerpt[:30000] + "\n</source>",
+                       max_tokens=6000, purpose="veille-analyse", ref=item["id"] + ":approfondir", schema=REPAIR_SCHEMA, effort="medium")
+            r["cost"] += fix["cost"]
+            card.update(fix["data"])
+            bad = _unsourced_numbers(card, figs)
+            quality = {**judge(card, item), "reecrite": True}
+            r["cost"] += quality.pop("_cost", 0)
+            if bad:
+                status = "held"
+            elif _flat(quality):
+                status = "flat"
     except Exception as e:  # le juge ne bloque jamais une publication
         quality = {"error": f"{type(e).__name__}: {str(e)[:120]}"}
     db.upsert("events", {"id": ev_id, "item_id": item["id"], "title": card["headline"], "category": card["category"],
                          "importance": max(card["importance"], tri.get("importance", 0)) if status == "published" else card["importance"],
-                         "card": {k: card[k] for k in ("headline", "dek", "points", "questions", "entities", "caveat")},
+                         "card": {k: card.get(k) for k in ("headline", "dek", "points", "questions", "entities", "caveat", "raisonnement")},
                          "figures": kept, "mechanism": mech, "sources": [{"id": src["id"], "url": item["url"], "title": item["title"], "publisher": item["publisher"],
                                                                          "published_at": item["published_at"], "role": "primaire"}],
-                         "status": status, "reason": (f"chiffres sans citation vérifiée dans le texte : {', '.join(bad[:6])}" if bad else why),
+                         "status": status, "reason": (f"chiffres sans citation vérifiée dans le texte : {', '.join(bad[:6])}" if bad
+                                                       else f"analyse jugée plate après réécriture : {quality.get('commentaire', '')}" if status == "flat" else why),
                          "zone": tri.get("zone") or item.get("zone"), "links": links, "quality": quality,
                          "source_published_at": item["published_at"], "detected_at": item["fetched_at"],
                          "published_at": db.now() if status == "published" else None, "cost_usd": r["cost"], "company": item.get("company"),
                          "rejected_figures": len(figs) - len(kept) + len(refused_calcs)})
-    db.x("UPDATE items SET status=?, event_id=? WHERE id=?", ("published" if status == "published" else "held", ev_id, item["id"]))
+    db.x("UPDATE items SET status=?, event_id=? WHERE id=?", (status if status in ("published", "flat") else "held", ev_id, item["id"]))
     # les détections presse rattachées deviennent des sources secondaires
     for p in db.q("SELECT url, title, publisher, published_at FROM items WHERE status='corroborates' AND event_id=?", (item["id"],)):
         ev = db.loads(db.q("SELECT sources FROM events WHERE id=?", (ev_id,))[0], "sources")

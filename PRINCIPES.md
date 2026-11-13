@@ -1,0 +1,46 @@
+# Principes du Desk
+
+**Le contenu d'abord, guidé par l'intelligence, interactif par conception.**
+
+**Standard :** un excellent analyste financier, un excellent professeur et un excellent outil interactif, dans un seul produit agréable à utiliser.
+
+## 1. L'intelligence d'abord
+
+Chaque événement publié dit :
+- **pourquoi il compte, et pour qui** : émetteur, porteurs, prêteurs, concurrents, autorités ;
+- **ses conséquences**, y compris les moins évidentes (effets de second ordre) ;
+- **les mécanismes en jeu et les incertitudes** : ce que la source ne dit pas reste dit comme tel ;
+- **les liens avec le reste du fil**, quand ils sont réels.
+
+**Une analyse plate n'est pas publiée.** Une carte qui paraphrase sa source sans en tirer d'implication est réécrite une fois ; si elle reste plate, elle n'est pas publiée.
+
+## 2. L'apprentissage intégré au cas
+
+Les concepts (coupon et rendement, décote, accrétion/dilution, duration…) s'expliquent à travers le cas réel ouvert, jamais en leçon plaquée. Les cours d'Ali servent pour les méthodes, et le professeur cite le passage utilisé ; les faits viennent toujours des sources primaires.
+
+## 3. Raisonner avant de représenter
+
+Identifier d'abord ce qui mérite d'être compris, puis choisir comment l'expliquer et le représenter. Chaque type d'événement a son traitement :
+
+| Type d'événement | Ce qui mérite d'être compris |
+|---|---|
+| Décision ou discours de banque centrale | La trajectoire des taux, le taux réel, ce que le marché anticipait |
+| Acquisition | Prix, financement, effet sur l'acheteur (dette, dilution), acquéreurs possibles |
+| Émission obligataire | Coût réel (rendement contre coupon, Treasury + spread), sensibilité au choc de taux |
+| Résultats | Écart aux prévisions de la société, marges, conversion en trésorerie |
+
+## 4. Une interactivité pertinente
+
+Une simulation quand elle apporte une compréhension en plus (choc de taux sur une obligation, dilution selon la taille d'une émission). Sinon une comparaison, une chronologie ou une analyse. **Rien de décoratif.**
+
+## 5. La profondeur à la demande
+
+Quelques idées essentielles tout de suite ; puis un professeur capable d'aller très loin. Le design est fait pour comprendre : titres, puces, peu de texte, espace bien occupé.
+
+## Garde-fous permanents
+
+- **Exactitude.** Un chiffre n'est affiché que s'il est cité mot pour mot dans la source, ou calculé par le Desk à partir de chiffres vérifiés (formule tracée). Une donnée saisie à la main reste marquée « non vérifiée », même enregistrée dans le Desk.
+- **Pas de simulation de ce qu'on n'a pas.** Si une méthode demande des données de consensus ou de marché que le Desk n'a pas, on le dit au lieu de les inventer.
+- **Pas de recommandation automatique.** Le Desk nourrit la recherche et le jugement d'Ali, il ne dit pas d'acheter ou de vendre.
+- **Le signal d'Ali prime.** Ses gestes (« intéressant », « analyse trop plate », « j'ai appris quelque chose ») mesurent la qualité ; le juge automatique n'est qu'un indice.
+- **Claude Design possède l'interface, le Desk possède les données.** On relie les deux sans réécrire le rendu.

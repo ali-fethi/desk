@@ -17,6 +17,8 @@
       })
       .catch(e => this.setState({ desk: { error: String(e), tape: [], events: [], lead: null } }));
     window.addEventListener("hashchange", () => this.deskRoute());
+    // hauteur du mécanisme intégré (cadre /#/embed/mech/:id), transmise par le cadre lui-même
+    window.addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.type === "desk-mech-height" && e.data.id === this.state.evId) this.setState({ evMechH: e.data.h + "px" }); });
   }
   deskRoute() {
     const h = location.hash.replace(/^#/, ""); let m;
@@ -53,6 +55,7 @@
   }
   deskGesture(kind) {
     const ev = this.state.ev; if (!ev) return;
+    if (kind === "learned") return deskPost("/api/veille/event/" + ev.id + "/feedback", { kind: ev.learned ? "not_learned" : "learned" }).then(r => this.setState({ ev: { ...ev, learned: r.learned } }));
     if (kind === "shallow") return deskPost("/api/veille/event/" + ev.id + "/feedback", { kind: ev.shallow ? "not_shallow" : "shallow" }).then(r => this.setState({ ev: { ...ev, shallow: r.shallow } }));
     deskPost("/api/veille/event/" + ev.id + "/feedback", { kind: ev.feedback === kind ? "clear" : kind }).then(r => this.setState({ ev: { ...ev, feedback: r.kind } }));
   }
@@ -145,10 +148,11 @@
       evTop: verified.slice(0, 3).map(f => ({ label: f.label, value: deskFig(f), title: "« " + f.quote + " »", color: f.value < 0 ? "#C2361D" : "#D9561C" })),
       evHasFigs: verified.length > 0, evHasCalcs: calcs.length > 0,
       evActions: (e.card.questions || []).slice(0, 3).map(q => pill(q, () => this.ask(q), false)),
-      evGestures: [pill("Intéressant", () => this.deskGesture("interesting"), e.feedback === "interesting"), pill("Sans intérêt", () => this.deskGesture("not_interesting"), e.feedback === "not_interesting"),
+      evGestures: [pill(e.learned ? "J'ai appris quelque chose ✓" : "J'ai appris quelque chose", () => this.deskGesture("learned"), !!e.learned), pill("Intéressant", () => this.deskGesture("interesting"), e.feedback === "interesting"), pill("Sans intérêt", () => this.deskGesture("not_interesting"), e.feedback === "not_interesting"),
         pill("Analyse trop plate", () => this.deskGesture("shallow"), !!e.shallow), pill(this.state.evSaved ? "Sauvegardé" : "Sauvegarder", () => this.deskSave(), !!this.state.evSaved),
         pill("Lire la source", () => { location.href = "/#/e/" + e.id + "/source"; }, false),
-        ...(e.mechanism ? [pill("Manipuler le mécanisme ↗", () => { location.href = "/#/e/" + e.id + "?m=1"; }, false)] : [])],
+        ],
+      evHasMech: !!e.mechanism, evMechSrc: e.mechanism ? "/?embed=1#/embed/mech/" + e.id : "", evMechH: this.state.evMechH || "320px",
       evHasCaveat: !!e.card.caveat, evCaveat: e.card.caveat || "",
       evLinks: (e.links || []).map(l => { const o = ((this.state.desk || {}).events || []).find(x => x.id === l.event_id) || {};
         return { theme: o.category || "Lien avec le fil", date: o.source_published_at ? deskWhen(o.source_published_at) : "dans le fil", title: l.title, dek: l.why, spark: false, go: () => { location.hash = "#/e/" + l.event_id; }, status: o.publisher || "", statusFg: "#A89A8E" }; }),
