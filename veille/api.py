@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api/veille")
 
 
 def _event(e, full=False):
-    db.loads(e, "card", "figures", "mechanism", "sources")
+    db.loads(e, "card", "figures", "mechanism", "sources", "links")
     out = {k: e[k] for k in ("id", "title", "category", "importance", "status", "source_published_at", "detected_at", "published_at", "company")}
     out["dek"] = (e["card"] or {}).get("dek")
     out["publisher"] = (e["sources"] or [{}])[0].get("publisher")
@@ -32,7 +32,8 @@ def _event(e, full=False):
     out["saved"] = bool(db.q("SELECT 1 FROM saved WHERE event_id=?", (e["id"],)))
     out["viewed"] = bool(db.q("SELECT 1 FROM views WHERE event_id=?", (e["id"],)))
     if full:
-        out.update({"card": e["card"], "figures": e["figures"], "mechanism": e["mechanism"], "sources": e["sources"], "cost_usd": e["cost_usd"]})
+        out.update({"card": e["card"], "figures": e["figures"], "mechanism": e["mechanism"], "sources": e["sources"], "cost_usd": e["cost_usd"],
+                    "links": e.get("links") or []})
     return out
 
 

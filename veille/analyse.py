@@ -239,7 +239,9 @@ Ce qui compte :
     sans séparateur de milliers. « unit » parmi : %, pb, $, M$, Md$, €, M€, Md€, actions, M actions, Md actions, x, jours, ans, autre.
     Exemple : citation « aggregate principal amount of $2.5 billion », raw « 2.5 », value 2.5, unit « Md$ ».
   * Un total, un écart, un ratio ou une variation que la source n'écrit pas (ex. somme de cinq tranches) : déclare-le dans « calculs »
-    (opération + indices des chiffres d'entrée) ; le Desk le calcule lui-même à partir des chiffres vérifiés. Tu peux alors l'écrire,
+    (opération + indices des chiffres d'entrée) ; le Desk le calcule lui-même à partir des chiffres vérifiés. Un calcul peut reprendre
+    le résultat d'un calcul précédent : son indice est (nombre de chiffres dans « figures ») + (rang du calcul, à partir de 0).
+    Vérifie que les entrées correspondent exactement au libellé (« part dans le total » = chiffre ÷ total). Tu peux alors l'écrire,
     arrondi, dans la carte (« près de 4 Md$ » si le calcul donne 3,996). Opérations : {ops}.
   * N'écris dans la carte AUCUN chiffre absent de « figures » ou de « calculs ». Pas de chiffre de mémoire, pas de contexte chiffré extérieur à la source.
   * Le raisonnement financier général est permis (mécanismes, conséquences probables), présenté comme tel, jamais comme un fait sourcé.
@@ -281,7 +283,12 @@ def compute(calcs, figs):
     out, refused = [], []
     for c in calcs or []:
         try:
-            ins = [figs[i] for i in c["inputs"]]
+            pool = figs + out  # un calcul peut reprendre le résultat d'un calcul précédent (ex. part d'une tranche dans le total calculé)
+            ins = [pool[i] for i in c["inputs"]]
+            lab = c["label"].lower()
+            if c["op"] in ("part_pct", "ratio") and any(w in lab for w in ("total", "ensemble", "somme")) and not (
+                    ins[1].get("calc", {}).get("op") == "somme" or any(w in ins[1]["label"].lower() for w in ("total", "ensemble", "somme", "aggregate"))):
+                raise ValueError("le libellé parle d'un total mais le dénominateur n'en est pas un")
             if not ins or not all(f["verified"] for f in ins):
                 raise ValueError("entrée non vérifiée")
             us = {f["unit"] for f in ins}

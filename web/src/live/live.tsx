@@ -6,10 +6,10 @@ import { askDesk, fr } from '../proto/kit'
 import { figTxt, MECH_LABEL, MechanismView, type Fig, type Mechanism } from './mechanisms'
 import './live.css'
 
-type Ev = { id: string; title: string; dek: string; category: string; importance: number; source_published_at: string; published_at: string; publisher: string
+export type Ev = { id: string; title: string; dek: string; category: string; importance: number; source_published_at: string; published_at: string; publisher: string
   company?: string; mechanism_type?: string | null; feedback?: string | null; saved: boolean; viewed: boolean
   shallow?: boolean; zone?: string | null; judge?: { score: number; comment: string } | null }
-type Full = Ev & { card: { headline: string; dek: string; points: { title: string; text: string }[]; questions: string[]; caveat: string; entities: string[] }
+export type Full = Ev & { card: { headline: string; dek: string; points: { title: string; text: string }[]; questions: string[]; caveat: string; entities: string[] }
   figures: Fig[]; mechanism: Mechanism | null; sources: { id?: string; url: string; title: string; publisher: string; published_at: string; role: string }[]; cost_usd: number }
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
@@ -21,7 +21,7 @@ export function when(iso?: string | null) {
   return `${d.getDate()} ${MOIS[d.getMonth()]}, ${String(d.getHours()).padStart(2, '0')} h ${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-function Gestures({ ev, onChange }: { ev: Ev; onChange: (k: string | null) => void }) {
+export function Gestures({ ev, onChange }: { ev: Ev; onChange: (k: string | null) => void }) {
   const set = (k: string) => send<any>('POST', `/api/veille/event/${ev.id}/feedback`, { kind: ev.feedback === k ? 'clear' : k }).then(r => onChange(r.kind))
   return (
     <div className="lv-gest" role="group" aria-label="Ton avis sur cet événement">
@@ -92,7 +92,7 @@ export function Fil() {
 }
 
 // ================================================================= un événement
-function FigChip({ f, evId }: { f: Fig; evId: string }) {
+export function FigChip({ f, evId }: { f: Fig; evId: string }) {
   const [open, setOpen] = useState(false)
   return (
     <span className="lv-fig">

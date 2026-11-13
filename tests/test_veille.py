@@ -118,3 +118,14 @@ def test_calculated_figures_are_traced_and_need_verified_inputs():
     assert [(c["label"], c["value"], c["unit"]) for c in out] == [("total", 1750, "M$"), ("coupon annuel", 58, "M$")]
     assert out[0]["calc"]["formula"] == "750 M$ + 1000 M$" and len(out[0]["calc"]["inputs"]) == 2
     assert len(refused) == 2
+
+
+def test_calc_chaining_and_label_consistency():
+    from veille.analyse import compute
+    figs = [{"label": "tranche 2031", "value": 1750, "unit": "M€", "quote": "q", "verified": True},
+            {"label": "tranche 2065", "value": 1500, "unit": "M€", "quote": "q", "verified": True}]
+    out, refused = compute([{"label": "Total", "op": "somme", "inputs": [0, 1]},
+                            {"label": "Part de la 2065 dans le total", "op": "part_pct", "inputs": [1, 2]},     # 2 = le total calculé
+                            {"label": "Part de la 2065 dans le total", "op": "part_pct", "inputs": [1, 0]}], figs)  # dénominateur faux
+    assert [round(c["value"], 2) for c in out] == [3250, 46.15]
+    assert len(refused) == 1 and "total" in refused[0]
