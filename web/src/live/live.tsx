@@ -7,7 +7,8 @@ import { figTxt, MECH_LABEL, MechanismView, type Fig, type Mechanism } from './m
 import './live.css'
 
 type Ev = { id: string; title: string; dek: string; category: string; importance: number; source_published_at: string; published_at: string; publisher: string
-  company?: string; mechanism_type?: string | null; feedback?: string | null; saved: boolean; viewed: boolean }
+  company?: string; mechanism_type?: string | null; feedback?: string | null; saved: boolean; viewed: boolean
+  shallow?: boolean; zone?: string | null; judge?: { score: number; comment: string } | null }
 type Full = Ev & { card: { headline: string; dek: string; points: { title: string; text: string }[]; questions: string[]; caveat: string; entities: string[] }
   figures: Fig[]; mechanism: Mechanism | null; sources: { id?: string; url: string; title: string; publisher: string; published_at: string; role: string }[]; cost_usd: number }
 
@@ -135,7 +136,11 @@ export function EventPage({ id }: { id: string }) {
         <button className="lv-chip prof" onClick={() => askDesk(`À propos de « ${e.card.headline} » : qu'est-ce qui compte vraiment ici ?`)}>Demander au professeur</button>
       </section>
       <footer className="lv-evfoot">
-        <Gestures ev={e} onChange={k => setE({ ...e, feedback: k })} />
+        <div className="lv-row">
+          <Gestures ev={e} onChange={k => setE({ ...e, feedback: k })} />
+          <button className={`lv-flat${e.shallow ? ' on' : ''}`} aria-pressed={!!e.shallow}
+            onClick={() => send<any>('POST', `/api/veille/event/${id}/feedback`, { kind: e.shallow ? 'not_shallow' : 'shallow' }).then(r => setE({ ...e, shallow: r.shallow }))}>Analyse trop plate</button>
+        </div>
         <div className="lv-save">
           {savedNote === null ? <button className="lv-btn" onClick={() => save('')}>Sauvegarder la recherche</button>
             : <><input value={savedNote} onChange={x => setSavedNote(x.target.value)} onBlur={x => save(x.target.value)} placeholder="Note pour reprendre plus tard" aria-label="Note" />
@@ -198,11 +203,24 @@ export function Quality() {
         <div><b>{pct(q.share_interesting)}</b><span>jugés intéressants ({q.interesting})</span></div>
         <div><b>{q.missed}</b><span>manqués signalés</span></div>
         <div><b>{q.duplicates + q.false_signals}</b><span>doublons et faux signaux</span></div>
+        <div><b>{q.shallow}</b><span>analyses trop plates</span></div>
         <div><b>{q.median_detection_h == null ? '—' : `${fr(q.median_detection_h, 1)} h`}</b><span>publication → détection (médiane)</span></div>
         <div><b>{q.median_publication_h == null ? '—' : `${fr(q.median_publication_h, 1)} h`}</b><span>détection → mise en ligne</span></div>
         <div><b>{q.cost_per_interesting_usd == null ? '—' : `${fr(q.cost_per_interesting_usd, 2)} $`}</b><span>coût par événement utile</span></div>
         <div><b>{q.cost_per_event_usd == null ? '—' : `${fr(q.cost_per_event_usd, 3)} $`}</b><span>coût d'analyse par événement</span></div>
       </section>
+      <section>
+        <h2>Événements et ton avis</h2>
+        <p className="lv-hint">Ton marquage est le signal principal. La note du juge automatique (sur 10) n'est qu'un indice pour repérer les cartes à relire.</p>
+        <table className="lv-qtable"><thead><tr><th>Événement</th><th>Zone</th><th>Ton avis</th><th>Analyse</th><th>Indice du juge</th></tr></thead>
+          <tbody>{q.events.map((e: any) => <tr key={e.id}>
+            <td><a href={`#/e/${e.id}`}>{e.title}</a></td><td>{e.zone || '—'}</td>
+            <td className={e.feedback === 'interesting' ? 'yes' : e.feedback ? 'no' : 'none'}>{({ interesting: 'intéressant', not_interesting: 'sans intérêt', duplicate: 'doublon', false_signal: 'faux signal' } as any)[e.feedback] || 'pas encore marqué'}</td>
+            <td>{e.shallow ? 'trop plate' : ''}</td>
+            <td className="judge" title={e.judge?.comment || ''}>{e.judge ? `${e.judge.score}/10` : '—'}{e.judge?.comment ? <span> {e.judge.comment}</span> : null}</td>
+          </tr>)}</tbody></table>
+      </section>
+      <section><h2>Par zone</h2><ul>{q.by_zone.map((z: any) => <li key={z.zone}>{z.zone} : {z.published} publié{z.published > 1 ? 's' : ''}, {z.interesting} jugé{z.interesting > 1 ? 's' : ''} intéressant{z.interesting > 1 ? 's' : ''}</li>)}</ul></section>
       <section className="lv-budget">
         <h2>Budget de {b.month}</h2>
         <div className="lv-meter"><i style={{ width: `${Math.min(100, ((b.veille_spent_usd + b.veille_reserved_usd) / b.veille_cap_usd) * 100)}%` }} /></div>

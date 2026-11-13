@@ -29,6 +29,8 @@ def run(max_analyses: int = MAX_ANALYSES_PER_RUN, with_gdelt=True) -> dict:
     if db.q("SELECT 1 FROM runs WHERE ended_at IS NULL AND started_at >= strftime('%Y-%m-%dT%H:%M:%SZ','now','-45 minutes')"):
         _running.release()
         return {"skipped": "un autre processus fait déjà un passage"}
+    # un passage resté sans fin depuis plus de 2 h est déclaré abandonné (processus tué ou machine en veille)
+    db.x("UPDATE runs SET ended_at=?, error='abandonné : aucune fin enregistrée après 2 h' WHERE ended_at IS NULL AND started_at < strftime('%Y-%m-%dT%H:%M:%SZ','now','-2 hours')", (db.now(),))
     rid = db.new_id("run")
     stats = {}
     db.upsert("runs", {"id": rid, "started_at": db.now()})
@@ -85,6 +87,9 @@ def scheduler():
 
 
 if __name__ == "__main__":
+    import faulthandler
+    import sys
+    faulthandler.dump_traceback_later(1800, exit=True, file=sys.stderr)  # passage bloqué > 30 min : trace de pile dans le journal, puis arrêt
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-gdelt", action="store_true")
     ap.add_argument("--max", type=int, default=MAX_ANALYSES_PER_RUN)

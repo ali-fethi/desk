@@ -57,6 +57,7 @@ def _store(row):
 # ---------- RSS officiels ----------
 def _date(s):
     s = (s or "").strip()
+    s = re.sub(r"\s(Z|UT|GMT)$", " +0000", s)  # « Tue, 10 Nov 2026 12:00:00 Z » (Banque d'Angleterre)
     try:
         dt = parsedate_to_datetime(s) if "," in s else datetime.fromisoformat(s.replace("Z", "+00:00"))
     except Exception:
@@ -75,8 +76,11 @@ def rss(since: datetime):
         except Exception as e:
             print(f"  RSS {sid} : {e}")
             continue
-        entries = [(it.findtext("title"), it.findtext("link"), it.findtext("pubDate") or it.findtext("{http://purl.org/dc/elements/1.1/}date"),
+        R1, DC = "{http://purl.org/rss/1.0/}", "{http://purl.org/dc/elements/1.1/}"
+        entries = [(it.findtext("title"), it.findtext("link"), it.findtext("pubDate") or it.findtext(f"{DC}date"),
                     it.findtext("description")) for it in root.iter("item")]
+        entries += [(it.findtext(f"{R1}title"), it.findtext(f"{R1}link"), it.findtext(f"{DC}date"), it.findtext(f"{R1}description"))
+                    for it in root.iter(f"{R1}item")]  # RSS 1.0 (BRI)
         for e in root.iter(f"{A}entry"):
             link = e.find(f"{A}link")
             entries.append((e.findtext(f"{A}title"), link.get("href") if link is not None else "", e.findtext(f"{A}updated") or e.findtext(f"{A}published"),
@@ -135,6 +139,42 @@ def edgar(since: datetime):
     return n
 
 
+# ---------- information réglementée française (DILA, « flux AMF », données ouvertes) ----------
+AMF_API = "https://www.info-financiere.gouv.fr/api/explore/v2.1/catalog/datasets/flux-amf-new-prod/records"
+# sous-types gardés : informations privilégiées et communiqués, émissions d'emprunts, offres publiques, information trimestrielle, seuils
+AMF_KEEP = {"001001", "001002", "001004", "001005", "001006", "001007", "001008", "015000", "005000", "005001", "005002", "023000",
+            "009001", "009002", "009003", "009004", "009005", "009006", "009007"}
+
+
+def amf(since: datetime):
+    """Communiqués réglementés des émetteurs français : source primaire officielle (dépôt auprès de l'AMF, diffusé par la DILA)."""
+    from urllib.parse import urlencode
+    n = 0
+    where = f"informationdeposee_inf_dat_emt >= date'{since.strftime('%Y-%m-%d')}' AND informationdeposee_inf_dat_emt <= now()"
+    for offset in (0, 100, 200):
+        url = AMF_API + "?" + urlencode({"where": where, "order_by": "informationdeposee_inf_dat_emt desc", "limit": 100, "offset": offset})
+        try:
+            txt, _ = get(url, ttl_s=1200)
+            recs = json.loads(txt).get("results", [])
+        except Exception as e:
+            print(f"  AMF : {e}")
+            break
+        for r in recs:
+            code = str(r.get("informationdeposee_inf_stp_inf") or r.get("informationdeposee_inf_stp_pri") or "")
+            dt = _date(r.get("informationdeposee_inf_dat_emt"))
+            isin = str(r.get("identificationsociete_iso_cd_isi") or "")
+            if code not in AMF_KEEP or dt is None or dt < since or not r.get("url_de_recuperation") or isin.startswith("9999"):
+                continue
+            name = (r.get("identificationsociete_iso_nom_soc") or "").strip()
+            n += _store({"id": _id("amf", r["url_de_recuperation"]), "source": "amf", "publisher": "Information réglementée (AMF / DILA)",
+                         "kind": "regulatory", "zone": "Europe", "url": r["url_de_recuperation"], "company": name,
+                         "title": f"{name} : {clean(r.get('informationdeposee_inf_tit_inf') or '')}", "summary": f"type {code}",
+                         "published_at": iso(dt), "form": code, "items": "CAC 40" if str(r.get("cac40")) == "1" else ""})
+        if len(recs) < 100:
+            break
+    return n
+
+
 # ---------- GDELT (détection uniquement) ----------
 def gdelt(hours: int = 6):
     n = 0
@@ -165,7 +205,7 @@ def collect(since: datetime | None = None, *, with_gdelt=True):
         since = (datetime.fromisoformat(last[0]["started_at"].replace("Z", "+00:00")) - timedelta(hours=1)) if last \
             else datetime.now(timezone.utc) - timedelta(hours=LOOKBACK_HOURS)
     t = time.time()
-    stats = {"rss": rss(since), "edgar": edgar(since)}
+    stats = {"rss": rss(since), "edgar": edgar(since), "amf": amf(since)}
     if with_gdelt:
         hours = int((datetime.now(timezone.utc) - since).total_seconds() // 3600) + 1
         stats["gdelt"] = gdelt(min(hours, 72))

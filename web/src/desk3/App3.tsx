@@ -12,7 +12,8 @@ import { axisStyle, Fresh, fr, N, useEChart, useFacts, useSeries } from './lib'
 import { ORACLE } from './oracle'
 import Pilot from './pilot'
 import { LabCause, LabEffet } from './lab'
-import { EventPage, Fil, Quality, Saved, SourcePage } from '../live/live'
+import { EventPage, Quality, Saved, SourcePage } from '../live/live'
+import { DzHeader, HomeDz } from '../design/Home'
 import type { Chapter, Subject } from './types'
 
 const SUBJECTS: Record<string, Subject> = { fed: FED, oracle: ORACLE }
@@ -53,8 +54,10 @@ export default function App3({ seg, params }: { seg: string[]; params: URLSearch
     window.addEventListener('desk:ask', h); return () => window.removeEventListener('desk:ask', h)
   }, [])
   const work = seg[0] === 'w' && subject
+  const dz = !seg.length  // écrans migrés sur le design de référence (design/Desk_v11.html)
   return (
-    <div className="d3">
+    <div className={dz ? 'd3 dz' : 'd3'}>
+      {dz ? <DzHeader home /> : <>
       <header className="d3-mast">
         <nav aria-label="Rubriques">
           <a href="#/" className={!seg.length || seg[0] === 'e' ? 'on' : ''}>Le fil</a>
@@ -70,7 +73,8 @@ export default function App3({ seg, params }: { seg: string[]; params: URLSearch
       </header>
       {(!seg.length || ['e', 'r', 'veille'].includes(seg[0])) ? <div className="d3-dateline"><span>Veille en continu</span><span>Sources primaires : SEC EDGAR, Réserve fédérale, BCE, BEA ; presse pour la détection seulement. Chaque chiffre est cité dans sa source.</span></div>
       : <div className="d3-dateline"><span>{meta?.snapshots.find(s => s.id === prefs.snapshot) ? `Données connues au ${fmtDate(meta.snapshots.find(s => s.id === prefs.snapshot)!.date)}` : ''}</span><span>Sources primaires : SEC, Réserve fédérale, BLS, BEA, FRED. Aucune donnée en temps réel.</span></div>}
-      {!seg.length ? <Fil />
+      </>}
+      {!seg.length ? <HomeDz />
         : seg[0] === 'e' ? (seg[2] === 'source' ? <SourcePage id={seg[1]} q={params.get('q') || undefined} /> : <EventPage key={seg[1]} id={seg[1]} />)
         : seg[0] === 'r' ? <Saved />
         : seg[0] === 'veille' ? <Quality />

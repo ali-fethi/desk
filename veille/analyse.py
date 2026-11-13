@@ -136,7 +136,7 @@ def link_press():
         primary = None
         key = _company_key(tri.get("company", ""))
         if len(key) >= 4:  # communiqué de l'entreprise ou d'une institution qui la nomme
-            for p in db.q("SELECT * FROM items WHERE kind IN ('wire','official','filing') AND published_at BETWEEN ? AND ? ORDER BY published_at DESC", (lo, hi)):
+            for p in db.q("SELECT * FROM items WHERE kind IN ('wire','official','filing','regulatory') AND published_at BETWEEN ? AND ? ORDER BY published_at DESC", (lo, hi)):
                 if f" {key} " in f" {_company_key(p['title'])} " or f" {key} " in f" {_company_key(p.get('company') or '')} ":
                     primary = p
                     break
@@ -203,6 +203,16 @@ def read_source(item) -> dict:
         for n in (ex99[:2] + main[:1]) or names[:1]:
             html, _ = get(f"{base}/{n}", ttl_s=None)
             parts.append((n, _text_of(html)))
+    elif item["url"].lower().endswith(".pdf"):
+        import subprocess
+        import tempfile
+        pdf, _ = get(item["url"], ttl_s=None, binary=True)
+        with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
+            f.write(pdf)
+            f.flush()
+            out = subprocess.run(["pdftotext", "-q", "-enc", "UTF-8", f.name, "-"], capture_output=True, timeout=60)
+        txt = re.sub(r"[ \t]+", " ", out.stdout.decode("utf-8", "replace"))
+        parts.append((item["url"].rsplit("/", 1)[-1], "\n".join(ln.strip() for ln in txt.split("\n") if ln.strip())))
     else:
         html, _ = get(item["url"], ttl_s=None)
         parts.append((item["url"], _text_of(html)))

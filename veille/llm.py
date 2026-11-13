@@ -27,7 +27,7 @@ def client():
     global _client
     if _client is None:
         import anthropic
-        _client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(),
+        _client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), timeout=180, max_retries=2,
                                       base_url=os.environ.get("DESK_ANTHROPIC_BASE_URL", "https://api.anthropic.com"))
     return _client
 

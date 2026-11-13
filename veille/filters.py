@@ -50,6 +50,12 @@ def run():
                     status, reason = "clustered", f"même société, même jour que {clusters[cluster]}"
                 else:
                     clusters[cluster] = it["id"]
+        elif it["kind"] == "regulatory":  # même émetteur, même minute : versions française et anglaise d'un même communiqué
+            cluster = f"amf:{it['company']}:{it['published_at'][:16]}"
+            if cluster in clusters:
+                status, reason = "clustered", f"même communiqué (autre langue) que {clusters[cluster]}"
+            else:
+                clusters[cluster] = it["id"]
         elif it["kind"] == "press":
             tk = _tokens(it["title"])
             if len(tk) < 4:

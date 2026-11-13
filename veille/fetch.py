@@ -46,10 +46,11 @@ def get(url: str, ttl_s: float = 3 * 3600, *, binary=False):
             return (b if binary else b.decode("utf-8", "replace")), meta
     host = urlparse(url).hostname or ""
     _throttle(host)
-    r = httpx.get(url, headers=_headers(url), timeout=40, follow_redirects=True)
-    if r.status_code == 429:  # GDELT et SEC : on attend puis on réessaie une fois
+    to = httpx.Timeout(30, connect=10)
+    r = httpx.get(url, headers=_headers(url), timeout=to, follow_redirects=True)
+    if r.status_code == 429 and not host.endswith("gdeltproject.org"):  # SEC : on attend puis on réessaie une fois ; GDELT : on passe
         time.sleep(20)
-        r = httpx.get(url, headers=_headers(url), timeout=40, follow_redirects=True)
+        r = httpx.get(url, headers=_headers(url), timeout=to, follow_redirects=True)
     if r.status_code >= 400:
         raise RuntimeError(f"HTTP {r.status_code} pour {redact(url)}")
     meta = {"t": time.time(), "url": redact(url), "status": r.status_code, "content_type": r.headers.get("content-type", ""),

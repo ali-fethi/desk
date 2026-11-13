@@ -1,0 +1,172 @@
+/* Système de design du Desk, extrait de design/Desk_v11.html (export Claude Design, référence visuelle d'Ali).
+   Jetons d'abord ; puis composants. Portée : .dz. Les moteurs existants (mécanismes, professeur) héritent des jetons
+   via la redéfinition des variables desk3 (--ink, --cobalt…) dans .dz : même code, nouvelle identité. */
+
+@font-face { font-family: 'Geist'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('./fonts/geist-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Geist Mono'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('./fonts/geist-mono-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Newsreader'; font-style: normal; font-weight: 200 800; font-display: swap; src: url('./fonts/newsreader-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Newsreader'; font-style: italic; font-weight: 200 800; font-display: swap; src: url('./fonts/newsreader-italic-latin.woff2') format('woff2'); }
+
+.dz, html:root .d3.dz {  /* plus spécifique que les thèmes desk3 (clair et encre) : le design est clair */
+  /* couleurs */
+  --dz-bg: #FBF4EE;          /* papier chaud de la page */
+  --dz-surface: #FFFFFF;     /* cartes */
+  --dz-line: #EADFD4;        /* bord des cartes, filets */
+  --dz-line-2: #F3EAE1;      /* séparateurs internes */
+  --dz-line-3: #F6EFE8;      /* séparateurs de listes */
+  --dz-grid: #F1E8DF;        /* grilles de graphiques */
+  --dz-pill-line: #E3D6CA;
+  --dz-ink: #1A1410;
+  --dz-ink-2: #5C524A;
+  --dz-muted: #8C8077;
+  --dz-faint: #A89A8E;
+  --dz-faint-2: #B5A79A;
+  --dz-accent: #F06A2A;      /* orange : action, chiffre manipulable, élément vivant */
+  --dz-accent-hover: #D9561C;
+  --dz-accent-deep: #B4440F;
+  --dz-accent-tint: #FFEBDD;
+  --dz-accent-tint-2: #FFE4D2;
+  --dz-accent-wash: #FFF6EF;
+  --dz-accent-line: #F6B48E;
+  --dz-loss: #C2361D;
+  --dz-loss-tint: #FFE4DC;
+  --dz-loss-ink: #9A2412;
+  /* typographie */
+  --dz-sans: 'Geist', system-ui, sans-serif;     /* interface, 14 px */
+  --dz-serif: 'Newsreader', Georgia, serif;      /* titres et texte éditorial */
+  --dz-mono: 'Geist Mono', ui-monospace, monospace; /* bandeau de chiffres */
+  /* formes */
+  --dz-radius: 10px;
+  --dz-shadow: 0 1px 0 rgba(26, 20, 16, 0.03), 0 1px 2px rgba(26, 20, 16, 0.04);
+  --dz-pop-shadow: 0 24px 50px -20px rgba(21, 23, 28, 0.3);
+
+  /* pont vers les moteurs desk3 : même code, identité du design */
+  --paper: var(--dz-bg); --sheet: var(--dz-surface); --ink: var(--dz-ink); --ink-2: var(--dz-ink-2); --muted: var(--dz-muted);
+  --rule: var(--dz-line); --rule-2: var(--dz-line-2); --cobalt: var(--dz-accent); --cobalt-soft: var(--dz-accent-tint-2);
+  --loss: var(--dz-loss); --loss-soft: var(--dz-loss-tint); --ochre: var(--dz-accent-deep); --ochre-soft: var(--dz-accent-wash);
+  --serif: var(--dz-serif); --cond: var(--dz-sans); --mono: var(--dz-mono);
+
+  min-height: 100vh; background: var(--dz-bg); color: var(--dz-ink); font: 400 14px/1.45 var(--dz-sans);
+  -webkit-font-smoothing: antialiased; color-scheme: light;
+}
+.dz ::selection { background: var(--dz-accent-tint-2); }
+.dz a { color: var(--dz-ink); }
+.dz a:hover { color: var(--dz-accent-hover); }
+.dz button:focus-visible, .dz input:focus-visible, .dz a:focus-visible { outline: 2px solid var(--dz-accent-hover); outline-offset: 2px; }
+.dz input:focus, .dz textarea:focus { outline: none; }
+
+@keyframes dz-rise { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes dz-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .dz *, .dz *::before { animation: none !important; transition: none !important; } }
+
+/* ---------- en-tête ---------- */
+.dz-hdr { position: sticky; top: 0; z-index: 20; background: rgba(251, 244, 238, 0.86); backdrop-filter: blur(10px); border-bottom: 1px solid var(--dz-line); }
+.dz-hdr-in { max-width: 1360px; margin: 0 auto; padding: 10px 32px; display: flex; align-items: center; gap: 24px; }
+.dz-logo { cursor: pointer; border: 0; background: transparent; padding: 0; font: 400 24px var(--dz-serif); letter-spacing: -0.02em; color: var(--dz-ink); text-decoration: none; }
+.dz-back { font: 400 13.5px var(--dz-sans); color: var(--dz-muted); text-decoration: none; white-space: nowrap; }
+.dz-back:hover { color: var(--dz-ink); }
+.dz-nav { display: flex; gap: 16px; font-size: 13px; }
+.dz-nav a { color: var(--dz-muted); text-decoration: none; white-space: nowrap; }
+.dz-nav a:hover, .dz-nav a.on { color: var(--dz-ink); }
+.dz-ask { flex: 0 1 560px; min-width: 0; display: flex; gap: 8px; align-items: center; background: var(--dz-surface); border: 1px solid var(--dz-pill-line); border-radius: 999px; padding: 4px 4px 4px 16px; }
+.dz-ask input { flex: 1; min-width: 0; border: 0; background: transparent; font: 400 14px var(--dz-sans); color: var(--dz-ink); padding: 7px 0; }
+.dz-ask button { cursor: pointer; border: 0; background: var(--dz-accent); color: #fff; border-radius: 999px; padding: 7px 14px; font: 500 13px var(--dz-sans); }
+.dz-ask button:hover { background: var(--dz-accent-hover); }
+
+/* ---------- bandeau de chiffres ---------- */
+.dz-tape { position: relative; border-bottom: 1px solid var(--dz-line); overflow: hidden; white-space: nowrap; font: 400 12.5px var(--dz-mono); color: var(--dz-muted); background: rgba(255, 255, 255, 0.45); }
+.dz-tape-run { display: inline-flex; animation: dz-marquee 60s linear infinite; padding: 9px 0; }
+.dz-tape:hover .dz-tape-run { animation-play-state: paused; }
+.dz-tape a { display: inline-flex; gap: 8px; align-items: baseline; padding: 0 22px; border-right: 1px solid var(--dz-line); text-decoration: none; color: var(--dz-muted); }
+.dz-tape a b { font-weight: 400; color: var(--dz-ink); }
+.dz-tape a i { font-style: normal; color: var(--dz-accent-hover); }
+.dz-tape a i.neg { color: var(--dz-loss); }
+
+/* ---------- mise en page ---------- */
+.dz-glow { position: relative; overflow: hidden; }
+.dz-glow::before { content: ""; position: absolute; top: -360px; left: -260px; width: 1100px; height: 780px; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 138, 76, 0.14), rgba(255, 138, 76, 0.04) 55%, rgba(255, 138, 76, 0)); }
+.dz-glow::after { content: ""; position: absolute; top: 300px; right: -320px; width: 760px; height: 640px; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 180, 120, 0.10), rgba(255, 180, 120, 0)); }
+.dz-main { position: relative; z-index: 1; max-width: 1440px; margin: 0 auto; padding: 24px 32px 72px; display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.dz-col-main { flex: 2 1 660px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.dz-col-side { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+
+/* ---------- cartes, pastilles, boutons ---------- */
+.dz-card { background: var(--dz-surface); border: 1px solid var(--dz-line); border-radius: var(--dz-radius); box-shadow: var(--dz-shadow); }
+.dz-card-pad { padding: 20px 24px; }
+.dz-sec-title { font-size: 13.5px; font-weight: 500; }
+.dz-meta { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; font-size: 12.5px; line-height: 1.4; color: var(--dz-muted); }
+.dz-chip { display: inline-flex; gap: 6px; align-items: center; background: var(--dz-accent-tint); color: var(--dz-accent-deep); border-radius: 999px; padding: 3px 10px; white-space: nowrap; font-size: 12.5px; }
+.dz-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--dz-accent); }
+.dz-chip.plain::before { display: none; }
+.dz-cta { cursor: pointer; display: inline-block; border: 0; background: var(--dz-accent); color: #fff !important; border-radius: 999px; padding: 11px 20px; font: 600 14px var(--dz-sans); white-space: nowrap; text-decoration: none; }
+.dz-cta:hover { background: var(--dz-accent-hover); }
+.dz-pill { cursor: pointer; border: 1px solid var(--dz-pill-line); background: var(--dz-surface); border-radius: 999px; padding: 6px 12px; font: 500 13px var(--dz-sans); color: var(--dz-ink); }
+.dz-pill:hover { border-color: var(--dz-ink); }
+.dz-pill.on { background: var(--dz-ink); color: #fff; border-color: var(--dz-ink); }
+.dz-pill.yes.on { background: var(--dz-accent); border-color: var(--dz-accent); }
+
+/* ---------- accueil : la carte principale ---------- */
+.dz-hero { overflow: hidden; }
+.dz-hero-top { padding: 26px 28px 8px; display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: center; }
+.dz-hero-text { flex: 1 1 300px; min-width: 0; }
+.dz-hero-title { display: block; margin-top: 18px; font: 400 clamp(32px, 3.2vw, 50px)/1.06 var(--dz-serif); letter-spacing: -0.03em; color: var(--dz-ink); text-wrap: balance; text-decoration: none; }
+.dz-hero-title:hover { color: var(--dz-accent-deep); }
+.dz-hero-dek { font: 400 16.5px/1.55 var(--dz-serif); color: var(--dz-ink-2); margin: 12px 0 0; text-wrap: pretty; }
+.dz-hero-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 20px; }
+.dz-hero-viz { flex: 1 1 340px; min-width: 0; max-width: 520px; }
+.dz-hero-viz .lv-mech { font-size: 13px; }
+.dz-hero-viz .lv-note { display: none; }
+.dz-parts { border-top: 1px solid var(--dz-line-2); padding: 6px 20px 10px; margin-top: 10px; }
+.dz-part { width: 100%; border: 0; border-bottom: 1px solid var(--dz-line-3); background: transparent; padding: 12px 8px; display: grid; grid-template-columns: 28px minmax(0, 1fr) 30px;
+  gap: 14px; align-items: center; text-align: left; border-radius: 10px; text-decoration: none; color: inherit; }
+.dz-part:last-child { border-bottom: 0; }
+.dz-part:hover { background: var(--dz-accent-wash); color: inherit; }
+.dz-part .n { font: 400 18px var(--dz-serif); color: var(--dz-faint-2); font-variant-numeric: tabular-nums; }
+.dz-part .t { display: flex; flex-direction: column; gap: 2px; }
+.dz-part .t b { font: 500 12px var(--dz-sans); color: var(--dz-muted); }
+.dz-part .t span { font: 400 16.5px/1.35 var(--dz-serif); color: var(--dz-ink); text-wrap: pretty; }
+.dz-part .ar { width: 28px; height: 28px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 14px; background: var(--dz-accent-wash); color: var(--dz-accent-deep); }
+
+/* ---------- le fil (colonne) ---------- */
+.dz-wire { padding: 20px 24px 8px; }
+.dz-wire-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.dz-wire-head span { font-size: 12px; color: var(--dz-muted); }
+.dz-wire-item { width: 100%; border-top: 1px solid var(--dz-line-2); padding: 16px 0; margin-top: 12px; display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: inherit; }
+.dz-wire-item:hover { opacity: 0.75; color: inherit; }
+.dz-wire-item .m { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 12px; line-height: 1.4; color: var(--dz-muted); }
+.dz-wire-item .t { font: 400 20px/1.2 var(--dz-serif); letter-spacing: -0.015em; text-wrap: pretty; }
+.dz-wire-item .d { font: 400 14.5px/1.5 var(--dz-serif); color: var(--dz-ink-2); text-wrap: pretty; }
+.dz-wire-item.seen .t { color: var(--dz-ink-2); }
+.dz-wire-gest { display: flex; gap: 6px; margin-top: 2px; }
+.dz-wire-gest button { cursor: pointer; border: 1px solid var(--dz-line); background: transparent; border-radius: 999px; padding: 2px 9px; font: 400 12px var(--dz-sans); color: var(--dz-muted); }
+.dz-wire-gest button:hover { border-color: var(--dz-ink-2); color: var(--dz-ink); }
+.dz-wire-gest button.on { background: var(--dz-accent); border-color: var(--dz-accent); color: #fff; }
+.dz-wire-gest button.off.on { background: var(--dz-ink-2); border-color: var(--dz-ink-2); }
+
+/* ---------- petits blocs ---------- */
+.dz-stat { display: grid; grid-template-columns: auto auto; gap: 4px 16px; margin-top: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.dz-stat span:nth-child(odd) { color: var(--dz-muted); }
+.dz-empty { color: var(--dz-muted); font-size: 14px; padding: 18px 0; }
+.dz-foot { font-size: 12.5px; color: var(--dz-muted); }
+.dz-link { cursor: pointer; border: 0; background: none; padding: 0; color: var(--dz-accent-deep); font: 500 13px var(--dz-sans); text-decoration: none; }
+.dz-link:hover { color: var(--dz-accent-hover); }
+
+@media (max-width: 760px) {
+  .dz-hdr-in { padding: 10px 16px; gap: 12px; flex-wrap: wrap; }
+  .dz-ask { flex: 1 1 100%; order: 3; }
+  .dz-main { padding: 16px 16px 56px; }
+  .dz-hero-top { padding: 20px 18px 6px; }
+  .dz-parts { padding: 4px 8px 8px; }
+  .dz-wire { padding: 16px 18px 6px; }
+}
+.dz-bignums { display: grid; gap: 18px; }
+.dz-bignums b { display: block; font: 400 44px/1 var(--dz-serif); letter-spacing: -0.02em; color: var(--dz-ink); font-variant-numeric: tabular-nums; }
+.dz-bignums span { font-size: 13px; color: var(--dz-muted); }
+/* moteurs desk3 dans l'identité du design */
+.dz .lv-bars i { background: linear-gradient(90deg, #FFA06A, var(--dz-accent)); border-radius: 3px; }
+.dz .lv-bars i.b1 { background: var(--dz-loss); }
+.dz .lv-bars > div { font-family: var(--dz-sans); font-size: 13px; }
+.dz .lv-big b { font-family: var(--dz-serif); font-weight: 400; letter-spacing: -0.02em; }
+.dz-hero-actions .dz-pill { text-align: left; max-width: 100%; }

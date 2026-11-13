@@ -23,8 +23,12 @@ def _event(e, full=False):
     out["dek"] = (e["card"] or {}).get("dek")
     out["publisher"] = (e["sources"] or [{}])[0].get("publisher")
     out["mechanism_type"] = (e["mechanism"] or {}).get("type") if e["mechanism"] else None
-    fb = db.q("SELECT kind FROM feedback WHERE event_id=? ORDER BY at DESC", (e["id"],))
+    fb = db.q("SELECT kind FROM feedback WHERE event_id=? AND kind != 'shallow' ORDER BY at DESC", (e["id"],))
     out["feedback"] = fb[0]["kind"] if fb else None
+    out["shallow"] = bool(db.q("SELECT 1 FROM feedback WHERE event_id=? AND kind='shallow'", (e["id"],)))
+    q = json.loads(e["quality"]) if isinstance(e.get("quality"), str) and e["quality"] else (e.get("quality") or {})
+    out["judge"] = {"score": q.get("score"), "comment": q.get("commentaire")} if q.get("score") is not None else None
+    out["zone"] = e.get("zone")
     out["saved"] = bool(db.q("SELECT 1 FROM saved WHERE event_id=?", (e["id"],)))
     out["viewed"] = bool(db.q("SELECT 1 FROM views WHERE event_id=?", (e["id"],)))
     if full:
@@ -46,6 +50,22 @@ def events(days: int = 7):
     return {"events": [e for e in evs if e["feedback"] not in ("not_interesting", "duplicate", "false_signal")],
             "hidden": sum(1 for e in evs if e["feedback"] in ("not_interesting", "duplicate", "false_signal")),
             "last_run": last[0] if last else None}
+
+
+@router.get("/tape")
+def tape(n: int = 12):
+    """Bandeau de l'accueil : un chiffre vérifié par événement récent (citation exacte retrouvée dans la source, jamais un chiffre calculé)."""
+    out = []
+    for e in events(days=7)["events"][: n * 2]:
+        full = db.loads(db.q("SELECT figures, company, title FROM events WHERE id=?", (e["id"],))[0], "figures")
+        f = next((f for f in (full["figures"] or []) if not f.get("calc") and f.get("quote")), None)
+        if not f:
+            continue
+        who = (full.get("company") or "").split(",")[0].title()[:24] or (e["title"][:26].rsplit(" ", 1)[0] + "…")
+        out.append({"event_id": e["id"], "k": f"{who} · {f['label']}"[:60], "value": f["value"], "unit": f["unit"], "raw": f.get("raw", "")})
+        if len(out) >= n:
+            break
+    return out
 
 
 @router.get("/event/{eid}")
@@ -78,9 +98,14 @@ def view(eid: str):
 @router.post("/event/{eid}/feedback")
 def feedback(eid: str, body: dict = Body(...)):
     kind = body.get("kind")
+    if kind in ("shallow", "not_shallow"):  # « analyse trop plate » : indépendant de l'intérêt de l'événement
+        db.x("DELETE FROM feedback WHERE event_id=? AND kind='shallow'", (eid,))
+        if kind == "shallow":
+            db.upsert("feedback", {"id": db.new_id("fb"), "event_id": eid, "at": db.now(), "kind": "shallow", "note": body.get("note", "")})
+        return {"ok": True, "shallow": kind == "shallow"}
     if kind not in ("interesting", "not_interesting", "duplicate", "false_signal", "clear"):
         raise HTTPException(400, "geste inconnu")
-    db.x("DELETE FROM feedback WHERE event_id=? AND kind IN ('interesting','not_interesting','duplicate','false_signal')", (eid,))
+    db.x("DELETE FROM feedback WHERE event_id=? AND kind IN ('interesting','not_interesting','duplicate','false_signal')", (eid,))  # un seul avis d'intérêt
     if kind != "clear":
         db.upsert("feedback", {"id": db.new_id("fb"), "event_id": eid, "at": db.now(), "kind": kind, "note": body.get("note", "")})
     return {"ok": True, "kind": None if kind == "clear" else kind}
@@ -168,6 +193,12 @@ def quality(days: int = 7):
         "budget": {"month": month(), "veille_cap_usd": VEILLE_CAP_USD, "veille_spent_usd": round(sp["done"], 4), "veille_reserved_usd": round(sp["reserved"], 4),
                    "by_purpose": by_purpose, "total_credits_usd": TOTAL_CREDITS_USD, "professor_by_conversation": prof},
         "runs": [db.loads(r, "stats") for r in db.q("SELECT * FROM runs ORDER BY started_at DESC LIMIT 8")],
+        "shallow": k.get("shallow", 0),
+        "events": [_event(e) for e in db.q("SELECT * FROM events WHERE status='published' AND published_at >= datetime('now', ?) ORDER BY published_at DESC", (since,))],
+        "by_zone": db.q("SELECT COALESCE(e.zone, '—') zone, COUNT(*) published, SUM(CASE WHEN f.kind='interesting' THEN 1 ELSE 0 END) interesting "
+                        "FROM events e LEFT JOIN feedback f ON f.event_id=e.id AND f.kind='interesting' WHERE e.status='published' "
+                        "AND e.published_at >= datetime('now', ?) GROUP BY zone ORDER BY published DESC", (since,)),
+        "by_source": db.q("SELECT source, status, COUNT(*) n FROM items WHERE fetched_at >= datetime('now', ?) GROUP BY source, status", (since,)),
     }
 
 

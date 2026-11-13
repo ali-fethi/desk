@@ -146,3 +146,11 @@
 .d3 .lv-fig > button.calc { border-style: dashed; }
 .d3 .lv-quote.calc { font-style: normal; font-family: var(--cond); font-size: 13.5px; }
 .d3 .lv-quote.calc .in { display: block; margin-top: 4px; font: italic 13.5px/1.4 var(--serif); }
+.d3 .lv-flat { background: none; border: 1px solid var(--rule); border-radius: 999px; padding: 3px 11px; color: var(--ink-2); font: 13px var(--cond); cursor: pointer; margin-left: 8px; }
+.d3 .lv-flat.on { background: var(--ochre); border-color: var(--ochre); color: var(--sheet); }
+.d3 .lv-hint { font: 13.5px var(--cond); color: var(--muted); }
+.d3 .lv-qtable { width: 100%; border-collapse: collapse; font: 14px var(--cond); }
+.d3 .lv-qtable th { text-align: left; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--rule); padding: 6px 8px; }
+.d3 .lv-qtable td { border-bottom: 1px solid var(--rule-2); padding: 7px 8px; vertical-align: top; }
+.d3 .lv-qtable td.yes { color: var(--cobalt); font-weight: 600; } .d3 .lv-qtable td.none { color: var(--muted); }
+.d3 .lv-qtable td.judge { color: var(--muted); font-size: 12.5px; } .d3 .lv-qtable td.judge span { display: block; }
