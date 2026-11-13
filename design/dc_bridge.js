@@ -1,0 +1,24 @@
+// ---- DESK : pont de données (inséré avant la classe d'origine par design/build_home.py) ----
+// Le Desk fournit les données ; le rendu reste celui de Claude Design. Chaque chiffre garde sa nature.
+const DESK_IDS = ["o_capex_ytd_q1fy26", "c_o_capex_q2fy26", "c_o_capex_q3fy26", "c_o_capex_q4fy26", "o_capex_q1fy27",
+  "o_cfo_ytd_q1fy26", "c_o_cfo_q2fy26", "c_o_cfo_q3fy26", "c_o_cfo_q4fy26", "o_cfo_q1fy27", "o_capex_fy26", "o_cfo_fy26", "c_o_fcf_fy26",
+  "c_o_cfo_cover_fy26", "c_o_bonds_total", "o_eq_gross", "o_eq_price", "o_eq_ref_oct30", "o_eq_ref_nov2", "c_o_disc_oct30", "c_o_disc_nov2"];
+const DESK_CH = ["cash", "equity", "bonds", "capital", "fed"];
+let DESK_F = {};  // faits du Desk par identifiant : valeur, unité, nature, vérification, source
+const deskV = id => (DESK_F[id] ? DESK_F[id].value : NaN);
+const deskFr = (v, d) => (v < 0 ? "−" : "") + Math.abs(v).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const deskU = (v, u, d) => deskFr(v, d) + (u === "%" ? " %" : u ? " " + u : "");
+const deskNature = f => !f ? "" : f.verification === "manual" ? "Saisi à la main, non vérifié"
+  : f.nature === "calculated" ? "Calculé par le Desk" + (f.formula ? " : " + f.formula : "")
+  : "Vérifié dans la source" + (f.source && f.source.title ? " : " + f.source.title : "");
+const deskWhen = iso => { if (!iso) return ""; const d = new Date(iso), h = (Date.now() - d) / 3.6e6;
+  if (h < 1) return "il y a " + Math.max(1, Math.round(h * 60)) + " min"; if (h < 24) return "il y a " + Math.round(h) + " h";
+  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }); };
+const deskDec = raw => { const m = String(raw || "").replace(/,(?=\d{3})/g, "").match(/[.,](\d+)/); return m ? Math.min(m[1].length, 3) : 0; };
+const deskFig = f => deskU(f.value, f.unit, f.calc ? (Math.abs(f.value) >= 100 ? 0 : 2) : (f.raw ? deskDec(f.raw) : (Math.abs(f.value) >= 100 ? 0 : 2)));
+const deskPlain = s => String(s || "").replace(/\s*\[[^\]]{1,160}\]/g, "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/^#+\s*/gm, "").replace(/^\s*[-*]\s+/gm, "• ");
+const deskJ = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + " : " + r.status); return r.json(); });
+const deskPost = (u, b) => fetch(u, { method: b === null ? "DELETE" : "POST", headers: { "Content-Type": "application/json" }, body: b === null ? undefined : JSON.stringify(b) }).then(r => r.json());
+const DESK_PILL = { line: "#1A1410", bg: "#FFFFFF", fg: "#1A1410" }, DESK_PILL_ON = { line: "#1A1410", bg: "#1A1410", fg: "#FFFFFF" };
+const deskRow = (i, label, status, go, on) => ({ num: i + 1, label, status, go, fgD: "#1A1410", stFg: on ? "#D9561C" : "#8C8077",
+  arBg: on ? "#F06A2A" : "#F3EAE2", arFg: on ? "#FFFFFF" : "#1A1410" });

@@ -28,7 +28,7 @@ export function DzHeader({ home, active }: { home: boolean; active?: string }) {
         {!home && <a className="dz-back" href="/dc/">← Le fil</a>}
         <div style={{ flex: 1 }} />
         <nav className="dz-nav" aria-label="Rubriques">
-          <a href="#/r" className={active === 'r' ? 'on' : ''}>Mes recherches</a>
+          <a href="/dc/#/r">Mes recherches</a>
           <a href="#/veille" className={active === 'veille' ? 'on' : ''}>Veille</a>
         </nav>
         <div className="dz-ask">

@@ -48,7 +48,15 @@
 
 - **Golfe :** pas de source officielle accessible. Choix à faire par Ali : accès licencié (Argaam, LSEG) ou communiqués diffusés par les fils.
 - **Le professeur** répond encore trop longuement sur l'accueil.
-- **Écrans encore à passer en composants d'origine :** vue dossier, page d'événement, Mes recherches (en cours le 13 novembre).
+- **Fait le 13 novembre au soir :**
+  - **Vues servies par le composant d'origine** dans `/dc/` :
+    - accueil (événement phare de la veille, fil, dossier Oracle) ;
+    - vue dossier Oracle (`#/dossier/oracle`), chiffres liés aux faits du Desk ;
+    - page d'événement (`#/e/<id>`) ;
+    - Mes recherches (`#/r`).
+  - **Code :** le pont de données est dans `design/dc_bridge.js` (fonctions communes) et `design/dc_methods.js` (méthodes ajoutées à la classe d'origine) ; `design/build_home.py` les insère et vérifie chaque remplacement.
+  - **Nature de chaque chiffre :** vérifiée, calculée ou saisie à la main ; elle s'affiche au survol, et en clair pour une saisie non vérifiée (clôture du 2 novembre, 119,22 $).
+  - **Restent dans l'ancien habillage :** la source surlignée (`/#/e/<id>/source`), les mécanismes interactifs (`/#/e/<id>?m=1`), Qualité (`/#/veille`) et les chapitres Oracle 3 à 5 (`/#/s/oracle…`).
 
 ## 1. Ce qu'est le projet, en une phrase
 

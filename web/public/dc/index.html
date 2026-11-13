@@ -385,7 +385,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #D9561C;outline-offse
   <header style="position:sticky;top:0;z-index:20;background:{{ hdrBg }};backdrop-filter:blur(10px);border-bottom:1px solid {{ hdrLine }}">
     <div style="max-width:1360px;margin:0 auto;padding:10px 32px;display:flex;align-items:center;gap:24px">
       <button sc-camel-on-click="{{ goHome }}" style="cursor:pointer;border:0;background:transparent;padding:0;font:400 24px 'Newsreader', serif;letter-spacing:-0.02em;color:{{ pageFg }}">Desk</button>
-      <sc-if value="{{ isCase }}" hint-placeholder-val="{{ false }}">
+      <sc-if value="{{ showBack }}" hint-placeholder-val="{{ false }}">
         <button sc-camel-on-click="{{ goHome }}" style="cursor:pointer;border:0;background:transparent;padding:0;white-space:nowrap;font:400 13.5px 'Geist', sans-serif;color:#8C8077" style-hover="color:#1A1410">← Le fil</button>
       </sc-if>
       <div style="flex:1"></div>
@@ -441,14 +441,15 @@ button:focus-visible,input:focus-visible{outline:2px solid #D9561C;outline-offse
           <div style="padding:26px 28px 8px;display:flex;flex-wrap:wrap;gap:20px 32px;align-items:center">
             <div style="flex:1 1 300px;min-width:0">
               <div style="display:flex;gap:6px 12px;align-items:center;font-size:12.5px;line-height:1.4;color:#8C8077;flex-wrap:wrap">
-                <span style="display:inline-flex;gap:6px;align-items:center;background:#FFEBDD;color:#B4440F;border-radius:999px;padding:3px 10px;white-space:nowrap"><span style="width:6px;height:6px;border-radius:50%;background:#F06A2A;"></span>Dossier en cours</span>
-                <span style="white-space:nowrap">Finance de l'IA</span><span style="white-space:nowrap">4 novembre 2026</span>
+                <span style="display:inline-flex;gap:6px;align-items:center;background:#FFEBDD;color:#B4440F;border-radius:999px;padding:3px 10px;white-space:nowrap"><span style="width:6px;height:6px;border-radius:50%;background:#F06A2A;"></span>{{ leadChip }}</span>
+                <span style="white-space:nowrap">{{ leadTheme }}</span><span style="white-space:nowrap">{{ leadDate }}</span>
               </div>
-              <button sc-camel-on-click="{{ openOracle }}" style="cursor:pointer;display:block;border:0;background:transparent;padding:0;margin-top:18px;text-align:left;font:400 clamp(32px, 3.2vw, 50px)/1.06 'Newsreader', serif;letter-spacing:-0.03em;color:#1A1410;text-wrap:balance" style-hover="color:#B4440F">Oracle lève 20 milliards pour financer ses centres de données</button>
-              <p style="font:400 16.5px/1.55 'Newsreader', serif;color:#5C524A;margin:12px 0 0;text-wrap:pretty">Le capex de l'IA dépasse ce que l'exploitation rapporte. Les 20 milliards levés comblent presque exactement le trou.</p>
-              <button sc-camel-on-click="{{ openOracle }}" style="cursor:pointer;margin-top:20px;border:0;background:#F06A2A;color:#FFFFFF;border-radius:999px;padding:11px 20px;font:600 14px 'Geist', sans-serif;white-space:nowrap" style-hover="background:#D9561C">{{ resumeLabel }}</button>
+              <button sc-camel-on-click="{{ openLead }}" style="cursor:pointer;display:block;border:0;background:transparent;padding:0;margin-top:18px;text-align:left;font:400 clamp(32px, 3.2vw, 50px)/1.06 'Newsreader', serif;letter-spacing:-0.03em;color:#1A1410;text-wrap:balance" style-hover="color:#B4440F">{{ leadTitle }}</button>
+              <p style="font:400 16.5px/1.55 'Newsreader', serif;color:#5C524A;margin:12px 0 0;text-wrap:pretty">{{ leadDek }}</p>
+              <button sc-camel-on-click="{{ openLead }}" style="cursor:pointer;margin-top:20px;border:0;background:#F06A2A;color:#FFFFFF;border-radius:999px;padding:11px 20px;font:600 14px 'Geist', sans-serif;white-space:nowrap" style-hover="background:#D9561C">{{ resumeLabel }}</button>
             </div>
             <div style="flex:1 1 340px;min-width:0;max-width:480px">
+<sc-if value="{{ leadIsOracle }}" hint-placeholder-val="{{ true }}">
               <svg sc-camel-view-box="0 0 520 300" style="width:100%;height:auto;display:block;overflow:visible" sc-camel-on-mouse-leave="{{ bubOut }}">
                 <defs>
                   <radialGradient id="capexB" cx="35%" cy="30%" r="80%"><stop offset="0" style="stop-color:#F3824A"></stop><stop offset="1" style="stop-color:#EC6A2C"></stop></radialGradient>
@@ -459,12 +460,12 @@ button:focus-visible,input:focus-visible{outline:2px solid #D9561C;outline-offse
                   <text x="-999" y="-999" display="none" style="fill:#4A1A05;font-size:12px;font-weight:500;text-anchor:middle;font-family:'Geist', sans-serif;pointer-events:none">Trou</text>
                 </g>
                 <line x1="218" y1="82" x2="238" y2="56" style="stroke:#1A1410;stroke-width:1;pointer-events:none"></line>
-                  <text x="240" y="50" style="fill:#1A1410;font-size:19px;text-anchor:start;font-family:'Newsreader', serif;letter-spacing:-0.02em;pointer-events:none">Trou : 23,68 Md$</text>
+                  <text x="240" y="50" style="fill:#1A1410;font-size:19px;text-anchor:start;font-family:'Newsreader', serif;letter-spacing:-0.02em;pointer-events:none">{{ gapText }}</text>
                 <g sc-camel-on-mouse-enter="{{ bubCfo }}" sc-camel-on-click="{{ openP0 }}" style="cursor:pointer;opacity:{{ boCfo }};transition:opacity .2s">
                   <circle cx="132" cy="168" r="83.4" style="fill:#1A1410"></circle>
-                  <text x="132" y="156" style="fill:#C9BDB2;font-size:11.5px;font-weight:500;text-anchor:middle;font-family:'Geist', sans-serif;pointer-events:none">Flux d’exploitation</text><text x="132" y="186" style="fill:#FFFFFF;font-size:32px;text-anchor:middle;font-family:'Newsreader', serif;letter-spacing:-0.02em;pointer-events:none">31,98</text><text x="132" y="204" style="fill:#C9BDB2;font-size:11px;font-weight:400;text-anchor:middle;font-family:'Geist', sans-serif;pointer-events:none">Md$ rentrés</text>
+                  <text x="132" y="156" style="fill:#C9BDB2;font-size:11.5px;font-weight:500;text-anchor:middle;font-family:'Geist', sans-serif;pointer-events:none">Flux d’exploitation</text><text x="132" y="186" style="fill:#FFFFFF;font-size:32px;text-anchor:middle;font-family:'Newsreader', serif;letter-spacing:-0.02em;pointer-events:none">{{ cfoBubble }}</text><text x="132" y="204" style="fill:#C9BDB2;font-size:11px;font-weight:400;text-anchor:middle;font-family:'Geist', sans-serif;pointer-events:none">Md$ rentrés</text>
                 </g>
-                <text x="150" y="22" style="fill:#1A1410;font-size:12.5px;font-weight:600;text-anchor:middle;font-family:'Geist', sans-serif;pointer-events:none">Capex 55,66 Md$ dépensés</text>
+                <text x="150" y="22" style="fill:#1A1410;font-size:12.5px;font-weight:600;text-anchor:middle;font-family:'Geist', sans-serif;pointer-events:none">{{ capexBubble }}</text>
                 <line x1="150" y1="30" x2="150" y2="40" style="stroke:#1A1410;stroke-width:1"></line>
                 <text x="318" y="168" style="fill:#8C8077;font-size:40px;text-anchor:middle;font-family:'Newsreader', serif;letter-spacing:-0.02em;pointer-events:none">≈</text>
                 <g sc-camel-on-mouse-enter="{{ bubAct }}" sc-camel-on-click="{{ openP1 }}" style="cursor:pointer;opacity:{{ boAct }};transition:opacity .2s">
@@ -477,11 +478,13 @@ button:focus-visible,input:focus-visible{outline:2px solid #D9561C;outline-offse
                 </g>
                 <text x="435" y="74" style="fill:#1A1410;font-size:12.5px;font-weight:600;text-anchor:middle;font-family:'Geist', sans-serif;pointer-events:none">Levée 20 Md$</text>
               </svg>
-              <div style="min-height:40px;margin-top:4px;font-size:13px;line-height:1.45;color:#5C524A;text-align:center;text-wrap:pretty">{{ bubCaption }}</div>
+              <div style="min-height:40px;margin-top:4px;font-size:13px;line-height:1.45;color:#5C524A;text-align:center;text-wrap:pretty">{{ bubCaption }}</div></sc-if>
+<sc-if value="{{ leadNotOracle }}" hint-placeholder-val="{{ false }}"><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-bottom:12px;border-bottom:1px solid #F3EAE1">
+<sc-for list="{{ leadFigs }}" as="x" hint-placeholder-count="3"><div style="min-width:0" title="{{ x.title }}"><div style="font-size:12px;color:#8C8077;white-space:nowrap">{{ x.label }}</div><div style="font:400 clamp(18px, 1.7vw, 24px)/1.2 'Newsreader', serif;white-space:nowrap;font-variant-numeric:tabular-nums;color:{{ x.color }}">{{ x.value }}</div></div></sc-for></div></sc-if>
             </div>
           </div>
 
-          <div style="padding:8px 28px 22px;border-top:1px solid #F3EAE1;margin-top:10px">
+          <sc-if value="{{ leadIsOracle }}" hint-placeholder-val="{{ true }}"><div style="padding:8px 28px 22px;border-top:1px solid #F3EAE1;margin-top:10px">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:14px">
               <span style="font-size:13.5px;font-weight:500">Trimestre par trimestre</span>
               <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#8C8077">
@@ -506,10 +509,10 @@ button:focus-visible,input:focus-visible{outline:2px solid #D9561C;outline-offse
                 <g style="opacity:{{ annOp }};transition:opacity .2s;pointer-events:none">
                   <line x1="560.8" y1="-6" x2="560.8" y2="10" style="stroke:#1A1410;stroke-width:1"></line>
                   <rect x="452" y="-32" width="132" height="26" rx="13" style="fill:#1A1410"></rect>
-                  <text x="518" y="-15" style="fill:#FFFFFF;font-size:11.5px;font-weight:500;text-anchor:middle;font-family:'Geist', sans-serif;pointer-events:none">28,50 Md$ en 3 mois</text>
+                  <text x="518" y="-15" style="fill:#FFFFFF;font-size:11.5px;font-weight:500;text-anchor:middle;font-family:'Geist', sans-serif;pointer-events:none">{{ capexQText }}</text>
                   <line x1="340" y1="192" x2="340" y2="198" style="stroke:#C2361D;stroke-width:1"></line>
                   <rect x="272" y="198" width="136" height="22" rx="11" style="fill:#FFE4DC"></rect>
-                  <text x="340" y="213" style="fill:#9A2412;font-size:11px;font-weight:600;text-anchor:middle;font-family:'Geist', sans-serif;pointer-events:none">Pire trimestre : −11,40</text>
+                  <text x="340" y="213" style="fill:#9A2412;font-size:11px;font-weight:600;text-anchor:middle;font-family:'Geist', sans-serif;pointer-events:none">{{ worstText }}</text>
                 </g>
               </svg>
               <sc-if value="{{ tipShow }}" hint-placeholder-val="{{ false }}">
@@ -525,8 +528,9 @@ button:focus-visible,input:focus-visible{outline:2px solid #D9561C;outline-offse
             </div>
           </div>
 
+          </sc-if>
           <div style="border-top:1px solid #F3EAE1;padding:6px 20px 10px">
-            <sc-for list="{{ oracleParts }}" as="p" hint-placeholder-count="5">
+            <sc-for list="{{ leadParts }}" as="p" hint-placeholder-count="5">
               <button sc-camel-on-click="{{ p.go }}" style="cursor:pointer;width:100%;border:0;border-bottom:1px solid #F6EFE8;background:transparent;padding:12px 8px;display:grid;grid-template-columns:28px minmax(0,1fr) auto 30px;gap:14px;align-items:center;text-align:left;font:inherit;border-radius:10px" style-hover="background:#FFF6EF">
                 <span style="font:400 18px 'Newsreader', serif;color:#B5A79A;font-variant-numeric:tabular-nums">{{ p.num }}</span>
                 <span style="font:400 18px/1.25 'Newsreader', serif;color:{{ p.fgD }}">{{ p.label }}</span>
@@ -655,6 +659,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #D9561C;outline-offse
         <p style="font:400 clamp(18px, 1.75vw, 25px)/1.5 'Newsreader', serif;color:#5C524A;margin:22px 0 0;max-width:none;text-wrap:pretty">{{ caseDek }}</p>
       </div>
 
+      <sc-if value="{{ hasParts }}" hint-placeholder-val="{{ true }}">
       <nav style="position:sticky;top:57px;z-index:10;background:rgba(251,244,238,0.94);backdrop-filter:blur(8px);margin-top:28px;padding:0 0 14px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;border-bottom:1px solid #EADFD4">
         <sc-for list="{{ parts }}" as="p" hint-placeholder-count="5">
           <button sc-camel-on-click="{{ p.go }}" style="cursor:pointer;border:0;border-top:2px solid {{ p.bar }};background:transparent;padding:10px 0 0;display:flex;flex-direction:column;gap:3px;text-align:left;font:inherit" style-hover="opacity:0.7">
@@ -663,22 +668,23 @@ button:focus-visible,input:focus-visible{outline:2px solid #D9561C;outline-offse
           </button>
         </sc-for>
       </nav>
+      </sc-if>
 
       <sc-if value="{{ isOracle }}" hint-placeholder-val="{{ true }}">
           <section id="sec-0" style="margin-top:28px;background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;overflow:hidden;box-shadow:0 1px 2px rgba(26,20,16,0.04)">
             <div style="padding:26px 32px 24px;border-bottom:1px solid #F3EAE1">
               <div style="display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:#8C8077"><span style="font-variant-numeric:tabular-nums">Partie 1 sur 5</span><span style="color:#D9561C;white-space:nowrap">{{ read0 }}</span></div>
               <h2 style="font:400 clamp(28px, 2.6vw, 36px)/1.08 'Newsreader', serif;letter-spacing:-0.025em;margin:8px 0 0">Le trou de trésorerie</h2>
-              <p style="font:400 18px/1.5 'Newsreader', serif;color:#5C524A;margin:10px 0 0;max-width:64ch;text-wrap:pretty;"><span style="background-image:linear-gradient(#FFE4D2,#FFE4D2);background-repeat:no-repeat;background-position:0 88%;background-size:{{ tk0 }} 42%;transition:background-size 1s cubic-bezier(.6,0,.2,1);padding:0 2px;box-decoration-break:clone;-webkit-box-decoration-break:clone">Oracle dépense plus qu'il ne fait rentrer : sur l'exercice 2026, il lui manque environ 24 Md$.</span></p>
+              <p style="font:400 18px/1.5 'Newsreader', serif;color:#5C524A;margin:10px 0 0;max-width:64ch;text-wrap:pretty;"><span style="background-image:linear-gradient(#FFE4D2,#FFE4D2);background-repeat:no-repeat;background-position:0 88%;background-size:{{ tk0 }} 42%;transition:background-size 1s cubic-bezier(.6,0,.2,1);padding:0 2px;box-decoration-break:clone;-webkit-box-decoration-break:clone">Oracle dépense plus qu'il ne fait rentrer : sur l'exercice 2026, il lui manque environ {{ K.gapRound }}.</span></p>
             </div>
             <div style="display:flex;flex-wrap:wrap">
-              <div style="flex:1 1 360px;max-width:520px;min-width:0;padding:24px 32px 28px;box-sizing:border-box;border-right:1px solid #F3EAE1;display:flex;flex-direction:column;gap:22px"><div style="display:flex;flex-direction:column;gap:10px"><h3 style="font:600 13px/1.3 'Geist', sans-serif;color:#1A1410;margin:0;display:flex;gap:8px;align-items:center"><span style="width:14px;height:2px;border-radius:1px;background:#F06A2A"></span>Les chiffres, exercice 2026</h3><ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px"><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span><button sc-camel-on-click="{{ tCapex }}" style="cursor:pointer;border:0;padding:0 1px;font:inherit;color:inherit;background:{{ hlCapex }}">Capex</button> : <strong style="font-weight:500">55,66 Md$</strong> dépensés en centres de données, serveurs et puces</span></li><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span><button sc-camel-on-click="{{ tCfo }}" style="cursor:pointer;border:0;padding:0 1px;font:inherit;color:inherit;background:{{ hlCfo }}">Flux d'exploitation</button> : <strong style="font-weight:500">31,98 Md$</strong> rentrés grâce à l'activité</span></li><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span>Et ça accélère : <strong style="font-weight:500">28,50 Md$</strong> de capex au seul T1 27</span></li></ul><sc-if value="{{ termIn0 }}" hint-placeholder-val="{{ false }}">
+              <div style="flex:1 1 360px;max-width:520px;min-width:0;padding:24px 32px 28px;box-sizing:border-box;border-right:1px solid #F3EAE1;display:flex;flex-direction:column;gap:22px"><div style="display:flex;flex-direction:column;gap:10px"><h3 style="font:600 13px/1.3 'Geist', sans-serif;color:#1A1410;margin:0;display:flex;gap:8px;align-items:center"><span style="width:14px;height:2px;border-radius:1px;background:#F06A2A"></span>Les chiffres, exercice 2026</h3><ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px"><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span><button sc-camel-on-click="{{ tCapex }}" style="cursor:pointer;border:0;padding:0 1px;font:inherit;color:inherit;background:{{ hlCapex }}">Capex</button> : <strong style="font-weight:500" title="{{ K.capexT }}">{{ K.capex }}</strong> dépensés en centres de données, serveurs et puces</span></li><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span><button sc-camel-on-click="{{ tCfo }}" style="cursor:pointer;border:0;padding:0 1px;font:inherit;color:inherit;background:{{ hlCfo }}">Flux d'exploitation</button> : <strong style="font-weight:500" title="{{ K.cfoT }}">{{ K.cfo }}</strong> rentrés grâce à l'activité</span></li><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span>Et ça accélère : <strong style="font-weight:500" title="{{ K.capexQT }}">{{ K.capexQ }}</strong> de capex au seul T1 27</span></li></ul><sc-if value="{{ termIn0 }}" hint-placeholder-val="{{ false }}">
               <div style="margin-top:12px;background:#FFEBDD;padding:12px 14px;animation:rise .2s ease-out">
                 <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span style="font-weight:600;font-size:13.5px">{{ termName }}</span><button sc-camel-on-click="{{ closeTerm }}" aria-label="Fermer" style="cursor:pointer;border:0;background:transparent;font-size:17px;line-height:1;color:#6B5F55;padding:0">×</button></div>
                 <div style="font-size:14px;line-height:1.55;color:#2A2C31;margin-top:4px">{{ termDef }}</div>
                 <button sc-camel-on-click="{{ termToNotes }}" style="cursor:pointer;margin-top:6px;border:0;background:transparent;padding:0;font:500 12.5px 'Geist', sans-serif;color:#1A1410;text-decoration:underline;text-underline-offset:3px">{{ termNoteLabel }}</button>
               </div>
-            </sc-if></div><div style="display:flex;flex-direction:column;gap:10px"><h3 style="font:600 13px/1.3 'Geist', sans-serif;color:#1A1410;margin:0;display:flex;gap:8px;align-items:center"><span style="width:14px;height:2px;border-radius:1px;background:#F06A2A"></span>Le calcul</h3><div style="background:#FFF6EF;border:1px solid #F6D3BC;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px"><span style="display:block;font:500 13px/1.6 'Geist', sans-serif;color:#7A2E0B"><button sc-camel-on-click="{{ tFcf }}" style="cursor:pointer;border:0;padding:0 1px;white-space:nowrap;display:inline;font:inherit;color:inherit;background:{{ hlFcf }}">Flux disponible</button> = exploitation − capex</span><span style="font:400 19px/1.35 'Newsreader', serif;color:#1A1410;font-variant-numeric:tabular-nums">31,98 − 55,66 = <span style="color:#C2361D">−23,68 Md$</span></span></div><sc-if value="{{ termInFcf }}" hint-placeholder-val="{{ false }}">
+            </sc-if></div><div style="display:flex;flex-direction:column;gap:10px"><h3 style="font:600 13px/1.3 'Geist', sans-serif;color:#1A1410;margin:0;display:flex;gap:8px;align-items:center"><span style="width:14px;height:2px;border-radius:1px;background:#F06A2A"></span>Le calcul</h3><div style="background:#FFF6EF;border:1px solid #F6D3BC;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px"><span style="display:block;font:500 13px/1.6 'Geist', sans-serif;color:#7A2E0B"><button sc-camel-on-click="{{ tFcf }}" style="cursor:pointer;border:0;padding:0 1px;white-space:nowrap;display:inline;font:inherit;color:inherit;background:{{ hlFcf }}">Flux disponible</button> = exploitation − capex</span><span style="font:400 19px/1.35 'Newsreader', serif;color:#1A1410;font-variant-numeric:tabular-nums">{{ K.cfoN }} − {{ K.capexN }} = <span style="color:#C2361D" title="{{ K.fcfT }}">{{ K.fcf }}</span></span></div><sc-if value="{{ termInFcf }}" hint-placeholder-val="{{ false }}">
               <div style="margin-top:12px;background:#FFEBDD;padding:12px 14px;animation:rise .2s ease-out">
                 <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span style="font-weight:600;font-size:13.5px">{{ termName }}</span><button sc-camel-on-click="{{ closeTerm }}" aria-label="Fermer" style="cursor:pointer;border:0;background:transparent;font-size:17px;line-height:1;color:#6B5F55;padding:0">×</button></div>
                 <div style="font-size:14px;line-height:1.55;color:#2A2C31;margin-top:4px">{{ termDef }}</div>
@@ -743,23 +749,23 @@ button:focus-visible,input:focus-visible{outline:2px solid #D9561C;outline-offse
                 </div>
               </div>
               <sc-if value="{{ revealed }}" hint-placeholder-val="{{ false }}">
-                <div style="margin-top:14px;padding-top:12px;position:relative;border-top:1px solid #F0C9AE;font:400 16.5px/1.55 'Newsreader', serif;color:#5C524A;animation:rise .3s ease-out"><span style="font-family:'Geist', sans-serif;font-size:14px;font-weight:500;color:{{ verdictColor }}">{{ verdictTitle }}</span> Réponse : 57 %. Calcul : 31,98 ÷ 55,66. Il manque donc environ 24 Md$, la partie hachurée, d'où la levée de 20 milliards.</div>
+                <div style="margin-top:14px;padding-top:12px;position:relative;border-top:1px solid #F0C9AE;font:400 16.5px/1.55 'Newsreader', serif;color:#5C524A;animation:rise .3s ease-out"><span style="font-family:'Geist', sans-serif;font-size:14px;font-weight:500;color:{{ verdictColor }}">{{ verdictTitle }}</span> Réponse : {{ K.cover }}. Calcul : {{ K.cfoN }} ÷ {{ K.capexN }}. Il manque donc environ {{ K.gapRound }}, la partie hachurée, d'où la levée de 20 milliards.</div>
               </sc-if></div>
           </section>
           <section id="sec-1" style="margin-top:20px;background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;overflow:hidden;box-shadow:0 1px 2px rgba(26,20,16,0.04)">
             <div style="padding:26px 32px 24px;border-bottom:1px solid #F3EAE1">
               <div style="display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:#8C8077"><span style="font-variant-numeric:tabular-nums">Partie 2 sur 5</span><span style="color:#D9561C;white-space:nowrap">{{ read1 }}</span></div>
               <h2 style="font:400 clamp(28px, 2.6vw, 36px)/1.08 'Newsreader', serif;letter-spacing:-0.025em;margin:8px 0 0">Deux décotes, toutes deux justes</h2>
-              <p style="font:400 18px/1.5 'Newsreader', serif;color:#5C524A;margin:10px 0 0;max-width:64ch;text-wrap:pretty;"><span style="background-image:linear-gradient(#FFE4D2,#FFE4D2);background-repeat:no-repeat;background-position:0 88%;background-size:{{ tk1 }} 42%;transition:background-size 1s cubic-bezier(.6,0,.2,1);padding:0 2px;box-decoration-break:clone;-webkit-box-decoration-break:clone">La décote se calcule par rapport à un cours de référence : selon le jour choisi, 11,2 % ou 3,0 %.</span></p>
+              <p style="font:400 18px/1.5 'Newsreader', serif;color:#5C524A;margin:10px 0 0;max-width:64ch;text-wrap:pretty;"><span style="background-image:linear-gradient(#FFE4D2,#FFE4D2);background-repeat:no-repeat;background-position:0 88%;background-size:{{ tk1 }} 42%;transition:background-size 1s cubic-bezier(.6,0,.2,1);padding:0 2px;box-decoration-break:clone;-webkit-box-decoration-break:clone">La décote se calcule par rapport à un cours de référence : selon le jour choisi, {{ K.d1 }} ou {{ K.d2 }}.</span></p>
             </div>
             <div style="display:flex;flex-wrap:wrap">
-              <div style="flex:1 1 360px;max-width:520px;min-width:0;padding:24px 32px 28px;box-sizing:border-box;border-right:1px solid #F3EAE1;display:flex;flex-direction:column;gap:22px"><div style="display:flex;flex-direction:column;gap:10px"><h3 style="font:600 13px/1.3 'Geist', sans-serif;color:#1A1410;margin:0;display:flex;gap:8px;align-items:center"><span style="width:14px;height:2px;border-radius:1px;background:#F06A2A"></span>L'opération</h3><ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px"><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span><strong style="font-weight:500">20 Md$</strong> levés au total</span></li><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span><strong style="font-weight:500">10 Md$</strong> en obligations, cinq tranches de 2029 à 2046</span></li><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span><strong style="font-weight:500">10 Md$</strong> en actions vendues <strong style="font-weight:500">116 $</strong>, sous le cours de Bourse</span></li></ul></div><div style="display:flex;flex-direction:column;gap:10px"><h3 style="font:600 13px/1.3 'Geist', sans-serif;color:#1A1410;margin:0;display:flex;gap:8px;align-items:center"><span style="width:14px;height:2px;border-radius:1px;background:#F06A2A"></span>La formule</h3><div style="background:#FFF6EF;border:1px solid #F6D3BC;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px"><span style="display:block;font:500 13px/1.6 'Geist', sans-serif;color:#7A2E0B"><button sc-camel-on-click="{{ tDecote }}" style="cursor:pointer;border:0;padding:0 1px;white-space:nowrap;display:inline;font:inherit;color:inherit;background:{{ hlDecote }}">Décote</button> = (cours de référence − prix payé) ÷ cours de référence</span><span style="font:400 19px/1.35 'Newsreader', serif;color:#1A1410;font-variant-numeric:tabular-nums">(130,67 − 116) ÷ 130,67 = 11,2 %</span></div><sc-if value="{{ termIn1 }}" hint-placeholder-val="{{ false }}">
+              <div style="flex:1 1 360px;max-width:520px;min-width:0;padding:24px 32px 28px;box-sizing:border-box;border-right:1px solid #F3EAE1;display:flex;flex-direction:column;gap:22px"><div style="display:flex;flex-direction:column;gap:10px"><h3 style="font:600 13px/1.3 'Geist', sans-serif;color:#1A1410;margin:0;display:flex;gap:8px;align-items:center"><span style="width:14px;height:2px;border-radius:1px;background:#F06A2A"></span>L'opération</h3><ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px"><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span><strong style="font-weight:500" title="{{ K.totalT }}">{{ K.total }}</strong> levés au total</span></li><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span><strong style="font-weight:500" title="{{ K.bondsT }}">{{ K.bonds }}</strong> en obligations, cinq tranches de 2029 à 2046</span></li><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span><strong style="font-weight:500" title="{{ K.equityT }}">{{ K.equity }}</strong> en actions vendues <strong style="font-weight:500" title="{{ K.priceT }}">{{ K.price }}</strong>, sous le cours de Bourse</span></li></ul></div><div style="display:flex;flex-direction:column;gap:10px"><h3 style="font:600 13px/1.3 'Geist', sans-serif;color:#1A1410;margin:0;display:flex;gap:8px;align-items:center"><span style="width:14px;height:2px;border-radius:1px;background:#F06A2A"></span>La formule</h3><div style="background:#FFF6EF;border:1px solid #F6D3BC;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px"><span style="display:block;font:500 13px/1.6 'Geist', sans-serif;color:#7A2E0B"><button sc-camel-on-click="{{ tDecote }}" style="cursor:pointer;border:0;padding:0 1px;white-space:nowrap;display:inline;font:inherit;color:inherit;background:{{ hlDecote }}">Décote</button> = (cours de référence − prix payé) ÷ cours de référence</span><span style="font:400 19px/1.35 'Newsreader', serif;color:#1A1410;font-variant-numeric:tabular-nums">({{ K.r1N }} − {{ K.priceN }}) ÷ {{ K.r1N }} = {{ K.d1 }}</span></div><sc-if value="{{ termIn1 }}" hint-placeholder-val="{{ false }}">
               <div style="margin-top:12px;background:#FFEBDD;padding:12px 14px;animation:rise .2s ease-out">
                 <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span style="font-weight:600;font-size:13.5px">{{ termName }}</span><button sc-camel-on-click="{{ closeTerm }}" aria-label="Fermer" style="cursor:pointer;border:0;background:transparent;font-size:17px;line-height:1;color:#6B5F55;padding:0">×</button></div>
                 <div style="font-size:14px;line-height:1.55;color:#2A2C31;margin-top:4px">{{ termDef }}</div>
                 <button sc-camel-on-click="{{ termToNotes }}" style="cursor:pointer;margin-top:6px;border:0;background:transparent;padding:0;font:500 12.5px 'Geist', sans-serif;color:#1A1410;text-decoration:underline;text-underline-offset:3px">{{ termNoteLabel }}</button>
               </div>
-            </sc-if></div><div style="display:flex;flex-direction:column;gap:10px"><h3 style="font:600 13px/1.3 'Geist', sans-serif;color:#1A1410;margin:0;display:flex;gap:8px;align-items:center"><span style="width:14px;height:2px;border-radius:1px;background:#F06A2A"></span>Deux références, deux chiffres</h3><ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px"><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span>Clôture du 30 oct. (130,67 $) : <strong style="font-weight:500">11,2 %</strong></span></li><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span>Clôture du 2 nov. (119,59 $) : <strong style="font-weight:500">3,0 %</strong></span></li><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span>Les deux circulent dans la presse et aucun n'est faux. Le réflexe : demander <strong style="font-weight:500">« par rapport à quel cours ? »</strong></span></li></ul></div></div>
+            </sc-if></div><div style="display:flex;flex-direction:column;gap:10px"><h3 style="font:600 13px/1.3 'Geist', sans-serif;color:#1A1410;margin:0;display:flex;gap:8px;align-items:center"><span style="width:14px;height:2px;border-radius:1px;background:#F06A2A"></span>Deux références, deux chiffres</h3><ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px"><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span>Clôture du 30 oct. (<span title="{{ K.r1T }}">{{ K.r1 }}</span>) : <strong style="font-weight:500" title="{{ K.d1T }}">{{ K.d1 }}</strong></span></li><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span>Clôture du 2 nov. (<span title="{{ K.r2T }}">{{ K.r2 }}</span>) : <strong style="font-weight:500" title="{{ K.d2T }}">{{ K.d2 }}</strong> <span style="font-size:12px;color:#8C8077;white-space:nowrap">{{ K.r2Warn }}</span></span></li><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span>Les deux circulent dans la presse et aucun n'est faux. Le réflexe : demander <strong style="font-weight:500">« par rapport à quel cours ? »</strong></span></li></ul></div></div>
               <div style="flex:2 1 460px;min-width:0;padding:24px 32px 28px;box-sizing:border-box"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
                 <span style="font-size:12.5px;font-weight:500;color:#8C8077">Glisse le cours de référence, ou choisis un jour</span>
                 <div style="display:inline-flex;gap:2px;background:#F3E8DE;border-radius:999px;padding:2px">
@@ -770,7 +776,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #D9561C;outline-offse
               </div>
               <div style="display:flex;align-items:baseline;gap:20px;flex-wrap:wrap">
                 <div style="font:300 64px/1 'Newsreader', serif;letter-spacing:-0.04em;font-variant-numeric:tabular-nums">{{ decote }}</div>
-                <div style="font-size:13.5px;line-height:1.5;color:#5C524A">de décote : 116,00 $ payés<br>contre {{ refPrice }} en Bourse</div>
+                <div style="font-size:13.5px;line-height:1.5;color:#5C524A">de décote : {{ K.price2 }} payés<br>contre {{ refPrice }} en Bourse</div>
               </div>
               <div style="position:relative;margin-top:28px;height:64px">
                 <div style="position:absolute;top:44px;left:{{ snapA }};transform:translateX(-50%);font-size:11px;color:#A89A8E;white-space:nowrap">2 nov.</div>
@@ -780,7 +786,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #D9561C;outline-offse
                 <div style="position:absolute;left:0;right:0;top:30px;height:1px;background:#D6C9BD"></div>
                 <div style="position:absolute;top:27px;height:7px;background:#FFE4D2;left:{{ paidPos }};width:{{ gapW }};transition:{{ gapTrans }}"></div>
                 <div style="position:absolute;top:24px;left:{{ paidPos }};transform:translateX(-50%);width:12px;height:12px;border-radius:50%;background:#1A1410"></div>
-                <div style="position:absolute;top:0;left:{{ paidPos }};transform:translateX(-50%);font-size:12px;font-weight:500;white-space:nowrap">116 $ payés</div>
+                <div style="position:absolute;top:0;left:{{ paidPos }};transform:translateX(-50%);font-size:12px;font-weight:500;white-space:nowrap">{{ K.price }} payés</div>
                 <div style="position:absolute;top:19px;left:{{ refPos }};transform:translateX(-50%);width:22px;height:22px;border-radius:50%;box-sizing:border-box;background:#FFFFFF;border:2px solid #1A1410;box-shadow:0 2px 8px rgba(21,23,28,0.2);transition:{{ refTrans }};pointer-events:none"></div>
                 <input type="range" min="116.5" max="135" step="0.01" value="{{ refP }}" sc-camel-on-change="{{ setRefP }}" aria-label="Cours de référence" style="position:absolute;left:{{ paidPos }};right:0;top:14px;height:32px;margin:0;opacity:0;cursor:ew-resize;width:auto">
                 <div style="position:absolute;top:0;left:{{ refPos }};transform:translateX(-50%);font-size:12.5px;font-weight:600;color:#1A1410;white-space:nowrap;transition:{{ refTrans }};pointer-events:none">{{ refPrice }}</div>
@@ -803,6 +809,91 @@ button:focus-visible,input:focus-visible{outline:2px solid #D9561C;outline-offse
           </section>
         </sc-if>
 
+      
+      <sc-if value="{{ isEvent }}" hint-placeholder-val="{{ false }}">
+          <section id="sec-0" style="margin-top:28px;background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;overflow:hidden;box-shadow:0 1px 2px rgba(26,20,16,0.04)">
+            <div style="padding:26px 32px 24px;border-bottom:1px solid #F3EAE1">
+              <div style="display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:#8C8077"><span>{{ evLabel }}</span><span style="color:#D9561C;white-space:nowrap">{{ evMark }}</span></div>
+              <h2 style="font:400 clamp(28px, 2.6vw, 36px)/1.08 'Newsreader', serif;letter-spacing:-0.025em;margin:8px 0 0">{{ evH2 }}</h2>
+              <p style="font:400 18px/1.5 'Newsreader', serif;color:#5C524A;margin:10px 0 0;max-width:64ch;text-wrap:pretty;">{{ evLede }}</p>
+            </div>
+            <div style="display:flex;flex-wrap:wrap">
+              <div style="flex:1 1 360px;max-width:520px;min-width:0;padding:24px 32px 28px;box-sizing:border-box;border-right:1px solid #F3EAE1;display:flex;flex-direction:column;gap:22px">
+                <sc-for list="{{ evBlocks }}" as="b" hint-placeholder-count="2"><div style="display:flex;flex-direction:column;gap:10px"><h3 style="font:600 13px/1.3 'Geist', sans-serif;color:#1A1410;margin:0;display:flex;gap:8px;align-items:center"><span style="width:14px;height:2px;border-radius:1px;background:#F06A2A"></span>{{ b.title }}</h3><ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px"><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span>{{ b.text }}</span></li></ul></div></sc-for>
+                <sc-if value="{{ evHasFigs }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:10px"><h3 style="font:600 13px/1.3 'Geist', sans-serif;color:#1A1410;margin:0;display:flex;gap:8px;align-items:center"><span style="width:14px;height:2px;border-radius:1px;background:#F06A2A"></span>Les chiffres, cités dans la source</h3><ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px">
+                  <sc-for list="{{ evFigs }}" as="x" hint-placeholder-count="3"><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span><strong style="font-weight:500" title="{{ x.title }}">{{ x.value }}</strong> {{ x.label }} <span style="font-size:12px;color:#8C8077;white-space:nowrap">{{ x.nature }}</span></span></li></sc-for></ul></div></sc-if>
+                <sc-if value="{{ evHasCalcs }}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;gap:10px"><h3 style="font:600 13px/1.3 'Geist', sans-serif;color:#1A1410;margin:0;display:flex;gap:8px;align-items:center"><span style="width:14px;height:2px;border-radius:1px;background:#F06A2A"></span>Le calcul</h3>
+                  <sc-for list="{{ evCalcs }}" as="x" hint-placeholder-count="1"><div style="background:#FFF6EF;border:1px solid #F6D3BC;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px"><span style="display:block;font:500 13px/1.6 'Geist', sans-serif;color:#7A2E0B">{{ x.label }} = {{ x.formula }}</span><span style="font:400 19px/1.35 'Newsreader', serif;color:#1A1410;font-variant-numeric:tabular-nums">{{ x.value }}</span></div></sc-for></div></sc-if>
+              </div>
+              <div style="flex:1 1 360px;min-width:0;padding:24px 32px 28px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px">
+                <sc-if value="{{ evHasFigs }}" hint-placeholder-val="{{ true }}"><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-bottom:12px;border-bottom:1px solid #F3EAE1"><sc-for list="{{ evTop }}" as="x" hint-placeholder-count="3"><div style="min-width:0" title="{{ x.title }}"><div style="font-size:12px;color:#8C8077;white-space:nowrap">{{ x.label }}</div><div style="font:400 clamp(18px, 1.7vw, 24px)/1.2 'Newsreader', serif;white-space:nowrap;font-variant-numeric:tabular-nums;color:{{ x.color }}">{{ x.value }}</div></div></sc-for></div></sc-if>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:18px"><sc-for list="{{ evActions }}" as="x" hint-placeholder-count="3"><button sc-camel-on-click="{{ x.go }}" style="cursor:pointer;border:1.5px solid {{ x.line }};background:{{ x.bg }};box-shadow:none;color:{{ x.fg }};border-radius:999px;padding:7px 16px;font:500 13px 'Geist', sans-serif">{{ x.label }}</button></sc-for></div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><sc-for list="{{ evGestures }}" as="x" hint-placeholder-count="3"><button sc-camel-on-click="{{ x.go }}" style="cursor:pointer;border:1.5px solid {{ x.line }};background:{{ x.bg }};box-shadow:none;color:{{ x.fg }};border-radius:999px;padding:7px 16px;font:500 13px 'Geist', sans-serif">{{ x.label }}</button></sc-for></div>
+              </div>
+            </div>
+            <sc-if value="{{ evHasCaveat }}" hint-placeholder-val="{{ false }}"><div style="background:#FFEBDD;padding:12px 14px;animation:rise .2s ease-out"><div><span style="font-weight:600;font-size:13.5px">À savoir</span></div><div style="font-size:14px;line-height:1.55;color:#2A2C31;margin-top:4px">{{ evCaveat }}</div></div></sc-if>
+          </section>
+          <sc-if value="{{ evHasLinks }}" hint-placeholder-val="{{ false }}">
+          <section style="background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;box-shadow:0 1px 0 rgba(26,20,16,0.03), 0 1px 2px rgba(26,20,16,0.04);padding:20px 24px 8px;margin-top:20px">
+            <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:13.5px;font-weight:500">Liens avec le fil</span></div>
+            <sc-for list="{{ evLinks }}" as="c" hint-placeholder-count="2">
+              <button sc-camel-on-click="{{ c.go }}" style="cursor:pointer;width:100%;border:0;border-top:1px solid #F3EAE1;background:transparent;padding:16px 0;margin-top:12px;display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;color:inherit" style-hover="opacity:0.75">
+                <span style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:12px;line-height:1.4;color:#8C8077;width:100%"><span style="white-space:nowrap">{{ c.theme }}, {{ c.date }}</span><span style="flex:none;white-space:nowrap">{{ c.status }}</span></span>
+                <span style="font:400 20px/1.2 'Newsreader', serif;letter-spacing:-0.015em;text-wrap:pretty">{{ c.title }}</span>
+                <span style="font:400 14.5px/1.5 'Newsreader', serif;color:#5C524A;text-wrap:pretty">{{ c.dek }}</span>
+                <sc-if value="{{ c.spark }}" hint-placeholder-val="{{ false }}">
+                  <svg sc-camel-view-box="0 0 300 54" style="width:100%;max-width:340px;height:auto;display:block;margin-top:6px;overflow:visible">
+                    <polyline points="0,6 140,6 140,18 160,18 160,30 180,30 180,42 280,42 280,30 300,30" style="fill:none;stroke:#F06A2A;stroke-width:1.5"></polyline>
+                    <circle cx="300" cy="30" r="3.5" style="fill:#F06A2A"></circle>
+                  </svg>
+                  <span style="font-size:12px;color:#8C8077">Borne haute de la fourchette cible, de 4,50 % à 4,00 %</span>
+                </sc-if>
+              </button>
+            </sc-for>
+          </section></sc-if>
+      </sc-if>
+      <sc-if value="{{ isResearch }}" hint-placeholder-val="{{ false }}">
+          <section style="background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;box-shadow:0 1px 0 rgba(26,20,16,0.03), 0 1px 2px rgba(26,20,16,0.04);padding:20px 24px 8px;margin-top:28px">
+            <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:13.5px;font-weight:500">Recherches sauvegardées</span><span style="font-size:12px;color:#8C8077;white-space:nowrap">{{ resCount }}</span></div>
+            <sc-for list="{{ resSaved }}" as="c" hint-placeholder-count="2">
+              <button sc-camel-on-click="{{ c.go }}" style="cursor:pointer;width:100%;border:0;border-top:1px solid #F3EAE1;background:transparent;padding:16px 0;margin-top:12px;display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;color:inherit" style-hover="opacity:0.75">
+                <span style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:12px;line-height:1.4;color:#8C8077;width:100%"><span style="white-space:nowrap">{{ c.theme }}, {{ c.date }}</span><span style="flex:none;white-space:nowrap">{{ c.status }}</span></span>
+                <span style="font:400 20px/1.2 'Newsreader', serif;letter-spacing:-0.015em;text-wrap:pretty">{{ c.title }}</span>
+                <span style="font:400 14.5px/1.5 'Newsreader', serif;color:#5C524A;text-wrap:pretty">{{ c.dek }}</span>
+                <sc-if value="{{ c.spark }}" hint-placeholder-val="{{ false }}">
+                  <svg sc-camel-view-box="0 0 300 54" style="width:100%;max-width:340px;height:auto;display:block;margin-top:6px;overflow:visible">
+                    <polyline points="0,6 140,6 140,18 160,18 160,30 180,30 180,42 280,42 280,30 300,30" style="fill:none;stroke:#F06A2A;stroke-width:1.5"></polyline>
+                    <circle cx="300" cy="30" r="3.5" style="fill:#F06A2A"></circle>
+                  </svg>
+                  <span style="font-size:12px;color:#8C8077">Borne haute de la fourchette cible, de 4,50 % à 4,00 %</span>
+                </sc-if>
+              </button>
+            </sc-for>
+          </section>
+          <section style="background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;box-shadow:0 1px 0 rgba(26,20,16,0.03), 0 1px 2px rgba(26,20,16,0.04);padding:12px 12px 8px;margin-top:20px">
+            <div style="padding:8px 8px 0"><span style="font-size:13.5px;font-weight:500">Questions posées au professeur</span></div>
+            <sc-for list="{{ resQuestions }}" as="p" hint-placeholder-count="5">
+              <button sc-camel-on-click="{{ p.go }}" style="cursor:pointer;width:100%;border:0;border-bottom:1px solid #F6EFE8;background:transparent;padding:12px 8px;display:grid;grid-template-columns:28px minmax(0,1fr) auto 30px;gap:14px;align-items:center;text-align:left;font:inherit;border-radius:10px" style-hover="background:#FFF6EF">
+                <span style="font:400 18px 'Newsreader', serif;color:#B5A79A;font-variant-numeric:tabular-nums">{{ p.num }}</span>
+                <span style="font:400 18px/1.25 'Newsreader', serif;color:{{ p.fgD }}">{{ p.label }}</span>
+                <span style="font-size:12px;white-space:nowrap;color:{{ p.stFg }}">{{ p.status }}</span>
+                <span style="width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:14px;background:{{ p.arBg }};color:{{ p.arFg }}">↗</span>
+              </button>
+            </sc-for>
+          </section>
+          <section style="background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;box-shadow:0 1px 0 rgba(26,20,16,0.03), 0 1px 2px rgba(26,20,16,0.04);padding:12px 12px 8px;margin-top:20px">
+            <div style="padding:8px 8px 0"><span style="font-size:13.5px;font-weight:500">Consultés récemment</span></div>
+            <sc-for list="{{ resViewed }}" as="p" hint-placeholder-count="5">
+              <button sc-camel-on-click="{{ p.go }}" style="cursor:pointer;width:100%;border:0;border-bottom:1px solid #F6EFE8;background:transparent;padding:12px 8px;display:grid;grid-template-columns:28px minmax(0,1fr) auto 30px;gap:14px;align-items:center;text-align:left;font:inherit;border-radius:10px" style-hover="background:#FFF6EF">
+                <span style="font:400 18px 'Newsreader', serif;color:#B5A79A;font-variant-numeric:tabular-nums">{{ p.num }}</span>
+                <span style="font:400 18px/1.25 'Newsreader', serif;color:{{ p.fgD }}">{{ p.label }}</span>
+                <span style="font-size:12px;white-space:nowrap;color:{{ p.stFg }}">{{ p.status }}</span>
+                <span style="width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:14px;background:{{ p.arBg }};color:{{ p.arFg }}">↗</span>
+              </button>
+            </sc-for>
+          </section>
+      </sc-if>
+
       <sc-for list="{{ pending }}" as="p" hint-placeholder-count="3">
         <div style="margin-top:12px;background:rgba(255,255,255,0.55);border:1px solid #EFE4DA;border-radius:10px;padding:18px 32px;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:16px;align-items:baseline">
           <span style="font:400 24px/1 'Newsreader', serif;color:#D6C9BD;font-variant-numeric:tabular-nums">{{ p.num }}</span>
@@ -811,13 +902,13 @@ button:focus-visible,input:focus-visible{outline:2px solid #D9561C;outline-offse
         </div>
       </sc-for>
 
-      <section style="margin-top:32px;background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;padding:22px 32px 24px;box-shadow:0 1px 2px rgba(26,20,16,0.04)">
+      <sc-if value="{{ showNotes }}" hint-placeholder-val="{{ true }}"><section style="margin-top:32px;background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;padding:22px 32px 24px;box-shadow:0 1px 2px rgba(26,20,16,0.04)">
         <div style="display:flex;justify-content:space-between;align-items:baseline">
           <span style="font-size:12.5px;font-weight:500;color:#8C8077">Ce que je retiens</span>
           <span style="font-size:12px;color:#A89A8E">{{ notesSaved }}</span>
         </div>
         <textarea value="{{ notes }}" sc-camel-on-change="{{ setNotes }}" placeholder="Réexplique avec tes mots ce que tu viens de lire." style="width:100%;box-sizing:border-box;min-height:140px;margin-top:10px;border:0;resize:vertical;background:transparent;font:400 17px/1.6 'Newsreader', serif;color:#1A1410;padding:0"></textarea>
-      </section>
+      </section></sc-if>
     </main>
     </div>
   </sc-if>
@@ -901,19 +992,202 @@ const CFACT = {
 };
 const blankDone = () => ({ pred: false, cover: false, mcq: false });
 
-// ---- DESK : pont vers les données, la veille et le professeur du Desk (le rendu du design n'est pas modifié) ----
-const DESK_FACTS = ["o_capex_ytd_q1fy26", "c_o_capex_q2fy26", "c_o_capex_q3fy26", "c_o_capex_q4fy26", "o_capex_q1fy27",
-  "o_cfo_ytd_q1fy26", "c_o_cfo_q2fy26", "c_o_cfo_q3fy26", "c_o_cfo_q4fy26", "o_cfo_q1fy27", "o_capex_fy26", "o_cfo_fy26", "c_o_fcf_fy26"];
+// ---- DESK : pont de données (inséré avant la classe d'origine par design/build_home.py) ----
+// Le Desk fournit les données ; le rendu reste celui de Claude Design. Chaque chiffre garde sa nature.
+const DESK_IDS = ["o_capex_ytd_q1fy26", "c_o_capex_q2fy26", "c_o_capex_q3fy26", "c_o_capex_q4fy26", "o_capex_q1fy27",
+  "o_cfo_ytd_q1fy26", "c_o_cfo_q2fy26", "c_o_cfo_q3fy26", "c_o_cfo_q4fy26", "o_cfo_q1fy27", "o_capex_fy26", "o_cfo_fy26", "c_o_fcf_fy26",
+  "c_o_cfo_cover_fy26", "c_o_bonds_total", "o_eq_gross", "o_eq_price", "o_eq_ref_oct30", "o_eq_ref_nov2", "c_o_disc_oct30", "c_o_disc_nov2"];
 const DESK_CH = ["cash", "equity", "bonds", "capital", "fed"];
+let DESK_F = {};  // faits du Desk par identifiant : valeur, unité, nature, vérification, source
+const deskV = id => (DESK_F[id] ? DESK_F[id].value : NaN);
+const deskFr = (v, d) => (v < 0 ? "−" : "") + Math.abs(v).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const deskU = (v, u, d) => deskFr(v, d) + (u === "%" ? " %" : u ? " " + u : "");
+const deskNature = f => !f ? "" : f.verification === "manual" ? "Saisi à la main, non vérifié"
+  : f.nature === "calculated" ? "Calculé par le Desk" + (f.formula ? " : " + f.formula : "")
+  : "Vérifié dans la source" + (f.source && f.source.title ? " : " + f.source.title : "");
 const deskWhen = iso => { if (!iso) return ""; const d = new Date(iso), h = (Date.now() - d) / 3.6e6;
   if (h < 1) return "il y a " + Math.max(1, Math.round(h * 60)) + " min"; if (h < 24) return "il y a " + Math.round(h) + " h";
   return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }); };
-const deskNum = (v, unit, raw) => { const m = String(raw || "").replace(/,(?=\d{3})/g, "").match(/[.,](\d+)/);
-  const dec = m ? Math.min(m[1].length, 3) : (Math.abs(v) >= 100 ? 0 : 2);
-  return (v < 0 ? "−" : "") + Math.abs(v).toLocaleString("fr-FR", { minimumFractionDigits: dec, maximumFractionDigits: dec }) + (unit === "%" ? " %" : unit ? " " + unit : ""); };
+const deskDec = raw => { const m = String(raw || "").replace(/,(?=\d{3})/g, "").match(/[.,](\d+)/); return m ? Math.min(m[1].length, 3) : 0; };
+const deskFig = f => deskU(f.value, f.unit, f.calc ? (Math.abs(f.value) >= 100 ? 0 : 2) : (f.raw ? deskDec(f.raw) : (Math.abs(f.value) >= 100 ? 0 : 2)));
 const deskPlain = s => String(s || "").replace(/\s*\[[^\]]{1,160}\]/g, "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/^#+\s*/gm, "").replace(/^\s*[-*]\s+/gm, "• ");
+const deskJ = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + " : " + r.status); return r.json(); });
+const deskPost = (u, b) => fetch(u, { method: b === null ? "DELETE" : "POST", headers: { "Content-Type": "application/json" }, body: b === null ? undefined : JSON.stringify(b) }).then(r => r.json());
+const DESK_PILL = { line: "#1A1410", bg: "#FFFFFF", fg: "#1A1410" }, DESK_PILL_ON = { line: "#1A1410", bg: "#1A1410", fg: "#FFFFFF" };
+const deskRow = (i, label, status, go, on) => ({ num: i + 1, label, status, go, fgD: "#1A1410", stFg: on ? "#D9561C" : "#8C8077",
+  arBg: on ? "#F06A2A" : "#F3EAE2", arFg: on ? "#FFFFFF" : "#1A1410" });
 
 class Component extends DCLogic {
+  // ---- DESK : méthodes ajoutées à la classe d'origine (données, navigation, professeur, mémoire) ----
+  deskBoot() {
+    Promise.all([deskJ("/api/facts?as_of=O2&ids=" + DESK_IDS.join(",")), deskJ("/api/veille/tape?n=12"), deskJ("/api/veille/events?days=7")])
+      .then(([fa, tape, ev]) => {
+        DESK_F = {}; (fa.facts || []).forEach(x => { DESK_F[x.id] = x; });
+        const q = (c, o, l) => ({ l, c: deskV(c), o: deskV(o) });
+        const Qd = [q("o_capex_ytd_q1fy26", "o_cfo_ytd_q1fy26", "T1 26"), q("c_o_capex_q2fy26", "c_o_cfo_q2fy26", "T2 26"), q("c_o_capex_q3fy26", "c_o_cfo_q3fy26", "T3 26"),
+          q("c_o_capex_q4fy26", "c_o_cfo_q4fy26", "T4 26"), q("o_capex_q1fy27", "o_cfo_q1fy27", "T1 27")];
+        if (Qd.some(x => !isFinite(x.c) || !isFinite(x.o))) throw new Error("faits Oracle incomplets");
+        Q.splice(0, Q.length, ...Qd);                                    // données du graphique trimestriel d'origine
+        REFS[0] = { label: "30 oct.", p: deskV("o_eq_ref_oct30") };       // cours de référence du curseur d'origine
+        REFS[1] = { label: "2 nov.", p: deskV("o_eq_ref_nov2") };
+        const events = ev.events || [];
+        this.setState({ desk: { tape, events, lead: null }, refP: REFS[0].p });
+        if (events[0]) deskJ("/api/veille/event/" + events[0].id).then(lead => this.setState(s => ({ desk: { ...s.desk, lead } }))).catch(() => {});
+        this.deskRoute();
+      })
+      .catch(e => this.setState({ desk: { error: String(e), tape: [], events: [], lead: null } }));
+    window.addEventListener("hashchange", () => this.deskRoute());
+  }
+  deskRoute() {
+    const h = location.hash.replace(/^#/, ""); let m;
+    if ((m = h.match(/^\/e\/(ev_[a-z0-9]+)/))) {
+      this.setState({ view: "event", evId: m[1], ev: null, evNote: "", evNoteSaved: "", evSaved: false, messages: [], sel: null });
+      this.deskLoadEvent(m[1]); window.scrollTo(0, 0);
+    } else if (h.startsWith("/r")) {
+      this.setState({ view: "research", res: null, messages: [], sel: null }); this.deskLoadResearch(); window.scrollTo(0, 0);
+    } else if ((m = h.match(/^\/dossier\/(\w+)/))) {
+      if (this.state.view !== "case" || this.state.caseId !== m[1]) this.openCase(m[1]);
+      document.title = (CASES[m[1]] ? CASES[m[1]].short + " — " : "") + "Desk";
+    } else { if (this.state.view !== "home") { this.setState({ view: "home", messages: [] }); window.scrollTo(0, 0); } document.title = "Desk"; }
+  }
+  deskLoadEvent(id) {
+    deskJ("/api/veille/event/" + id).then(ev => { if (this.state.evId === id) { this.setState({ ev }); document.title = ev.title + " — Desk"; } }).catch(e => this.setState({ ev: { error: String(e) } }));
+    deskJ("/api/veille/saved").then(r => { const s = r.find(x => x.event_id === id); if (s && this.state.evId === id) this.setState({ evSaved: true, evNote: s.note || "" }); }).catch(() => {});
+    deskPost("/api/veille/event/" + id + "/view", {}).catch(() => {});
+  }
+  deskLoadResearch() {
+    Promise.all([deskJ("/api/veille/saved"), deskJ("/api/veille/memory")]).then(([saved, memory]) => this.setState({ res: { saved, memory } })).catch(e => this.setState({ res: { error: String(e), saved: [], memory: { questions: [], viewed: [] } } }));
+    document.title = "Mes recherches — Desk";
+  }
+  deskNote(v) {  // « Ce que je retiens » : la note de l'événement est enregistrée dans « Mes recherches »
+    const id = this.state.evId;
+    this.setState({ evNote: v, evNoteSaved: "…" });
+    clearTimeout(this._nt);
+    this._nt = setTimeout(() => deskPost("/api/veille/saved", { event_id: id, note: v, state: {} })
+      .then(() => this.setState({ evNoteSaved: "Enregistré dans tes recherches", evSaved: true })).catch(() => this.setState({ evNoteSaved: "Non enregistré : réessaie" })), 600);
+  }
+  deskSave() {
+    const id = this.state.evId, on = this.state.evSaved;
+    (on ? deskPost("/api/veille/saved/" + id, null) : deskPost("/api/veille/saved", { event_id: id, note: this.state.evNote || "", state: {} }))
+      .then(() => this.setState({ evSaved: !on, evNoteSaved: on ? "" : "Enregistré dans tes recherches" }));
+  }
+  deskGesture(kind) {
+    const ev = this.state.ev; if (!ev) return;
+    if (kind === "shallow") return deskPost("/api/veille/event/" + ev.id + "/feedback", { kind: ev.shallow ? "not_shallow" : "shallow" }).then(r => this.setState({ ev: { ...ev, shallow: r.shallow } }));
+    deskPost("/api/veille/event/" + ev.id + "/feedback", { kind: ev.feedback === kind ? "clear" : kind }).then(r => this.setState({ ev: { ...ev, feedback: r.kind } }));
+  }
+  deskChapter(i) { location.href = i === 2 ? "/#/s/oracle/coupon" : "/#/s/oracle?c=" + DESK_CH[i]; }
+  deskBub(k) {
+    const f = id => deskU(deskV(id), "Md$", 2);
+    if (k === "gap") return "Capex de l'exercice 2026 : " + f("o_capex_fy26") + ". La partie orange visible, c'est le trou que l'exploitation ne couvre pas.";
+    if (k === "cfo") return "Flux d'exploitation : " + f("o_cfo_fy26") + ", soit " + deskU(deskV("c_o_cfo_cover_fy26"), "%", 0) + " du capex seulement.";
+    if (k === "act") return deskU(deskV("o_eq_gross"), "Md$", 0) + " d'actions vendues à " + deskU(deskV("o_eq_price"), "$", 0) + ", sous le cours : c'est la décote.";
+    if (k === "obl") return deskU(deskV("c_o_bonds_total"), "Md$", 0) + " d'obligations en cinq tranches, de 2029 à 2046.";
+    return BUB.none;
+  }
+  async deskAsk(q, convo) {  // le professeur du Desk, dans la fenêtre du design
+    const s = this.state, onEvent = s.view === "event" && s.evId;
+    try {
+      const d = await deskPost("/api/professor/ask", { question: q, context: { snapshot: "F3", event_id: onEvent ? s.evId : undefined, mode: "copilot", register: "auto",
+        page: { route: location.hash || "#/", title: document.title }, objets_ouverts: { conversation: convo } } });
+      return d.turn && d.turn.answer ? deskPlain(d.turn.answer) : (d.error || "La réponse n'a pas pu être générée. Renvoie ta question.");
+    } catch (e) { return "La réponse n'a pas pu être générée. Renvoie ta question."; }
+  }
+  deskWire() {
+    const DK = this.state.desk || { events: [] };
+    const oracle = { theme: "Dossier", date: CASES.oracle.theme, title: CASES.oracle.title, dek: CASES.oracle.parts.join(" · "), spark: false,
+      go: () => this.openCase("oracle"), status: "5 parties", statusFg: "#A89A8E" };
+    const lead = DK.events[0] && DK.events[0].id;
+    return [oracle, ...DK.events.filter(e => e.id !== lead).slice(0, 9).map(e => ({ theme: e.category + (e.zone ? ", " + e.zone : ""), date: deskWhen(e.source_published_at),
+      title: e.title, dek: e.dek, spark: false, go: () => { location.hash = "#/e/" + e.id; }, status: e.publisher || "", statusFg: "#A89A8E" }))];
+  }
+  deskVals() {
+    const s = this.state, DK = s.desk || { tape: [], events: [] }, L = DK.lead, Le = DK.events[0];
+    const figs = L ? L.figures.filter(f => !f.calc) : [];
+    const worst = Q.reduce((a, q) => (q.o - q.c < a.o - a.c ? q : a), Q[0]);
+    return {
+      tape: (DK.tape.length ? [...DK.tape, ...DK.tape] : []).map(x => ({ k: x.k, v: deskU(x.value, x.unit, deskDec(x.raw)), c: x.value < 0 ? "#C2361D" : "#D9561C" })),
+      showLearning: false, showBack: s.view !== "home",
+      leadChip: Le ? "À la une" : "Dossier en cours", leadTheme: Le ? Le.category + (Le.zone ? ", " + Le.zone : "") : CASES.oracle.theme,
+      leadDate: Le ? deskWhen(Le.source_published_at) : CASES.oracle.date, leadTitle: Le ? Le.title : CASES.oracle.title,
+      leadDek: Le ? Le.dek : "", openLead: () => { if (Le) location.hash = "#/e/" + Le.id; else this.openCase("oracle"); },
+      resumeLabel: Le ? "Ouvrir l'analyse ↗" : "Ouvrir le dossier ↗",
+      leadIsOracle: !Le, leadNotOracle: !!Le,
+      leadFigs: figs.slice(0, 3).map(f => ({ label: f.label, value: deskFig(f), title: "« " + f.quote + " »", color: f.value < 0 ? "#C2361D" : "#D9561C" })),
+      leadParts: L ? L.card.points.map((p, i) => deskRow(i, p.text, p.title, () => { location.hash = "#/e/" + L.id; }, false)) : this.renderPartsOracle(),
+      // textes des dessins SVG d'origine : passés en liste pour être rendus en texte nu (pas de <span> dans un SVG)
+      gapText: ["Trou : " + deskU(-deskV("c_o_fcf_fy26"), "Md$", 2)], worstText: ["Pire trimestre : " + deskFr(worst.o - worst.c, 2)],
+      cfoBubble: [deskFr(deskV("o_cfo_fy26"), 2)], capexBubble: ["Capex " + deskU(deskV("o_capex_fy26"), "Md$", 2) + " dépensés"],
+      capexQText: [deskU(deskV("o_capex_q1fy27"), "Md$", 2) + " en 3 mois"],
+    };
+  }
+  renderPartsOracle() { return CASES.oracle.parts.map((label, i) => deskRow(i, label, "à lire", () => (i >= 2 ? this.deskChapter(i) : this.openCase("oracle", i)), false)); }
+  deskCaseVals() {
+    const s = this.state, k = (id, d, u) => DESK_F[id] ? deskU(deskV(id), u || DESK_F[id].unit, d) : "";
+    const T = id => deskNature(DESK_F[id]);
+    const K = {
+      capex: k("o_capex_fy26", 2), capexT: T("o_capex_fy26"), cfo: k("o_cfo_fy26", 2), cfoT: T("o_cfo_fy26"),
+      capexQ: k("o_capex_q1fy27", 2), capexQT: T("o_capex_q1fy27"), fcf: k("c_o_fcf_fy26", 2), fcfT: T("c_o_fcf_fy26"),
+      cfoN: deskFr(deskV("o_cfo_fy26"), 2), capexN: deskFr(deskV("o_capex_fy26"), 2), gapRound: deskU(Math.round(-deskV("c_o_fcf_fy26")), "Md$", 0),
+      cover: k("c_o_cfo_cover_fy26", 0), total: deskU(deskV("c_o_bonds_total") + deskV("o_eq_gross"), "Md$", 0),
+      totalT: "Calculé par le Desk : obligations " + k("c_o_bonds_total", 0) + " + actions " + k("o_eq_gross", 0),
+      bonds: k("c_o_bonds_total", 0), bondsT: T("c_o_bonds_total"), equity: k("o_eq_gross", 0), equityT: T("o_eq_gross"),
+      price: k("o_eq_price", 0), priceT: T("o_eq_price"), price2: k("o_eq_price", 2), priceN: deskFr(deskV("o_eq_price"), 0),
+      r1: k("o_eq_ref_oct30", 2), r1T: T("o_eq_ref_oct30"), r1N: deskFr(deskV("o_eq_ref_oct30"), 2),
+      r2: k("o_eq_ref_nov2", 2), r2T: T("o_eq_ref_nov2"),
+      d1: k("c_o_disc_oct30", 1), d1T: T("c_o_disc_oct30"), d2: k("c_o_disc_nov2", 1),
+      d2T: T("c_o_disc_nov2") + (DESK_F.o_eq_ref_nov2 && DESK_F.o_eq_ref_nov2.verification === "manual" ? ". Entrée saisie à la main, non vérifiée" : ""),
+      r2Warn: DESK_F.o_eq_ref_nov2 && DESK_F.o_eq_ref_nov2.verification === "manual" ? "cours saisi à la main, non vérifié" : "",
+    };
+    const out = { K, isEvent: s.view === "event", isResearch: s.view === "research", hasParts: s.view === "case", showNotes: s.view === "case" || (s.view === "event" && !!s.ev && !s.ev.error) };
+    if (s.view === "event") Object.assign(out, this.deskEventVals());
+    if (s.view === "research") Object.assign(out, this.deskResearchVals());
+    return out;
+  }
+  deskEventVals() {
+    const e = this.state.ev;
+    if (!e || e.error) return { caseTheme: "Événement", caseDate: "", caseTitle: e && e.error ? "Événement introuvable" : "Chargement…", caseDek: "",
+      evBlocks: [], evFigs: [], evCalcs: [], evTop: [], evActions: [], evGestures: [], evLinks: [], evHasFigs: false, evHasCalcs: false, evHasCaveat: false, evHasLinks: false,
+      evLabel: "", evMark: "", evH2: "", evLede: "", evCaveat: "", isEvent: !!e && !e.error };
+    const src = (e.sources || []).find(x => x.role === "primaire") || (e.sources || [])[0] || {};
+    const verified = e.figures.filter(f => !f.calc), calcs = e.figures.filter(f => f.calc);
+    const pill = (label, go, on) => ({ label, go, ...(on ? DESK_PILL_ON : DESK_PILL) });
+    const [p0, ...rest] = e.card.points;
+    const marks = { interesting: "marqué intéressant", not_interesting: "marqué sans intérêt", duplicate: "marqué doublon", false_signal: "marqué faux signal" };
+    return {
+      caseTheme: e.category + (e.zone ? ", " + e.zone : ""), caseDate: (src.publisher || "") + ", " + deskWhen(e.source_published_at),
+      caseTitle: e.card.headline, caseDek: e.card.dek,
+      evLabel: "Analyse du Desk, chiffres cités dans la source", evMark: marks[e.feedback] || (this.state.evSaved ? "sauvegardé" : ""),
+      evH2: p0 ? p0.title : "", evLede: p0 ? p0.text : "",
+      evBlocks: rest.map(p => ({ title: p.title, text: p.text })),
+      evFigs: verified.map(f => ({ label: f.label, value: deskFig(f), title: "« " + f.quote + " »", nature: "" })),
+      evCalcs: calcs.map(f => ({ label: f.label, formula: String(f.calc.formula).replace(/\./g, ","), value: deskFig(f) })),
+      evTop: verified.slice(0, 3).map(f => ({ label: f.label, value: deskFig(f), title: "« " + f.quote + " »", color: f.value < 0 ? "#C2361D" : "#D9561C" })),
+      evHasFigs: verified.length > 0, evHasCalcs: calcs.length > 0,
+      evActions: (e.card.questions || []).slice(0, 3).map(q => pill(q, () => this.ask(q), false)),
+      evGestures: [pill("Intéressant", () => this.deskGesture("interesting"), e.feedback === "interesting"), pill("Sans intérêt", () => this.deskGesture("not_interesting"), e.feedback === "not_interesting"),
+        pill("Analyse trop plate", () => this.deskGesture("shallow"), !!e.shallow), pill(this.state.evSaved ? "Sauvegardé" : "Sauvegarder", () => this.deskSave(), !!this.state.evSaved),
+        pill("Lire la source", () => { location.href = "/#/e/" + e.id + "/source"; }, false),
+        ...(e.mechanism ? [pill("Manipuler le mécanisme ↗", () => { location.href = "/#/e/" + e.id + "?m=1"; }, false)] : [])],
+      evHasCaveat: !!e.card.caveat, evCaveat: e.card.caveat || "",
+      evLinks: (e.links || []).map(l => { const o = ((this.state.desk || {}).events || []).find(x => x.id === l.event_id) || {};
+        return { theme: o.category || "Lien avec le fil", date: o.source_published_at ? deskWhen(o.source_published_at) : "dans le fil", title: l.title, dek: l.why, spark: false, go: () => { location.hash = "#/e/" + l.event_id; }, status: o.publisher || "", statusFg: "#A89A8E" }; }),
+      evHasLinks: (e.links || []).length > 0,
+    };
+  }
+  deskResearchVals() {
+    const r = this.state.res || { saved: [], memory: { questions: [], viewed: [] } };
+    return {
+      caseTheme: "Mémoire", caseDate: "", caseTitle: "Mes recherches",
+      caseDek: r.saved.length ? "Les événements que tu as sauvegardés, tes notes, et ce que tu as demandé au professeur." : "Rien de sauvegardé pour l'instant. Sur un événement : « Sauvegarder », ou écris dans « Ce que je retiens ».",
+      resCount: r.saved.length + " sauvegardée" + (r.saved.length > 1 ? "s" : ""),
+      resSaved: r.saved.map(x => ({ theme: x.category || "", date: "sauvegardé " + deskWhen(x.at), title: x.title || "", dek: x.note || "", spark: false,
+        go: () => { location.hash = "#/e/" + x.event_id; }, status: "", statusFg: "#A89A8E" })),
+      resQuestions: (r.memory.questions || []).slice(0, 12).map((q, i) => deskRow(i, q.question, deskWhen(q.at), () => { if (q.event_id) location.hash = "#/e/" + q.event_id; }, false)),
+      resViewed: (r.memory.viewed || []).slice(0, 12).map((v, i) => deskRow(i, v.title, deskWhen(v.at), () => { location.hash = "#/e/" + v.event_id; }, false)),
+    };
+  }
+
   state = { view: "home", caseId: "oracle", read: blank(), learned: [], done: blankDone(), term: null, notes: "", guess: 80, revealed: false, hover: null,
     refP: 130.67, refAnim: true, mcq: null, pred: 15, predDone: false, chatInput: "", messages: [], chatBusy: false, toast: null, bump: false, sel: null, concept: null, bub: null, card: 0, flipped: false, streak: 0 };
 
@@ -950,19 +1224,7 @@ class Component extends DCLogic {
     if (e.key === "Escape") this.setState({ messages: [], term: null, sel: null });
   };
   componentDidMount() {
-    // DESK : faits vérifiés (Oracle), veille (bandeau, fil)
-    const j = u => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-    Promise.all([j("/api/facts?as_of=O2&ids=" + DESK_FACTS.join(",")), j("/api/veille/tape?n=12"), j("/api/veille/events?days=7")])
-      .then(([facts, tape, ev]) => {
-        const f = {}; (facts.facts || facts).forEach(x => { f[x.id] = x.value; });
-        const q = (c, o, l) => ({ l, c: f[c], o: f[o] });
-        const Qd = [q("o_capex_ytd_q1fy26", "o_cfo_ytd_q1fy26", "T1 26"), q("c_o_capex_q2fy26", "c_o_cfo_q2fy26", "T2 26"), q("c_o_capex_q3fy26", "c_o_cfo_q3fy26", "T3 26"),
-          q("c_o_capex_q4fy26", "c_o_cfo_q4fy26", "T4 26"), q("o_capex_q1fy27", "o_cfo_q1fy27", "T1 27")];
-        if (Qd.some(x => x.c == null || x.o == null)) throw new Error("faits Oracle incomplets");
-        Q.splice(0, Q.length, ...Qd);
-        this.setState({ desk: { f, tape, events: ev.events || [] } });
-      })
-      .catch(e => this.setState({ desk: { error: String(e), f: {}, tape: [], events: [] } }));
+    this.deskBoot();
     window.addEventListener("scroll", this.onScroll, { passive: true });
     document.addEventListener("mouseup", this.onMouseUp);
     document.addEventListener("keydown", this.onKey);
@@ -978,14 +1240,6 @@ class Component extends DCLogic {
   }
   componentDidUpdate() {
     const s = this.state, p = this._prev || {};
-    // DESK : textes SVG fixes du gabarit, remplacés par les valeurs vérifiées du Desk
-    if (s.desk && s.desk.f && s.desk.f.c_o_fcf_fy26 != null) {
-      const v = this.renderVals();
-      document.querySelectorAll("svg text").forEach(el => {
-        if (/^Trou : /.test(el.textContent) && el.textContent !== v.gapText) el.textContent = v.gapText;
-        if (/^Pire trimestre : /.test(el.textContent) && el.textContent !== v.worstText) el.textContent = v.worstText;
-      });
-    }
     document.body.style.background = "#FBF4EE";
     const el = document.getElementById("desk5-chatlog");
     if (el && (p.messages !== s.messages || p.chatBusy !== s.chatBusy)) el.scrollTop = el.scrollHeight;
@@ -1010,6 +1264,7 @@ class Component extends DCLogic {
     this.setState({ pred: Math.round(v * 2) / 2 });
   }
   openCase(caseId, part) {
+    if (location.hash !== "#/dossier/" + caseId) history.pushState(null, "", "#/dossier/" + caseId);
     this.setState({ view: "case", caseId, term: null, hover: null, sel: null });
     setTimeout(() => {
       const el = part != null && document.getElementById("sec-" + part);
@@ -1018,6 +1273,7 @@ class Component extends DCLogic {
     }, 30);
   }
   goHome(anchor) {
+    if (location.hash && location.hash !== "#/") history.pushState(null, "", "#/");
     this.setState({ view: "home", term: null, sel: null });
     setTimeout(() => {
       const el = anchor && document.getElementById(anchor);
@@ -1031,21 +1287,14 @@ class Component extends DCLogic {
     this.setState({ messages: history, chatInput: "", chatBusy: true, sel: null });
     const c = CASES[this.state.view === "case" ? this.state.caseId : "oracle"];
     const convo = history.map(m => (m.role === "user" ? "Lecteur : " : "Professeur : ") + m.text).join("\n");
-    let answer;
-    try {  // DESK : professeur du Desk (outils, chiffres vérifiés, coût mesuré)
-      const r = await fetch("/api/professor/ask", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: q, context: { snapshot: "F3", mode: "copilot", register: "auto", page: { route: "accueil", title: "Desk, accueil" },
-          objets_ouverts: { accueil: "fil de la veille et dossier Oracle", conversation: convo } } }) });
-      const d = await r.json();
-      answer = d.turn && d.turn.answer ? deskPlain(d.turn.answer) : (d.error || "La réponse n'a pas pu être générée. Renvoie ta question.");
-    } catch (e) { answer = "La réponse n'a pas pu être générée. Renvoie ta question."; }
+    const answer = await this.deskAsk(q, convo);
     this.setState(s => ({ messages: [...s.messages, { role: "prof", text: String(answer).trim() }], chatBusy: false }));
   }
 
   renderVals() {
     const s = this.state;
-    const DK = s.desk || { f: {}, tape: [], events: [] }, F = DK.f;
-    const isHome = s.view === "home" && !!s.desk;
+    const DK = s.desk;
+    const isHome = s.view === "home" && !!DK;
     const C = CASES[s.caseId], isOracle = s.caseId === "oracle";
     const setTerm = k => () => this.setState({ term: s.term === k ? null : k });
     const hl = k => s.term === k ? "#FFE4D2" : "linear-gradient(transparent 58%, #FFE4D2 58%)";
@@ -1054,15 +1303,14 @@ class Component extends DCLogic {
     const solved = [D.pred && D.cover, D.mcq];
     const partsOf = (id) => CASES[id].parts.map((label, i) => {
       const written = id === "oracle" || i < CASES[id].written, rd = s.read[id][i], ok = id === "oracle" && solved[i];
-      return { label, go: () => { location.href = id === "oracle" ? (i === 2 ? "/#/s/oracle/coupon" : "/#/s/oracle?c=" + DESK_CH[i]) : "/#/"; },
+      return { label, go: () => (id === "oracle" && i >= 2) ? this.deskChapter(i) : written ? this.openCase(id, i) : this.openCase(id),
         fg: written ? "#1A1410" : "#A89A8E", num: i + 1,
         numLabel: ok ? `Partie ${i + 1}, comprise` : rd ? `Partie ${i + 1}, lue` : written ? `Partie ${i + 1}` : `Partie ${i + 1}, à venir`,
         fgD: written ? "#1A1410" : "#B5A79A", status: ok ? "compris" : rd ? "lu" : written ? "à lire" : "à venir",
         stFg: ok ? "#D9561C" : rd ? "#8C8077" : "#B5A79A", arBg: written ? (ok ? "#F06A2A" : "#F3EAE2") : "transparent", arFg: written ? (ok ? "#FFFFFF" : "#1A1410") : "#D6C9BD",
         numFg: ok || rd ? "#D9561C" : "#8C8077", bar: ok ? "#F06A2A" : rd ? "#FFB07A" : written ? "#1A1410" : "#EADFD4" };
     });
-    const wire = DK.events.slice(0, 10).map(e => ({ theme: e.category + (e.zone ? ", " + e.zone : ""), date: deskWhen(e.source_published_at),
-      title: e.title, dek: e.dek, spark: false, go: () => { location.href = "/#/e/" + e.id; }, status: e.publisher || "", statusFg: "#A89A8E" }));
+    const wire = this.deskWire();
     const concepts = CONCEPTS.map(k => {
       const ok = s.learned.includes(k.name);
       return { name: k.name, go: () => this.openCase(k.c, CASES[k.c].written > k.s ? k.s : null),
@@ -1084,12 +1332,12 @@ class Component extends DCLogic {
     const groups = mk(false).map((x, i) => ({ ...x, hbgD: hov === i ? "rgba(240,106,42,0.07)" : "transparent" })), predictMode = isOracle && !s.predDone, cgroups = mk(predictMode);
     const line = (gs, n) => gs.slice(0, n).map(x => `${x.mx},${x.fy}`).join(" ");
     const h = hov == null ? null : Q[hov];
-    const g = s.guess, diff = Math.abs(g - 57);
+    const g = s.guess, diff = Math.abs(g - deskV("c_o_cfo_cover_fy26"));
     const term = s.term ? TERMS[s.term] : null;
     const termLine = term ? `${term.n} : ${term.d}` : "";
     const inNotes = term && s.notes.includes(termLine);
     const nO = readOf("oracle");
-    const pending = C.parts.map((label, i) => ({ label, num: i + 1 })).slice(C.written);
+    const pending = s.view === "case" && s.caseId !== "oracle" ? C.parts.map((label, i) => ({ label, num: i + 1 })).slice(C.written) : [];
     const MCQ = [{ label: "7,2 %", ok: true, t: "(125 − 116) ÷ 125 = 7,2 %. La décote se rapporte au cours de référence." }, { label: "7,8 %", t: "Ça, c'est (125 − 116) ÷ 116 : tu as divisé par le prix payé. La décote se rapporte au cours de référence, soit 9 ÷ 125 = 7,2 %." }, { label: "9,0 %", t: "9 $ d'écart, mais il faut le rapporter au cours : 9 ÷ 125 = 7,2 %." }];
     const mq = s.mcq == null ? null : MCQ[s.mcq];
     const mcqOpts = MCQ.map((o, i) => {
@@ -1102,21 +1350,21 @@ class Component extends DCLogic {
     const REV = [["Capex", TERMS.capex.d], ["Flux d'exploitation", TERMS.cfo.d], ["Flux disponible", TERMS.fcf.d], ["Décote", TERMS.decote.d]].map(([n, d]) => ({ n, d }));
     const pool = REV.filter(r => s.learned.includes(r.n)).length >= 2 ? REV.filter(r => s.learned.includes(r.n)) : REV;
     const card = pool[s.card % pool.length];
-    const pd = Math.abs(s.pred - 28.5);
-    const p = s.refP, dec = (p - 116) / p * 100;
+    const pd = Math.abs(s.pred - deskV("o_capex_q1fy27"));
+    const p = s.refP, dec = (p - deskV("o_eq_price")) / p * 100;
     const msgs = s.messages.map(m => m.role === "user"
       ? { text: m.text, align: "flex-end", bg: "#F6ECE3", pad: "8px 12px", ff: "'Geist', sans-serif", fs: "14px" }
       : { text: m.text, align: "flex-start", bg: "transparent", pad: "0", ff: "'Newsreader', serif", fs: "16.5px" });
 
     return {
-      isHome, isCase: s.view === "case", isOracle: isOracle,
+      isHome, isCase: !!DK && (s.view === "case" || s.view === "event" || s.view === "research"), isOracle: s.view === "case" && isOracle,
       pageBg: "#FBF4EE", pageFg: isHome ? "#1A1410" : "#1A1410",
       hdrBg: "rgba(251,244,238,0.88)", hdrLine: "#EADFD4", pillBg: "#FFFFFF", pillLine: "#E3D6CA",
       askBg: "#F06A2A", askFg: "#FFFFFF",
-      bubCaption: BUB[s.bub || "none"], boGap: s.bub && s.bub !== "gap" ? 0.35 : 1, boCfo: s.bub && s.bub !== "cfo" && s.bub !== "gap" ? 0.35 : 1,
+      bubCaption: this.deskBub(s.bub || "none"), boGap: s.bub && s.bub !== "gap" ? 0.35 : 1, boCfo: s.bub && s.bub !== "cfo" && s.bub !== "gap" ? 0.35 : 1,
       boAct: s.bub && s.bub !== "act" ? 0.35 : 1, boObl: s.bub && s.bub !== "obl" ? 0.35 : 1,
       bubGap: () => this.setState({ bub: "gap" }), bubCfo: () => this.setState({ bub: "cfo" }), bubAct: () => this.setState({ bub: "act" }), bubObl: () => this.setState({ bub: "obl" }),
-      bubOut: () => this.setState({ bub: null }), openP0: () => { location.href = "/#/s/oracle?c=cash"; }, openP1: () => { location.href = "/#/s/oracle?c=equity"; },
+      bubOut: () => this.setState({ bub: null }), openP0: () => this.openCase("oracle", 0), openP1: () => this.openCase("oracle", 1),
       annOp: h ? 0 : 1,
       ...(() => {
         const k = CONCEPTS.find(x => x.name === s.concept); if (!k) return { hasConcept: false };
@@ -1137,10 +1385,6 @@ class Component extends DCLogic {
       cardKnew: e => { e.stopPropagation(); this.setState(st => ({ flipped: false, streak: st.streak + 1, card: st.card + 1 })); },
       cardAgain: e => { e.stopPropagation(); this.setState(st => ({ flipped: false, streak: 0, card: st.card + 1 })); },
       streakLabel: s.streak ? `${s.streak} d'affilée` : "4 cartes", streakFg: s.streak ? "#B4440F" : "#8C8077",
-      tape: (DK.tape.length ? [...DK.tape, ...DK.tape] : []).map(x => ({ k: x.k, v: deskNum(x.value, x.unit, x.raw), c: x.value < 0 ? "#C2361D" : "#D9561C" })),
-      showLearning: false,
-      gapText: F.c_o_fcf_fy26 != null ? "Trou : " + fmt(-F.c_o_fcf_fy26).replace("−", "") : "",
-      worstText: (() => { const w = Q.reduce((a, q) => (q.o - q.c < a.o - a.c ? q : a), Q[0]); return "Pire trimestre : " + fmt(w.o - w.c).replace(" Md$", ""); })(),
       kpis: [{ label: "Levée totale", value: "20 Md$", color: "#F4F1EC" }, { label: "Prix des actions", value: "116 $", color: "#F4F1EC" }, { label: "Capex, exercice 2026", value: "55,66 Md$", color: "#FFB07A" }, { label: "Flux disponible", value: "−23,68 Md$", color: "#FF7A5C" }],
       tipShow: !!h, tipX: h ? Math.min(82, Math.max(18, (44 + 118.4 * hov + 59.2) / 640 * 100)) + "%" : "0", tipL: h ? "Trimestre " + h.l : "",
       tipC: h ? fmt(h.c) : "", tipO: h ? fmt(h.o) : "", tipF: h ? fmt(h.o - h.c) : "",
@@ -1148,13 +1392,13 @@ class Component extends DCLogic {
       exDone: (D.pred ? 1 : 0) + (D.cover ? 1 : 0) + (D.mcq ? 1 : 0), partsRead: nO,
       resumeLabel: nO ? "Reprendre le dossier ↗" : "Ouvrir le dossier ↗",
       goHome: () => this.goHome(), goLexique: () => this.goHome("lexique"),
-      openOracle: () => { location.href = "/#/s/oracle?c=cash"; },
+      openOracle: () => this.openCase("oracle"),
       leadProgress: nO ? `${nO} parties sur 5 lues` : "non lu",
       oracleFigures: [{ label: "Levée totale", value: "20 Md$", color: "#1A1410" }, { label: "Prix des actions", value: "116 $", color: "#1A1410" }, { label: "Flux disponible 2026", value: "−23,68 Md$", color: "#C2361D" }],
       oracleParts: partsOf("oracle"), parts: partsOf(s.caseId), wire, concepts,
       learnedCount: s.learned.length, conceptTotal: CONCEPTS.length, bumpAnim: s.bump ? "pop .5s ease" : "none",
       ticks, groups, fcfLine: line(groups, 5), cgroups, cfcfLine: line(cgroups, predictMode ? 4 : 5),
-      readL: h ? "Trimestre " + h.l : "Exercice 2026", readC: fmt(h ? h.c : (F.o_capex_fy26 ?? 0)), readO: fmt(h ? h.o : (F.o_cfo_fy26 ?? 0)), readF: fmt(h ? h.o - h.c : (F.c_o_fcf_fy26 ?? 0)),
+      readL: h ? "Trimestre " + h.l : "Exercice 2026", readC: fmt(h ? h.c : deskV("o_capex_fy26")), readO: fmt(h ? h.o : deskV("o_cfo_fy26")), readF: fmt(h ? h.o - h.c : deskV("c_o_fcf_fy26")),
       clearHover: () => this.setState({ hover: null }),
 
       predictMode, predictPanel: predictMode, predDone: isOracle && s.predDone,
@@ -1164,8 +1408,8 @@ class Component extends DCLogic {
       predMove: e => { if (this._drag) this.predAt(e); },
       predUp: () => { this._drag = false; },
       predReveal: () => { this.setState({ predDone: true }); this.learn(["Capex"], "pred"); },
-      predTitle: pd <= 2 ? "Dans le mille." : s.pred < 28.5 ? "Plus haut que ça." : "Un peu moins haut.",
-      predText: `Le capex du T1 27 atteint 28,50 Md$ (tu avais prédit ${fmt(s.pred)}). C'est plus que les deux premiers trimestres de 2026 réunis.`,
+      predTitle: pd <= 2 ? "Dans le mille." : s.pred < deskV("o_capex_q1fy27") ? "Plus haut que ça." : "Un peu moins haut.",
+      predText: `Le capex du T1 27 atteint ${fmt(deskV("o_capex_q1fy27"))} (tu avais prédit ${fmt(s.pred)}). C'est plus que les deux premiers trimestres de 2026 réunis.`,
       predColor: pd <= 2 ? "#1E8A5A" : "#C2361D",
 
       mcqOpts, mcqAnswered: !!mq, mcqTitle: mq ? (mq.ok ? "Exact." : "Pas tout à fait.") : "", mcqText: mq ? mq.t : "", mcqColor: mq && mq.ok ? "#1E8A5A" : "#C2361D",
@@ -1181,27 +1425,27 @@ class Component extends DCLogic {
       termNoteLabel: inNotes ? "Déjà dans mes notes" : "Ajouter à ce que je retiens",
       termToNotes: () => { if (!inNotes) this.setState(st => ({ notes: (st.notes ? st.notes.trimEnd() + "\n\n" : "") + termLine })); },
 
-      guess: g, guessPct: g + "%", guessMd: fmt(55.66 * g / 100), guessTransition: s.revealed ? "width .5s ease" : "none",
+      guess: g, guessPct: g + "%", guessMd: fmt(deskV("o_capex_fy26") * g / 100), guessTransition: s.revealed ? "width .5s ease" : "none",
       setGuess: e => this.setState({ guess: +e.target.value, revealed: false }),
       revealed: s.revealed,
       reveal: () => { const r = !s.revealed; this.setState({ revealed: r }); if (r) this.learn(["Flux d'exploitation", "Flux disponible"], "cover"); },
       revealLabel: s.revealed ? "Réessayer" : "Vérifier", revealBg: s.revealed ? "#FFFFFF" : "#1A1410", revealFg: s.revealed ? "#1A1410" : "#FFFFFF",
       revealLine: "#1A1410", revealSh: "none",
-      verdictTitle: diff <= 5 ? "Bien vu." : g > 57 ? "Trop optimiste." : "Trop pessimiste.",
+      verdictTitle: diff <= 5 ? "Bien vu." : g > deskV("c_o_cfo_cover_fy26") ? "Trop optimiste." : "Trop pessimiste.",
       verdictColor: diff <= 5 ? "#1E8A5A" : "#C2361D",
 
       refs: REFS.map(r => { const on = Math.abs(p - r.p) < 0.01; return { label: "Clôture du " + r.label, go: () => this.setState({ refP: r.p, refAnim: true }),
         bg: on ? "#FFFFFF" : "transparent", fg: on ? "#1A1410" : "#6B5F55", sh: on ? "0 1px 2px rgba(21,23,28,0.15)" : "none" }; }),
       refP: p, setRefP: e => {
-        let v = Math.max(116.5, +e.target.value);
+        let v = Math.max(deskV("o_eq_price") + 0.5, +e.target.value);
         for (const r of REFS) if (Math.abs(v - r.p) < 0.5) v = r.p;
         this.setState({ refP: v, refAnim: false });
       },
-      decote: fr(dec, 1) + " %", refPrice: fr(p, 2) + " $", paidPos: pos(116) + "%", refPos: pos(p) + "%", gapW: (pos(p) - pos(116)) + "%",
-      snapA: pos(119.59) + "%", snapB: pos(130.67) + "%",
+      decote: fr(dec, 1) + " %", refPrice: fr(p, 2) + " $", paidPos: pos(deskV("o_eq_price")) + "%", refPos: pos(p) + "%", gapW: (pos(p) - pos(116)) + "%",
+      snapA: pos(REFS[1].p) + "%", snapB: pos(REFS[0].p) + "%",
       refTrans: s.refAnim ? "left .4s ease" : "none", gapTrans: s.refAnim ? "width .4s ease" : "none",
 
-      notes: s.notes, setNotes: e => this.setState({ notes: e.target.value }), notesSaved: "",
+      notes: s.view === "event" ? (s.evNote || "") : s.notes, setNotes: e => s.view === "event" ? this.deskNote(e.target.value) : this.setState({ notes: e.target.value }), notesSaved: s.view === "event" ? (s.evNoteSaved || "") : "",
       messages: msgs, hasMessages: msgs.length > 0 || s.chatBusy, chatBusy: s.chatBusy,
       closeChat: () => this.setState({ messages: [] }),
       chatInput: s.chatInput, setChatInput: e => this.setState({ chatInput: e.target.value }),
@@ -1209,7 +1453,8 @@ class Component extends DCLogic {
       chatPlaceholder: isHome || isOracle ? "Une question ? Tape / ou sélectionne un passage" : "Une question sur ce cas ?",
       hasToast: !!s.toast, toastTag: s.toast ? s.toast.tag : "", toastText: s.toast ? s.toast.text : "",
       hasSel: !!s.sel, selX: s.sel ? s.sel.x + "px" : "0", selY: s.sel ? s.sel.y + "px" : "0",
-      askSel: e => { e.preventDefault(); const t = s.sel.text; window.getSelection().removeAllRanges(); this.ask(`Explique-moi simplement : « ${t} »`); }
+      askSel: e => { e.preventDefault(); const t = s.sel.text; window.getSelection().removeAllRanges(); this.ask(`Explique-moi simplement : « ${t} »`); },
+      ...this.deskVals(), ...this.deskCaseVals()
     };
   }
 }
