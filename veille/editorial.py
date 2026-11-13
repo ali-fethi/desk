@@ -282,7 +282,7 @@ def publish(g, lead_id: str | None = None) -> dict:
     try:   # données du Desk d'abord : séries choisies pour l'histoire, telles qu'elles étaient disponibles à sa date
         from veille import donnees
         when = max(i["published_at"] for i in g["items"])
-        dp = donnees.pack(" ".join([g["histoire"], g.get("domaine") or "", " ".join(i["title"] for i in g["items"][:6])]), when)
+        dp = donnees.pack(" ".join([g["histoire"], g.get("domaine") or "", " ".join(i["title"] for i in g["items"][:6])]), when, g.get("company") or "")
         if dp:
             extra.insert(0, dp)
     except Exception:

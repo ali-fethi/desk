@@ -101,7 +101,7 @@ def analyse_import(iid: str) -> dict:
                          "published_at": p["published_at"], "text": src["text"]})
     try:   # données du Desk d'abord
         from veille import donnees
-        dp = donnees.pack(" ".join([m["histoire"], m["domaine"], m["titre"]]), when)
+        dp = donnees.pack(" ".join([m["histoire"], m["domaine"], m["titre"]]), when, m["company"])
         if dp:
             extra.insert(1, dp)
     except Exception:

@@ -77,10 +77,57 @@ def _at_or_before(obs, d):
     return best
 
 
-def pack(text: str, at: str) -> dict | None:
-    """Source « Données du Desk » pour une histoire datée « at » : valeurs à la date, il y a une semaine, un mois, trois mois."""
+COMPANY_CONCEPTS = [  # (mots-clés de concept XBRL ou ESEF, libellé)
+    (["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "ifrs-full:Revenue"], "Chiffre d'affaires"),
+    (["OperatingIncomeLoss", "ProfitLossFromOperatingActivities"], "Résultat opérationnel"),
+    (["NetIncomeLoss", "ifrs-full:ProfitLoss"], "Résultat net"),
+    (["LongTermDebt", "LongTermDebtNoncurrent", "ifrs-full:Borrowings", "NoncurrentBorrowings"], "Dette financière"),
+    (["CashAndCashEquivalentsAtCarryingValue", "ifrs-full:CashAndCashEquivalents"], "Trésorerie"),
+]
+
+
+def company_lines(company: str, at: str) -> tuple[list[str], str]:
+    """Historique financier déposé (SEC XBRL ou ESEF) tel que disponible à la date : les quatre dernières périodes par grandeur."""
+    if not company:
+        return [], ""
+    from veille.enquete import _scale_value, _unit
+    e = kb.resolve(company)
+    if not e.get("cik") and not e.get("lei"):
+        return [], ""
+    try:
+        if e.get("cik"):
+            kb.sec_facts(e["cik"], e["id"])
+        elif e.get("lei"):
+            kb.esef_facts(e["lei"], e["id"])
+    except Exception:
+        return [], ""
+    lines = []
+    for concepts, lab in COMPANY_CONCEPTS:
+        best = []
+        for c in concepts:   # le concept le plus récemment déposé (une société change parfois de concept : Revenues → RevenueFromContract…)
+            full = c if ":" in c else None
+            rows = kb.values(e["id"], at, concepts=[full] if full else None, keywords=None if full else [c], limit_periods=12)
+            rows = [r for r in rows if (r["concept"] == full if full else r["concept"].split(":")[-1] == c)]
+            if rows and (not best or max(r["period_end"] for r in rows) > max(r["period_end"] for r in best)):
+                best = rows
+        per_end = {}
+        for r in best:   # une valeur par date de clôture : la période la plus courte (le trimestre plutôt que le cumul)
+            dur = (date.fromisoformat(r["period_end"]) - date.fromisoformat(r["period_start"])).days if r["period_start"] else 0
+            if r["period_end"] not in per_end or dur < per_end[r["period_end"]][0]:
+                per_end[r["period_end"]] = (dur, r)
+        for _, r in sorted(per_end.values(), key=lambda x: x[1]["period_end"], reverse=True)[:4]:
+            v, u = _scale_value(r["value"], _unit(r["unit"]))
+            per = f"du {r['period_start']} au {r['period_end']}" if r["period_start"] else f"au {r['period_end']}"
+            lines.append(f"  {e['name']}, {lab} {per} ({r['concept']}, {r['form']}, déposé le {r['available_at'][:10]}) : {v:.3f} {u}")
+    return ([f"{e['name']} ({'SEC XBRL' if e.get('cik') else 'ESEF'}) :"] + lines) if lines else [], ("SEC XBRL" if e.get("cik") else "ESEF")
+
+
+def pack(text: str, at: str, company: str = "") -> dict | None:
+    """Source « Données du Desk » pour une histoire datée « at » : séries de marché (valeurs à la date, il y a une semaine, un mois,
+    trois mois) et, pour une société, son historique financier déposé, tel que disponible à cette date."""
     ids = choose(text)
-    if not ids:
+    clines, csrc = company_lines(company, at)
+    if not ids and not clines:
         return None
     day = at[:10]
     start = (date.fromisoformat(day) - timedelta(days=100)).isoformat()
@@ -106,10 +153,11 @@ def pack(text: str, at: str) -> dict | None:
             lines.append(f"  {label} au {o[0]} ({lbl}) : {o[1]:.2f}{u}")
         lines.append(f"  {label}, plus bas sur 100 jours : {lo[1]:.2f}{u} le {lo[0]} ; plus haut : {hi[1]:.2f}{u} le {hi[0]}")
         used.append(sid)
+    lines += clines
     if not lines:
         return None
     text = ("Données du Desk, telles qu'elles étaient disponibles le " + day + " (séries quotidiennes : une observation est disponible "
             "le lendemain de sa date). Les écarts et variations se calculent à partir de ces valeurs.\n" + "\n".join(lines))
-    return {"role": "donnees", "niveau": "officiel", "publisher": "Données du Desk (" + ", ".join(sorted({SERIES[s][2] for s in used})) + ")",
+    return {"role": "donnees", "niveau": "officiel", "publisher": "Données du Desk (" + ", ".join(sorted({SERIES[s][2] for s in used} | ({csrc} if clines else set()))) + ")",
             "url": "desk:donnees:" + ",".join(used) + ":" + day, "title": "Données de marché du Desk", "published_at": at, "text": text,
             "lu": "séries du Desk", "series": used}

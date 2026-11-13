@@ -188,6 +188,7 @@ Le Desk ne commente plus un document : il mène une enquête. **Événement → 
   - source `role="donnees"`, chiffres « vérifiés » ;
   - `card.donnees` garde les séries ;
   - catalogue `/api/live/catalog`, séries `/api/live/series/{id}?start&end` (FRED et BCE, point-in-time via kb).
+- **Historique financier dans les données du Desk** : `donnees.company_lines` ajoute pour une société les quatre dernières périodes déposées (SEC XBRL ou ESEF), disponibles à la date : chiffre d'affaires, résultat opérationnel, résultat net, dette, trésorerie. Le concept le plus récent est retenu, et le trimestre plutôt que le cumul.
 - **Limites de démonstration** (`analyse.LIMITES`, reprises par l'analyse, la mémoire, l'enquête et la contre-lecture) : anticipations de taux directeurs (futures ou OIS absents), prime de terme, causalité tirée de comparables imparfaits, une semaine n'est pas une tendance.
 - **Révision** :
   - `enquete.critique` : contre-lecture systématique en fin d'enquête, avec `conclusion_initiale` et `retraits` ; Renault dit désormais « rien ne permet de conclure » sur l'effet du retour en investment grade ;
