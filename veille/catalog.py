@@ -14,7 +14,7 @@ CATALOG = {
     "dilution": "Émission d'actions nouvelles face aux actions existantes. Paramètres : new_shares_fig, shares_out_fig.",
     "real_rate": "Taux directeur moins inflation sur un an (FRED). Aucun paramètre.",
     "data_revision": "Première publication contre valeur actuelle d'une statistique (FRED/ALFRED). Paramètre : series (un identifiant).",
-    "series_chart": "Courbes de séries FRED pour situer l'événement. Paramètre : series (1 à 3 identifiants).",
+    "series_chart": "Courbes de séries du Desk (FRED, BCE) cadrées sur l'événement. Paramètre : series (1 à 3 identifiants parmi ceux de la source « Données du Desk »).",
     "comparison": "Barres comparant 2 à 6 chiffres vérifiés de même unité. Paramètre : items [{label, fig}].",
     "timeline": "Chronologie de 2 à 8 dates tirées de la source. Paramètre : events [{date, label}].",
     "scenario": "Un chiffre vérifié et 2 à 4 variantes en pourcentage, présentées comme hypothèses. Paramètres : base_fig, scenarios [{label, pct}].",
@@ -82,7 +82,8 @@ def validate(m: dict | None, figs: list[dict]) -> tuple[dict | None, str]:
         elif t == "real_rate":
             out = {}
         elif t in ("data_revision", "series_chart"):
-            s = [x for x in (m.get("series") or []) if x in FRED_ALLOWED]
+            from veille.donnees import SERIES
+            s = [x for x in (m.get("series") or []) if x in FRED_ALLOWED or x in SERIES]
             if not s:
                 raise ValueError("aucune série autorisée")
             out = {"series": s[:1] if t == "data_revision" else s[:3]}

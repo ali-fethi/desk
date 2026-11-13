@@ -2,6 +2,7 @@
 // Aucun code n'est généré par le modèle. Les chiffres viennent des chiffres vérifiés de l'événement (index), les séries de FRED.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { get } from '../api'
+import { Explorer } from '../design/Explorer'
 import { fr } from '../proto/kit'
 import { analytics, price, type Bond } from '../desk3/bond'
 
@@ -202,11 +203,9 @@ function Revision({ p }: { p: any }) {
 }
 
 function SeriesChart({ p }: { p: any }) {
-  const { d, err } = useSeries(p.series, '2018-01-01')
-  if (err) return <div className="lv-empty">Séries indisponibles : {err}</div>
-  const ids = p.series.filter((s: string) => d[s])
-  if (!ids.length) return <div className="lv-empty">Chargement des séries FRED…</div>
-  return <div className="lv-mech lv-multiples">{ids.map((s: string) => <div key={s}><h4>{d[s].label}</h4><Lines series={[{ name: d[s].label, pts: d[s].observations, cls: 's0' }]} height={220} /></div>)}<p className="lv-note">Source : FRED ; dernières valeurs publiées.</p></div>
+  // cadré sur l'événement (repère daté, quelques semaines), et manipulable : l'explorateur du Desk
+  const ev = p.reperes?.[0]?.date || p.fin || new Date().toISOString().slice(0, 10)
+  return <div className="lv-mech"><Explorer series={p.series} eventDate={ev} compact /></div>
 }
 
 function Comparison({ figs, p }: { figs: Fig[]; p: any }) {

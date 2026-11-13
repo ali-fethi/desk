@@ -157,6 +157,34 @@ def _press_text(item) -> dict:
     return {**base, "text": f"{item['title']}\n{item.get('summary') or ''}", "lu": "titre et chapeau du flux"}
 
 
+# institutions souvent nommées en français dans les histoires → libellé de leur domaine
+INSTITUTIONS = {"aie": "iea", "iea": "iea", "fmi": "imf", "imf": "imf", "bce": "ecb", "ecb": "ecb", "fed": "federalreserve", "réserve fédérale": "federalreserve",
+                "banque d'angleterre": "bankofengland", "boe": "bankofengland", "opep": "opec", "opec": "opec", "banque mondiale": "worldbank",
+                "bri": "bis", "ocde": "oecd", "oecd": "oecd", "commission européenne": "europa", "sec": "sec", "amf": "amf-france", "insee": "insee",
+                "trésor américain": "treasury", "eurostat": "europa", "banque de france": "banque-france", "bundesbank": "bundesbank"}
+
+
+def is_primary_for(url: str, published: str | None, g: dict) -> tuple[bool, str]:
+    """Une page officielle n'est la source primaire d'une histoire que si elle émane de son acteur (ou de l'institution qu'elle nomme)
+    et qu'elle date de l'histoire. Cause des attributions fausses du 13/11 : tout résultat « officiel » à peine ressemblant était
+    accepté (un billet de la Banque mondiale pour l'AIE, un PDF du FMI de 1999 pour la BCE)."""
+    host = web._host(url)
+    labels = {re.sub(r"[^a-z0-9-]", "", x) for x in host.split(".")}
+    text = f"{g.get('company') or ''} {g.get('histoire') or ''}".lower()
+    owners = {v for k, v in INSTITUTIONS.items() if re.search(rf"(?<![a-zà-ÿ]){re.escape(k)}(?![a-zà-ÿ])", text)}
+    tier, _ = web.tier_of(url, g.get("company") or "")
+    mine = (tier == "officiel" and web.tier_of(url, "")[0] != "officiel") or bool(owners & labels) or any(o in host for o in owners if len(o) > 4)
+    if not mine:
+        return False, f"{host} n'est ni l'acteur de l'histoire ni l'institution qu'elle nomme"
+    if not published:
+        return False, "date de publication inconnue"
+    when = max(i["published_at"] for i in g["items"])
+    d = abs((datetime.fromisoformat(published.replace("Z", "+00:00")) - datetime.fromisoformat(when.replace("Z", "+00:00"))).days)
+    if d > 4:
+        return False, f"publiée à {d} jours de l'histoire"
+    return True, "ok"
+
+
 def verify(g) -> dict:
     """Sources d'une histoire : primaire si possible, presse de référence sinon ; statut confirmé / rapporté / non vérifiable.
     Une recherche web (une seule, deux requêtes au plus) complète ce que la collecte n'a pas : la source primaire, et une couverture
@@ -179,19 +207,27 @@ def verify(g) -> dict:
             out["web_error"] = str(e)[:200]
         out["web"] = res["resultats"]
         if not p:  # source primaire : page officielle lisible, sinon ses extraits cités
-            for r in [x for x in res["resultats"] if x["niveau"] == "officiel"][:2]:
+            for r in [x for x in res["resultats"] if x["niveau"] == "officiel"][:3]:
+                if "ni l'acteur" in is_primary_for(r["url"], None, g)[1]:
+                    continue    # pas l'émetteur : inutile de lire la page
                 try:
                     d = web.fetch(r["url"], ref="primaire:" + g["histoire"][:60], entity=g["company"])
+                    ok, why = is_primary_for(r["url"], d["published_at"], g)
+                    if not ok:
+                        out.setdefault("primaires_ecartees", []).append(f"{r['url']} : {why}")
+                        continue
                     out["primary_web"] = {"role": "primaire", "niveau": "officiel", "publisher": r["titre_source"], "url": r["url"], "title": d["title"],
                                           "published_at": d["published_at"] or when, "text": d["text"], "lu": "page officielle"}
                     break
                 except Exception:
                     continue
             if not out.get("primary_web"):
-                off = [x for x in res["extraits"] if x["niveau"] == "officiel"]
+                off = [x for x in res["extraits"] if x["niveau"] == "officiel" and "ni l'acteur" not in is_primary_for(x["url"], None, g)[1]]
                 if off:
-                    out["primary_web"] = {"role": "primaire", "niveau": "officiel", "publisher": off[0]["titre_source"], "url": off[0]["url"], "title": off[0]["titre"],
-                                          "published_at": when, "text": "\n".join(off[0]["extraits"]), "lu": "extraits cités par la recherche web"}
+                    # extraits officiels de l'acteur, sans date établie : ils ne fondent pas à eux seuls une « source primaire » datée
+                    out["press"].append({"role": "presse", "niveau": "reference", "publisher": off[0]["titre_source"] + " (extraits, date non établie)",
+                                         "url": off[0]["url"], "title": off[0]["titre"], "published_at": when, "text": "\n".join(off[0]["extraits"]),
+                                         "lu": "extraits cités par la recherche web"})
         have = {x["url"] for x in out["press"]}
         for r in [x for x in res["resultats"] if x["niveau"] == "reference" and x["url"] not in have][:2]:
             try:
@@ -216,7 +252,18 @@ def verify(g) -> dict:
     return out
 
 
-def publish(g) -> dict:
+def reanalyse(event_id: str) -> dict:
+    """Refait vérification et analyse d'un événement publié avec les règles actuelles, sous le même identifiant."""
+    e = db.q("SELECT * FROM events WHERE id=?", (event_id,))[0]
+    lead = db.q("SELECT * FROM items WHERE id=?", (e["item_id"],))[0]
+    items = [lead] + db.q("SELECT * FROM items WHERE event_id=? AND id != ?", (e["item_id"], e["item_id"]))
+    tri = json.loads(lead.get("triage") or "{}")
+    g = {"histoire": e.get("story") or tri.get("histoire") or e["title"], "company": e.get("company") or tri.get("company") or "",
+         "domaine": e.get("domain") or tri.get("domaine") or "autre", "items": items, "score": tri.get("importance", 0)}
+    return publish(g, lead_id=lead["id"])
+
+
+def publish(g, lead_id: str | None = None) -> dict:
     """Vérifie puis analyse une histoire choisie ; marque ses éléments."""
     ids = [i["id"] for i in g["items"]]
     v = verify(g)
@@ -225,8 +272,21 @@ def publish(g) -> dict:
              ["connue seulement par des sources secondaires : ni source primaire ni titre de référence"] + ids)
         return {"histoire": g["histoire"], "status": "non vérifiable", "domaine": g["domaine"]}
     score = lambda i: json.loads(i.get("triage") or "{}").get("importance", 0)
-    lead = v["primary"] or max((i for i in g["items"] if i["kind"] == "press"), key=lambda i: (web.tier_of_item(i)[0] == "reference", score(i)))
+    lead = (next(i for i in g["items"] if i["id"] == lead_id) if lead_id else None) or v["primary"] or \
+        max((i for i in g["items"] if i["kind"] == "press"), key=lambda i: (web.tier_of_item(i)[0] == "reference", score(i)))
+    if lead_id and v["primary"] and v["primary"]["id"] != lead_id:   # même identifiant d'événement : la source primaire passe en source jointe
+        p = v["primary"]
+        v["primary_web"] = {"role": "primaire", "niveau": "officiel", "publisher": p["publisher"], "url": p["url"], "title": p["title"],
+                            "published_at": p["published_at"], "text": analyse.read_source(p)["text"]}
     extra = ([v["primary_web"]] if v.get("primary_web") else []) + v["press"]
+    try:   # données du Desk d'abord : séries choisies pour l'histoire, telles qu'elles étaient disponibles à sa date
+        from veille import donnees
+        when = max(i["published_at"] for i in g["items"])
+        dp = donnees.pack(" ".join([g["histoire"], g.get("domaine") or "", " ".join(i["title"] for i in g["items"][:6])]), when)
+        if dp:
+            extra.insert(0, dp)
+    except Exception:
+        pass
     tri = json.loads(lead.get("triage") or "{}") or {}
     if not tri:  # la source primaire retrouvée n'a pas été triée : elle hérite du tri de l'histoire
         best = max((json.loads(i["triage"] or "{}") for i in g["items"]), key=lambda t: t.get("importance", 0))

@@ -19,6 +19,7 @@ import re
 
 from veille import db
 from veille.config import ANALYSIS_MODEL
+from veille.analyse import LIMITES
 from veille.llm import call
 
 SCHEMA = """
@@ -53,10 +54,14 @@ Décide, sans forcer :
   (statut « ouverte »), les questions à suivre, les consequences possibles.
 - « independant » : un fait isolé, sans suite prévisible. C'est souvent la bonne réponse.
 
-Liens entre histoires (« liens ») : seulement si un mécanisme économique réel les relie (ex. choc pétrolier → inflation importée →
-politique de la BCE ; resserrement des spreads → fenêtre d'émission) ; décris le mécanisme. Un même secteur ou un même pays ne suffit pas.
+Liens entre histoires (« liens ») : seulement si un mécanisme économique est À L'ŒUVRE dans les faits fournis — un fait de l'une agit
+sur l'autre (ex. le recul du Brent mesuré par le Desk réduit l'inflation importée dont parle la BCE) ; décris le mécanisme et le fait qui
+le montre. Un canal générique de manuel (« des taux plus hauts pèsent sur les valorisations ») ne suffit pas, ni un même secteur ou pays.
+Un mouvement de marché n'est rattaché à une histoire de politique monétaire que si les sources établissent ce lien, pas sur une
+attribution de presse.
 Aucun chiffre qui ne figure pas dans les chiffres fournis. Distingue fait, information rapportée (« selon… ») et raisonnement.
-Français clair, phrases courtes."""
+Français clair, phrases courtes.
+""" + LIMITES
 
 
 def _schema():
@@ -231,3 +236,89 @@ def of_event(event_id: str) -> dict | None:
         h["avant"] = before.get(h["id"])
     later = db.q("SELECT COUNT(*) n FROM thread_entries WHERE thread_id=? AND at > ?", (e["thread_id"], e["at"]))[0]["n"]
     return {"thread": t, "entry": e, "episodes_apres": later}
+
+
+REVISE_SYSTEM = """Tu relis une histoire suivie par une intelligence financière, avec l'œil d'un associé exigeant. Tu reçois sa compréhension
+actuelle, ses hypothèses, la lecture de chaque épisode et les cartes des événements telles qu'elles sont aujourd'hui (certaines ont été
+corrigées depuis, avec les données du Desk). Révise, n'enrichis pas :
+- retire ou requalifie toute affirmation que les sources et les données ne démontrent pas (voir les limites ci-dessous) ;
+- remets à « ouverte » une hypothèse marquée confirmée ou affaiblie sans preuve suffisante ;
+- dis précisément ce qui est retiré et pourquoi (« change », « pourquoi »), et ce qui reste établi (« comprehension »).
+- « titre » : le nom de l'histoire, court et neutre, sans affirmer ce qui n'est pas établi (reprends l'actuel s'il convient).
+Si rien n'est à réviser, decision = « rien ». Aucun chiffre hors des cartes fournies.
+""" + LIMITES
+
+
+def _revise_schema():
+    s, a = {"type": "string"}, lambda t: {"type": "array", "items": t}
+    o = lambda props, req: {"type": "object", "properties": props, "required": req, "additionalProperties": False}
+    return o({"decision": {"type": "string", "enum": ["revision", "rien"]}, "titre": s, "change": s, "pourquoi": s, "comprehension": s, "interpretation": s,
+              "hypotheses": a(o({"id": s, "texte": s, "statut": {"type": "string", "enum": STATUTS}, "pourquoi": s}, ["id", "texte", "statut", "pourquoi"])),
+              "questions": a(s)},
+             ["decision", "titre", "change", "pourquoi", "comprehension", "interpretation", "hypotheses", "questions"])
+
+
+def revise(tid: str) -> dict:
+    """Révision d'une histoire (datée d'aujourd'hui : on ne réécrit pas ce qu'on savait hier, on corrige ce qu'on en conclut)."""
+    t = thread(tid)
+    events = []
+    for e in t["entries"]:
+        if e.get("event_id"):
+            ev = db.q("SELECT card, statut FROM events WHERE id=?", (e["event_id"],))
+            if ev:
+                c = json.loads(ev[0]["card"] or "{}")
+                events.append({"date": e["at"][:10], "statut": ev[0]["statut"], "carte": {k: c.get(k) for k in ("headline", "dek", "points", "caveat")},
+                               "lecture_memoire": {k: e.get(k) for k in ("change", "pourquoi", "interpretation")}})
+    user = json.dumps({"histoire": {k: t.get(k) for k in ("title", "comprehension", "hypotheses", "questions")}, "episodes": events}, ensure_ascii=False)
+    r = call(ANALYSIS_MODEL, REVISE_SYSTEM, user, max_tokens=5000, purpose="veille-analyse", ref=tid + ":revision", schema=_revise_schema(), effort="medium")
+    d = r["data"]
+    if d["decision"] != "revision":
+        return {"thread": tid, "decision": "rien", "cost": r["cost"]}
+    now = db.now()
+    hyps = _new_hyp_ids(d["hypotheses"], t["hypotheses"])
+    db.upsert("thread_entries", {"id": "te_rev_" + db.new_id("r")[2:], "thread_id": tid, "event_id": None, "at": now, "kind": "revision",
+                                 "avant": t["comprehension"], "change": d["change"], "pourquoi": d["pourquoi"], "hypotheses": hyps,
+                                 "questions": d["questions"], "consequences": t.get("consequences") or [], "tournant": 0,
+                                 "interpretation": d["interpretation"], "comprehension": d["comprehension"], "alerte": "", "created_at": now})
+    db.x("UPDATE threads SET updated_at=?, comprehension=?, hypotheses=?, questions=?, title=COALESCE(NULLIF(?, ''), title), "
+         "n=(SELECT COUNT(*) FROM thread_entries WHERE thread_id=?) WHERE id=?",
+         (now, d["comprehension"], json.dumps(hyps, ensure_ascii=False), json.dumps(d["questions"], ensure_ascii=False), d["titre"].strip()[:120], tid, tid))
+    return {"thread": tid, "decision": "revision", "change": d["change"], "cost": r["cost"]}
+
+
+
+def detach(event_id: str, raison: str) -> dict:
+    """Retire un épisode mal rattaché : l'événement redevient indépendant, l'état de l'histoire est recalculé sur ses épisodes restants."""
+    e = db.q("SELECT * FROM thread_entries WHERE event_id=?", (event_id,))
+    if not e:
+        return {"event": event_id, "detache": False}
+    tid = e[0]["thread_id"]
+    db.x("DELETE FROM thread_entries WHERE event_id=?", (event_id,))
+    db.x("DELETE FROM thread_links WHERE event_id=?", (event_id,))
+    db.upsert("thread_seen", {"event_id": event_id, "decision": "independant", "thread_id": None, "raison": "rattachement retiré : " + raison,
+                              "at": db.now(), "cost_usd": 0}, key="event_id")
+    _refresh(tid)
+    return {"event": event_id, "detache": True, "thread": tid}
+
+
+def dissolve(tid: str, raison: str) -> dict:
+    """Une histoire qui n'en est pas une (fait isolé, sans suite prévisible) : ses événements redeviennent indépendants."""
+    evs = [r["event_id"] for r in db.q("SELECT event_id FROM thread_entries WHERE thread_id=? AND event_id IS NOT NULL", (tid,))]
+    for ev in evs:
+        db.upsert("thread_seen", {"event_id": ev, "decision": "independant", "thread_id": None, "raison": "histoire dissoute : " + raison,
+                                  "at": db.now(), "cost_usd": 0}, key="event_id")
+    db.x("DELETE FROM thread_entries WHERE thread_id=?", (tid,))
+    db.x("DELETE FROM thread_links WHERE a=? OR b=?", (tid, tid))
+    db.x("DELETE FROM threads WHERE id=?", (tid,))
+    return {"thread": tid, "evenements": evs}
+
+
+def _refresh(tid: str):
+    last = db.q("SELECT * FROM thread_entries WHERE thread_id=? ORDER BY at DESC, created_at DESC LIMIT 1", (tid,))
+    if not last:
+        db.x("DELETE FROM threads WHERE id=?", (tid,))
+        return
+    l = last[0]
+    n = db.q("SELECT COUNT(*) n FROM thread_entries WHERE thread_id=?", (tid,))[0]["n"]
+    db.x("UPDATE threads SET updated_at=?, comprehension=?, hypotheses=?, questions=?, consequences=?, n=? WHERE id=?",
+         (l["at"], l["comprehension"], l["hypotheses"], l["questions"], l["consequences"], n, tid))

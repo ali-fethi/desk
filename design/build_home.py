@@ -215,6 +215,11 @@ def build():
             </div>
             <sc-if value="{{{{ evHasCaveat }}}}" hint-placeholder-val="{{{{ false }}}}">{F["term"].replace("margin-top:12px;", "")}<div>{F["termname"]}À savoir</span></div>{F["termdef"]}{{{{ evCaveat }}}}</div></div></sc-if>
           </section>
+          <sc-if value="{{{{ evHasData }}}}" hint-placeholder-val="{{{{ false }}}}">
+          {white_sec.replace("padding:20px 24px 8px", "padding:20px 24px 18px;margin-top:20px")}
+            <div style="display:flex;justify-content:space-between;align-items:baseline">{sec_title}Explorer les données</span>{F["muted"]}{{{{ evDataNote }}}}</span></div>
+            <iframe src="{{{{ evExploreSrc }}}}" title="Explorer les données de l'événement" style="display:block;width:100%;border:0;margin-top:12px;height:{{{{ evExploreH }}}}"></iframe>
+          </section></sc-if>
           <sc-if value="{{{{ stShow }}}}" hint-placeholder-val="{{{{ false }}}}">
           {F["section"].replace("<section ", '<section id="sec-histoire" ').replace('style="', 'style="margin-top:20px;', 1)}
             {F["head"]}

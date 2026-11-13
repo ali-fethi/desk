@@ -5,6 +5,7 @@ import json
 import os
 import statistics
 import threading
+import time
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Body, HTTPException
@@ -20,7 +21,9 @@ def _event(e, full=False):
     db.loads(e, "card", "figures", "mechanism", "sources", "links")
     out = {k: e[k] for k in ("id", "title", "category", "importance", "status", "source_published_at", "detected_at", "published_at", "company")}
     out["dek"] = (e["card"] or {}).get("dek")
-    out["publisher"] = (e["sources"] or [{}])[0].get("publisher")
+    # étiquette d'attribution : celle de l'analyse (qui le dit), sinon le premier titre de presse ou la source primaire réelle
+    src = [x for x in (e["sources"] or []) if x.get("role") != "donnees"]
+    out["publisher"] = (e["card"] or {}).get("attribution") or (src[0].get("publisher") if src else None)
     out["mechanism_type"] = (e["mechanism"] or {}).get("type") if e["mechanism"] else None
     out["feedback"] = None   # plus aucune notation demandée à Ali (PRINCIPES.md) ; les anciennes marques restent en base, inutilisées
     q = json.loads(e["quality"]) if isinstance(e.get("quality"), str) and e["quality"] else (e.get("quality") or {})
@@ -267,8 +270,21 @@ def run_now():
 live = APIRouter(prefix="/api/live")
 
 
+@live.get("/catalog")
+def series_catalog():
+    """Séries explorables du Desk (FRED, BCE) : identifiant, libellé, unité, source."""
+    from veille.donnees import SERIES
+    return [{"id": k, "label": v[0], "unit": v[1], "source": v[2]} for k, v in SERIES.items()]
+
+
 @live.get("/series/{sid}")
-def series(sid: str, start: str = "2015-01-01", initial: int = 0):
+def series(sid: str, start: str = "2015-01-01", initial: int = 0, end: str = ""):
+    from veille.donnees import SERIES, observations
+    if sid in SERIES and not initial:   # séries du Desk (FRED, BCE), conservées dans la base de connaissances
+        lab, unit, src = SERIES[sid]
+        obs = observations(sid, start, end or time.strftime("%Y-%m-%d"))
+        return {"id": sid, "label": lab, "unit": unit, "observations": [[d, v] for d, v in obs], "initial_release": False,
+                "source": ("FRED, St. Louis Fed" if src == "FRED" else "BCE") + f" ({sid})"}
     if sid not in FRED_ALLOWED:
         raise HTTPException(404, "série non autorisée")
     key = os.environ.get("FRED_API_KEY", "").strip()

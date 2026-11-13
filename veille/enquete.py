@@ -72,6 +72,7 @@ Méthode : événement → questions → recherche ciblée → analyse → repr�
 {catalog}
 
 Pas de recommandation d'achat ou de vente. Français clair, phrases courtes, termes techniques expliqués par le cas.
+{limites}
 Budget : quelques appels d'outils bien choisis (en général 4 à 10). Termine TOUJOURS par l'outil conclure."""
 
 
@@ -575,7 +576,8 @@ def _investigate(event_id: str, trigger: str) -> dict:
         "lecture_premier_niveau": {"a_comprendre": rais.get("a_comprendre"), "questions_cles": rais.get("questions_cles") or [],
                                    "donnees_manquantes": rais.get("donnees_manquantes") or []},
     }, ensure_ascii=False)
-    system = SYSTEM.format(as_of=q.as_of, catalog="\n".join(f"  * {k} : {v}" for k, v in CATALOG.items()))
+    from veille.analyse import LIMITES
+    system = SYSTEM.format(as_of=q.as_of, catalog="\n".join(f"  * {k} : {v}" for k, v in CATALOG.items()), limites=LIMITES)
     tools = _tools()
     tools[-1]["cache_control"] = {"type": "ephemeral"}
     msgs = [{"role": "user", "content": user}]
@@ -625,6 +627,13 @@ def _investigate(event_id: str, trigger: str) -> dict:
             raise RuntimeError("l'enquête n'a pas conclu")
         inv["result"] = verify(q, result)
         inv["status"] = "done"
+        _save(inv)
+        try:   # contre-lecture : réviser la conclusion, pas l'enrichir
+            c = critique(inv_id)
+            inv["cost_usd"] += c["cost"]
+            inv["result"] = db.loads(db.q("SELECT result FROM investigations WHERE id=?", (inv_id,))[0], "result")["result"]
+        except Exception as e:
+            inv["result"]["critique_error"] = str(e)[:200]
     except BudgetExceeded as e:
         inv["status"], inv["error"] = "budget", str(e)
     except Exception as e:
@@ -691,3 +700,36 @@ def reverify(inv_id: str) -> dict:
                      "chiffres": chiffres, "representation": rep})
     db.x("UPDATE investigations SET result=? WHERE id=?", (json.dumps(new, ensure_ascii=False, default=str), inv_id))
     return new
+
+
+
+CRITIQUE_SYSTEM = """Tu fais la contre-lecture d'une enquête financière, comme un associé qui relit avant publication. Tu reçois ses questions,
+ses constats (chacun avec sa nature vérifiée par le Desk : fait, rapporté, calcul, hypothèse, non vérifié) et sa conclusion.
+Révise la conclusion et les réponses aux questions : une affirmation qui ne découle pas des constats établis est retirée ou requalifiée.
+En particulier, une conclusion causale tirée de comparables imparfaits (autre format, autre maturité, indice large, résidu de quelques
+points de base) n'est pas établie : écris alors « rien ne permet de conclure » sur ce point, et dis ce qu'il faudrait pour trancher.
+Ne rajoute aucun fait ni aucun chiffre ; garde les chiffres établis. Liste ce que tu retires et pourquoi.
+""" 
+
+
+def critique(inv_id: str) -> dict:
+    """Contre-lecture d'une enquête terminée : réviser la conclusion, pas l'enrichir."""
+    from veille.analyse import LIMITES
+    from veille.config import ANALYSIS_MODEL
+    from veille.llm import call
+    inv = db.loads(db.q("SELECT * FROM investigations WHERE id=?", (inv_id,))[0], "result")
+    r = inv["result"]
+    s, a = {"type": "string"}, lambda t: {"type": "array", "items": t}
+    o = lambda props, req: {"type": "object", "properties": props, "required": req, "additionalProperties": False}
+    schema = o({"conclusion": s, "reponses": a(s), "statuts": a({"type": "string", "enum": ["répondue", "partielle", "sans réponse"]}),
+                "retraits": a(o({"affirmation": s, "pourquoi": s}, ["affirmation", "pourquoi"]))}, ["conclusion", "reponses", "statuts", "retraits"])
+    user = json.dumps({"questions": r["questions"], "constats": [{k: c.get(k) for k in ("question", "texte", "nature", "alerte")} for c in r["constats"]],
+                       "conclusion": r["conclusion"], "manque_decisif": r["manque_decisif"]}, ensure_ascii=False)
+    out = call(ANALYSIS_MODEL, CRITIQUE_SYSTEM + LIMITES, user, max_tokens=5000, purpose="enquete-critique", ref=inv_id, schema=schema, effort="medium")
+    d = out["data"]
+    for q, rep, st in zip(r["questions"], d["reponses"], d["statuts"]):
+        q["reponse"], q["statut"] = rep, st
+    r["conclusion_initiale"] = r.get("conclusion_initiale") or r["conclusion"]
+    r["conclusion"], r["retraits"] = d["conclusion"], d["retraits"]
+    db.x("UPDATE investigations SET result=? WHERE id=?", (json.dumps(r, ensure_ascii=False, default=str), inv_id))
+    return {"inv": inv_id, "retraits": d["retraits"], "conclusion": d["conclusion"], "cost": out["cost"]}

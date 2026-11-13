@@ -42,32 +42,50 @@ CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, started_at TEXT, ended_at 
 
 
 def connect():
-    c = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=30)
+    # une connexion = un fil d'exécution (sqlite3.threadsafety == 1) ; autocommit, les écritures ouvrent leur transaction elles-mêmes
+    c = sqlite3.connect(DB_PATH, timeout=30, isolation_level=None)
     c.row_factory = sqlite3.Row
-    c.execute("PRAGMA journal_mode=WAL")
+    c.execute("PRAGMA busy_timeout=30000")
     return c
 
 
-_conn = None
+# Une connexion par fil d'exécution. Cause de l'erreur « file is not a database » du 13/11 : une connexion unique partagée par
+# tous les fils (serveur, import, enquêtes) avec check_same_thread=False, alors que le module ne le permet pas (threadsafety 1),
+# et des appels hors verrou (histoires.init, kb.init) ; reproduit : erreurs en rafale et plantages du processus (code 139).
+# Chaque fil a désormais sa propre connexion ; SQLite (WAL, busy_timeout) arbitre les accès entre fils et entre processus.
+_conn = None                     # remplacée par une base en mémoire dans les tests (connexion unique, mono-fil)
+_local = threading.local()
+_schema_done = False
+
+
+def _ensure_schema(c):
+    global _schema_done
+    with _lock:
+        if _schema_done:
+            return
+        c.execute("PRAGMA journal_mode=WAL")   # mode persistant du fichier : réglé une fois, par un seul fil
+        c.executescript(SCHEMA)
+        from veille.kb import SCHEMA as KB_SCHEMA
+        from veille.histoires import SCHEMA as TH_SCHEMA
+        c.executescript(KB_SCHEMA)
+        c.executescript(TH_SCHEMA)
+        for table, col, typ in (("items", "zone", "TEXT"), ("events", "zone", "TEXT"), ("events", "links", "TEXT"), ("events", "quality", "TEXT"),
+                                ("events", "statut", "TEXT"), ("events", "story", "TEXT"), ("events", "domain", "TEXT"),
+                                ("llm_calls", "origin", "TEXT"), ("events", "angle", "TEXT"), ("events", "attribution", "TEXT")):
+            if col not in {r[1] for r in c.execute(f"PRAGMA table_info({table})")}:
+                c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
+        c.commit()
+        _schema_done = True
 
 
 def conn():
-    global _conn
-    with _lock:
-        if _conn is None:
-            _conn = connect()
-            _conn.executescript(SCHEMA)
-            from veille.kb import SCHEMA as KB_SCHEMA
-            from veille.histoires import SCHEMA as TH_SCHEMA
-            _conn.executescript(KB_SCHEMA)
-            _conn.executescript(TH_SCHEMA)
-            for table, col, typ in (("items", "zone", "TEXT"), ("events", "zone", "TEXT"), ("events", "links", "TEXT"), ("events", "quality", "TEXT"),
-                               ("events", "statut", "TEXT"), ("events", "story", "TEXT"), ("events", "domain", "TEXT"),
-                               ("llm_calls", "origin", "TEXT"), ("events", "angle", "TEXT")):
-                if col not in {r[1] for r in _conn.execute(f"PRAGMA table_info({table})")}:
-                    _conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
-            _conn.commit()
+    if _conn is not None:
         return _conn
+    c = getattr(_local, "c", None)
+    if c is None:
+        c = _local.c = connect()
+        _ensure_schema(c)
+    return c
 
 
 def now():
@@ -78,38 +96,35 @@ def new_id(prefix):
     return f"{prefix}_{uuid.uuid4().hex[:12]}"
 
 
-def _retry(fn):
-    """Une connexion restée dans un état incohérent (« file is not a database » alors que le fichier est sain, vu le 13/11
-    après un arrêt du serveur pendant une écriture) est rouverte une fois ; toute autre erreur remonte."""
-    global _conn
-    try:
-        return fn()
-    except sqlite3.DatabaseError as e:
-        if "file is not a database" not in str(e):
-            raise
-        with _lock:
-            try:
-                _conn.close()
-            except Exception:
-                pass
-            _conn = None
-        return fn()
-
-
 def q(sql, args=()):
-    def run():
-        with _lock:
-            return [dict(r) for r in conn().execute(sql, args).fetchall()]
-    return _retry(run)
+    return [dict(r) for r in conn().execute(sql, args).fetchall()]
+
+
+def _write(fn):
+    """Écriture : verrou d'écriture pris d'emblée (BEGIN IMMEDIATE), ce qui évite les conflits de passage lecture → écriture ;
+    entre processus (serveur, agent launchd), SQLite fait attendre jusqu'à busy_timeout."""
+    with _lock:
+        c = conn()
+        if c.in_transaction:          # base de test en mémoire : déjà dans une transaction
+            r = fn(c)
+            c.commit()
+            return r
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            r = fn(c)
+            c.execute("COMMIT")
+            return r
+        except Exception:
+            c.execute("ROLLBACK")
+            raise
 
 
 def x(sql, args=()):
-    def run():
-        with _lock:
-            cur = conn().execute(sql, args)
-            conn().commit()
-            return cur
-    return _retry(run)
+    return _write(lambda c: c.execute(sql, args))
+
+
+def many(sql, rows):
+    return _write(lambda c: c.executemany(sql, rows))
 
 
 def upsert(table, row: dict, key="id"):

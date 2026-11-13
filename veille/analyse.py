@@ -32,6 +32,15 @@ CATEGORIES = ["banques centrales et taux", "crédit et obligations", "opération
 # =====================================================================================================
 # Tri
 # =====================================================================================================
+# Ce que les données disponibles NE démontrent PAS : à dire, jamais à affirmer (repris par l'analyse, la mémoire et l'enquête)
+LIMITES = """- Limites de démonstration (dis-les au lieu d'affirmer) :
+  * « le marché anticipe une hausse / une baisse des taux directeurs » exige des anticipations de taux (futures sur fed funds, OIS) :
+    le Desk n'en a pas ; une hausse des rendements est compatible avec plusieurs explications, elle ne le démontre pas → « non démontré » ;
+  * le 2 ans et le 10 ans seuls n'isolent pas la prime de terme ; l'estimation Kim-Wright (THREEFYTP10) est un modèle, à présenter comme tel ;
+  * une conclusion causale tirée de comparables imparfaits (autre maturité, autre format, indice large, résidu de quelques points de base)
+    n'est pas établie → « rien ne permet de conclure » ;
+  * un mouvement de marché d'une semaine n'est pas une tendance."""
+
 DOMAINES = ["fusions-acquisitions", "marchés", "macro et banques centrales", "actions et résultats", "private equity et capital-risque",
             "tech et IA", "stratégie d'entreprise", "géopolitique économique", "financement et dette", "réglementation",
             "énergie et matières premières", "immobilier", "banque et assurance"]
@@ -260,12 +269,19 @@ Tu reçois un développement financier et le texte intégral de sa source primai
 Ce qui compte :
 - Une interprétation, pas un résumé. Dis ce que ça change, pour qui (émetteur, porteurs, concurrents, prêteurs, épargnants, la Fed…),
   et pourquoi maintenant (ce qui rend l'événement significatif aujourd'hui). Une idée par point, deux phrases au plus, concrètes.
-- Le titre dit le fait et son sens, sans jargon inutile ; le chapeau (« dek ») dit en une phrase pourquoi ça compte.
+- Le titre est court, comme dans une publication financière de référence : 70 caractères au plus, le fait et son sens, sans « selon »,
+  sans deux-points en cascade, sans nom de journal. Le chapeau (« dek ») dit en une phrase pourquoi ça compte.
+- L'attribution (« attribution ») est une étiquette, pas un titre : qui le dit, en quelques mots (« Communiqué de Renault », « Rapporté par le
+  FT et Bloomberg », « Données FRED et discours de la Fed »).
+- Données du Desk d'abord : une source role="donnees" donne les séries du Desk (FRED, BCE) telles qu'elles étaient disponibles à la date.
+  Pour tout chiffre de marché (niveau, variation sur une semaine ou un mois, écart entre deux taux), utilise CES valeurs et « calculs »,
+  plutôt que d'empiler ce que rapporte la presse. Une variation « non disponible » alors que les données sont là est une faute.
+{limites}
 - Sources : elles sont numérotées (<source n="…">). « role="importe" » = un article apporté par le lecteur : information rapportée par sa
   publication, à attribuer, jamais une source primaire ; confronte-le aux autres sources (confirme, nuance ou contredit). « role="primaire" » = l'émetteur, un dépôt, une institution : ce qu'elle dit est un fait
   vérifié. « role="presse" » = un titre de référence : ce qu'il dit est une information RAPPORTÉE, à attribuer dans le texte (« selon le
-  Financial Times… »), jamais présentée comme confirmée. Si « statut » vaut « rapporté » (aucune source primaire), le titre et le chapeau le
-  disent (« selon… », « rapporte… ») ; la mise en garde rappelle que l'information n'est pas confirmée officiellement. Une presse lue
+  Financial Times… »), jamais présentée comme confirmée. Si « statut » vaut « rapporté » (aucune source primaire), le titre reste court et
+  au conditionnel quand il le faut (« Anthropic viserait… »), l'attribution porte la source, le texte attribue chaque fait (« selon… ») ; la mise en garde rappelle que l'information n'est pas confirmée officiellement. Une presse lue
   seulement par son titre et son chapeau (lecture="titre et chapeau du flux") ne donne que ce qu'elle écrit là.
 - Exactitude absolue :
   * Tout chiffre que tu donnes figure dans « figures », avec « source » = le numéro de la source citée et la citation EXACTE (copiée
@@ -356,6 +372,10 @@ def compute(calcs, figs):
             elif op in ("difference", "ratio", "part_pct", "variation_pct"):
                 if len(ins) != 2 or len(us) != 1: raise ValueError("deux chiffres de même unité")
                 a, b = ins[0]["value"], ins[1]["value"]
+                if op == "difference" and us == {"%"}:   # l'écart entre deux taux se lit en points de base
+                    out.append({"label": c["label"], "value": round((a - b) * 100, 4), "unit": "pb", "period": "", "quote": "", "raw": "", "verified": True,
+                                "calc": {"op": op, "formula": f"({fmt(ins[0])} − {fmt(ins[1])}) × 100", "inputs": [{"label": f["label"], "value": f["value"], "unit": f["unit"], "quote": f["quote"]} for f in ins]}})
+                    continue
                 if op != "difference" and b == 0: raise ValueError("division par zéro")
                 v, unit, formula = {"difference": (a - b, ins[0]["unit"], f"{fmt(ins[0])} − {fmt(ins[1])}"),
                                     "ratio": (a / b if b else 0, "x", f"{fmt(ins[0])} ÷ {fmt(ins[1])}"),
@@ -436,7 +456,7 @@ def analysis_schema():
         "mechanism2": {"type": "object", "properties": {"type": {"type": "string", "enum": TYPES + ["none"]}, "why": {"type": "string"},
                                                         "params_json": {"type": "string"}},
                        "required": ["type", "why", "params_json"], "additionalProperties": False},
-        "angle": {"type": "string"},
+        "angle": {"type": "string"}, "attribution": {"type": "string"},
         "comprendre": {"type": "array", "items": {"type": "object", "properties": {"titre": {"type": "string"}, "texte": {"type": "string"}},
                                                   "required": ["titre", "texte"], "additionalProperties": False}},
         "questions": {"type": "array", "items": {"type": "string"}},
@@ -453,7 +473,7 @@ def analysis_schema():
         "liens": {"type": "array", "items": {"type": "object", "properties": {"event_id": {"type": "string"}, "pourquoi": {"type": "string"}},
                                              "required": ["event_id", "pourquoi"], "additionalProperties": False}},
         "caveat": {"type": "string"}},
-        "required": ["headline", "dek", "points", "category", "importance", "figures", "calculs", "raisonnement", "mechanism", "mechanism2", "angle",
+        "required": ["headline", "dek", "points", "category", "importance", "figures", "calculs", "raisonnement", "mechanism", "mechanism2", "angle", "attribution",
                      "comprendre", "questions", "entities", "liens", "caveat"],
         "additionalProperties": False}
 
@@ -500,14 +520,16 @@ def _unsourced_numbers(card, figs):
     for f in figs:
         if f["verified"]:  # un montant peut s'écrire en M$ ou en Md$ dans le texte
             ok |= {round(f["value"] * k, 6) for k in ((1, 1e-3, 1e3) if f.get("unit") in SCALE else (1,))}
+            ok |= {abs(o) for o in list(ok)}      # une baisse calculée (−29,1 %) s'écrit « un recul d'environ 29 % »
     text = " ".join([card["headline"], card["dek"], *[p["text"] for p in card["points"]], card.get("caveat", "")])
     bad = []
     for m in DIGITS.finditer(text):
         before, after = text[max(0, m.start() - 12):m.start()].lower(), text[m.end():m.end() + 3]
         if re.match(r"-[A-Z]", after) or re.search(r"(exhibit|annexe|item|rubrique|form|formulaire)\s*$", before):
             continue  # identifiants (8-K, Exhibit 99.1, rubrique 5.02), pas des chiffres
-        if re.match(r"^\d{1,2}$", m.group()) and re.match(r"\s*(ans?|mois|semaines?|jours?|tranches?|fois|trimestres?|membres?|sociétés?|banques?|pays|étapes?)\b",
-                                                           text[m.end():m.end() + 14]):
+        if re.match(r"^\d{1,2}$", m.group()) and re.match(r"\s*(er\s+)?(ans?|mois|semaines?|jours?|tranches?|fois|trimestres?|membres?|sociétés?|banques?|pays|étapes?|"
+                                                           r"janv|févr|fevr|mars|avr|mai|juin|juil|août|aout|sept|oct|nov|déc|dec)",
+                                                           text[m.end():m.end() + 14].lower()):
             continue  # petits dénombrements (4 tranches, 12 ans) : contexte, pas des chiffres financiers
         s = m.group().replace(" ", "").replace(" ", "").replace(" ", "")
         v = _num(s.replace(",", ".")) if s.count(",") == 1 and "." not in s else _num(s)
@@ -547,7 +569,7 @@ def verify_figures_multi(figs, srcs):
         if s and s.get("niveau") == "secondaire":
             v["verified"] = False
         if s:
-            v["nature"] = "verifie" if s["role"] == "primaire" else "rapporte"   # presse ou article importé : rapporté, attribué
+            v["nature"] = "verifie" if s["role"] in ("primaire", "donnees") else "rapporte"   # presse ou article importé : rapporté, attribué
             v["source_publisher"] = s.get("publisher")
         out.append(v)
     return out
@@ -557,7 +579,7 @@ def analyse(item, extra=None, statut=None, story=None) -> dict:
     tri = json.loads(item["triage"] or "{}")
     srcs = _sources(item, extra)
     statut = statut or ("confirmé" if any(x["role"] == "primaire" for x in srcs) else "rapporté")
-    room = {"primaire": 50_000, "presse": 10_000, "importe": 40_000}
+    room = {"primaire": 50_000, "presse": 10_000, "importe": 40_000, "donnees": 8_000}
     excerpt = "\n\n".join(f'<source n="{i}" role="{x["role"]}" niveau="{x.get("niveau")}" titre_source="{x.get("publisher")}" date="{x.get("published_at")}"'
                            f'{(" lecture=" + chr(34) + x["lu"] + chr(34)) if x.get("lu") else ""}>\n{(x.get("text") or "")[:room[x["role"]]]}\n</source>'
                            for i, x in enumerate(srcs))
@@ -567,9 +589,10 @@ def analyse(item, extra=None, statut=None, story=None) -> dict:
     user = json.dumps({"element": {k: item[k] for k in ("title", "publisher", "kind", "zone", "published_at", "url", "company", "form", "items") if item.get(k)},
                        "tri": tri, "statut": statut, "evenements_recents": recent}, ensure_ascii=False) + "\n\n" + excerpt
     system = ANALYSIS_SYSTEM.format(catalog="\n".join(f"  * {k} : {v}" for k, v in CATALOG.items()), today=time.strftime("%d/%m/%Y"),
-                                    ops="; ".join(f"{k} ({v})" for k, v in OPS.items()), methodes=METHODES)
+                                    ops="; ".join(f"{k} ({v})" for k, v in OPS.items()), methodes=METHODES, limites=LIMITES)
     r = call(ANALYSIS_MODEL, system, user, max_tokens=12000, purpose="veille-analyse", ref=item["id"], schema=analysis_schema(), effort="medium")
     card = r["data"]
+    card["donnees"] = next(({"series": x["series"], "jour": (x["published_at"] or "")[:10]} for x in srcs if x["role"] == "donnees"), None)
     miss = [m for m in (card.get("raisonnement") or {}).get("donnees_manquantes", []) if m.strip()]
     if miss:
         card["caveat"] = (card.get("caveat", "").rstrip(". ") + ". " if card.get("caveat") else "") + "Non disponible dans les sources primaires, donc non estimé : " + "; ".join(miss[:4]) + "."
@@ -613,6 +636,13 @@ def analyse(item, extra=None, statut=None, story=None) -> dict:
             if k == "items":
                 m_["params"][k] = [{**i, "fig": remap[i["fig"]]} for i in v]
     card["mechanism2"] = mech2
+    # graphiques cadrés sur l'événement : fenêtre de quelques semaines et repère daté, pas des années de courbe
+    day = (item.get("published_at") or db.now())[:10]
+    for m_ in (mech, mech2):
+        if m_ and m_["type"] in ("series_chart", "data_revision"):
+            d0 = datetime.fromisoformat(day)
+            m_["params"].update(debut=(d0 - timedelta(days=60)).strftime("%Y-%m-%d"), fin=(d0 + timedelta(days=5)).strftime("%Y-%m-%d"),
+                                reperes=[{"date": day, "label": "l'événement"}])
     for j, f in enumerate(kept):
         f["id"] = f"calc{j}" if f.get("calc") else f"fig{j}"
     status = "published" if not bad else "held"
@@ -640,7 +670,8 @@ def analyse(item, extra=None, statut=None, story=None) -> dict:
         quality = {"error": f"{type(e).__name__}: {str(e)[:120]}"}
     db.upsert("events", {"id": ev_id, "item_id": item["id"], "title": card["headline"], "category": card["category"],
                          "importance": max(card["importance"], tri.get("importance", 0)) if status == "published" else card["importance"],
-                         "card": {k: card.get(k) for k in ("headline", "dek", "points", "questions", "entities", "caveat", "raisonnement", "angle", "comprendre", "mechanism2")},
+                         "card": {k: card.get(k) for k in ("headline", "dek", "points", "questions", "entities", "caveat", "raisonnement", "angle", "comprendre",
+                                                           "mechanism2", "attribution", "donnees")},
                          "figures": kept, "mechanism": mech,
                          "sources": [{k: x.get(k) for k in ("id", "url", "title", "publisher", "published_at", "role", "niveau", "lu")} for x in srcs],
                          "statut": statut, "story": (story or {}).get("histoire") or tri.get("histoire"), "domain": (story or {}).get("domaine") or tri.get("domaine"),
@@ -679,3 +710,37 @@ def key_questions(event_id: str) -> dict:
     card["raisonnement"] = {**(card.get("raisonnement") or {}), "questions_cles": qs}
     db.x("UPDATE events SET card=? WHERE id=?", (json.dumps(card, ensure_ascii=False), event_id))
     return {"event": event_id, "questions": [q["question"] for q in qs], "cost": r["cost"]}
+
+
+TITLE_SYSTEM = """Tu es secrétaire de rédaction d'une publication financière de référence. Réécris le titre d'une carte d'événement :
+70 caractères au plus, le fait et son sens, sans « selon », sans nom de journal, sans deux-points en cascade. Si l'information n'est que
+rapportée (statut « rapporté ») ou non vérifiable, le titre est au conditionnel ou dit « rapporté » sans l'affirmer comme un fait.
+Donne aussi l'attribution : une étiquette de quelques mots qui dit qui le dit (« Communiqué de Renault », « Rapporté par le FT et Bloomberg ;
+données FRED »). N'ajoute aucune information."""
+TITLE_SCHEMA = {"type": "object", "properties": {"headline": {"type": "string"}, "attribution": {"type": "string"}},
+                "required": ["headline", "attribution"], "additionalProperties": False}
+
+
+def retitle(event_id: str) -> dict:
+    """Titre court et attribution en étiquette, pour un événement déjà publié."""
+    e = db.loads(db.q("SELECT * FROM events WHERE id=?", (event_id,))[0], "card", "sources", "figures")
+    c = e["card"]
+    payload = {"titre": c["headline"], "chapeau": c["dek"], "statut": e.get("statut") or "confirmé",
+               "sources": [{"role": x.get("role"), "titre_source": x.get("publisher")} for x in e["sources"] or []],
+               "chiffres": [{"libelle": f["label"], "nature": f.get("nature")} for f in e["figures"]][:8]}
+    r = call(ANALYSIS_MODEL, TITLE_SYSTEM, json.dumps(payload, ensure_ascii=False), max_tokens=800, purpose="veille-analyse", ref=event_id + ":titre",
+             schema=TITLE_SCHEMA, effort="low")
+    d = r["data"]
+    cost = r["cost"]
+    for _ in range(2):   # un titre trop long est repris, avec sa longueur
+        if len(d["headline"].strip()) <= 72:
+            break
+        r = call(ANALYSIS_MODEL, TITLE_SYSTEM, json.dumps({**payload, "titre": d["headline"], "trop_long": f"{len(d['headline'])} caractères : 65 au plus, garde l'essentiel"},
+                                                          ensure_ascii=False), max_tokens=800, purpose="veille-analyse", ref=event_id + ":titre-court",
+                 schema=TITLE_SCHEMA, effort="low")
+        cost += r["cost"]
+        d = {**r["data"], "attribution": d["attribution"]}
+    r = {"cost": cost}
+    c["headline"], c["attribution"] = d["headline"].strip()[:90], d["attribution"].strip()[:120]
+    db.x("UPDATE events SET card=?, title=? WHERE id=?", (json.dumps(c, ensure_ascii=False), c["headline"], event_id))
+    return {"event": event_id, **d, "cost": r["cost"]}

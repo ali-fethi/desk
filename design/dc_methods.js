@@ -24,6 +24,7 @@
       if (e.data.id === this.state.evId) this.setState({ evMechH: e.data.h + "px" });
       if (e.data.id === this.state.evId + ":inv") this.setState({ invMechH: e.data.h + "px" });
       if (e.data.id === this.state.evId + ":2") this.setState({ evMech2H: e.data.h + "px" });
+      if (e.data.id === this.state.evId + ":explore") this.setState({ evExploreH: e.data.h + "px" });
       if (String(e.data.id).endsWith(":thread")) this.setState({ thMechH: e.data.h + "px" });
     });
   }
@@ -182,7 +183,7 @@
     const pill = (label, go, on) => ({ label, go, ...(on ? DESK_PILL_ON : DESK_PILL) });
     const [p0, ...rest] = e.card.points;
     return {
-      caseTheme: e.category + (e.zone ? ", " + e.zone : ""), caseDate: (src.publisher || "") + ", " + deskWhen(e.source_published_at),
+      caseTheme: e.category + (e.zone ? ", " + e.zone : ""), caseDate: (e.card.attribution || src.publisher || "") + ", " + deskWhen(e.source_published_at),
       caseTitle: e.card.headline, caseDek: e.card.dek,
       evLabel: e.statut === "rapporté" ? "Information rapportée par " + [...new Set((e.sources || []).filter(x => x.role === "presse").map(x => x.publisher))].slice(0, 3).join(", ") + ", non confirmée officiellement"
         : "Analyse du Desk, chiffres vérifiés à la source", evMark: this.state.evSaved ? "sauvegardé" : "",
@@ -194,10 +195,12 @@
       evTop: verified.slice(0, 3).map(f => ({ label: deskShort(f.label), value: deskFig(f), title: f.label + " : « " + f.quote + " »", color: f.value < 0 ? "#C2361D" : "#D9561C" })),
       evHasFigs: verified.length > 0, evHasCalcs: calcs.length > 0,
       evActions: (e.card.questions || []).slice(0, 3).map(q => pill(q, () => this.ask(q), false)),
-      evGestures: [pill(this.state.evSaved ? "Sauvegardé" : "Sauvegarder", () => this.deskSave(), !!this.state.evSaved),
+      evGestures: [pill("Ouvrir l'atelier", () => { location.href = "/#/atelier/" + e.id; }, false), pill(this.state.evSaved ? "Sauvegardé" : "Sauvegarder", () => this.deskSave(), !!this.state.evSaved),
         pill("Lire la source", () => { location.href = "/#/e/" + e.id + "/source"; }, false),
         ],
       evHasComprendre: (e.card.comprendre || []).length > 0, evAngle: e.card.angle || "", evComprendre: (e.card.comprendre || []).map(c => ({ titre: c.titre, texte: c.texte })),
+      evHasData: !!(e.card.donnees && e.card.donnees.series && e.card.donnees.series.length), evExploreSrc: "/?embed=1#/embed/explore/" + e.id,
+      evExploreH: this.state.evExploreH || "420px", evDataNote: "séries du Desk, cadrées sur l'événement",
       evHasMech2: !!e.card.mechanism2, evMech2Src: e.card.mechanism2 ? "/?embed=1#/embed/mech/" + e.id + "/2" : "", evMech2H: this.state.evMech2H || "300px",
       ...this.deskStoryVals(e),
       evHasMech: !!e.mechanism, evMechSrc: e.mechanism ? "/?embed=1#/embed/mech/" + e.id : "", evMechH: this.state.evMechH || "320px",
@@ -243,9 +246,9 @@
       stH2: t.entries.length > 1 ? "Dernier épisode : " + (last.event_title || "") : "Le point de départ", stLede: t.entries.length > 1 ? last.change + " " + (last.pourquoi || "") : (last.pourquoi || ""),
       stBlocks: blocks, stHasMech: t.entries.length > 1, thMechH: this.state.thMechH || "320px", stMechSrc: "/?embed=1#/embed/mech/" + t.id + "/thread",
       thCount: t.entries.length + (t.entries.length > 1 ? " épisodes" : " épisode"),
-      thEpisodes: t.entries.slice().reverse().map(x => ({ theme: (x.kind === "ouverture" ? "Ouverture" : x.tournant ? "Tournant" : "Épisode") + (x.event_status === "private" ? ", article importé" : ""),
-        date: day(x.at), title: x.event_title || "", dek: x.kind === "ouverture" ? x.pourquoi : x.change, spark: false,
-        go: () => { location.hash = "#/e/" + x.event_id; }, status: x.event_statut === "rapporté" ? "information rapportée" : "", statusFg: "#A89A8E" })),
+      thEpisodes: t.entries.slice().reverse().map(x => ({ theme: (x.kind === "revision" ? "Révision" : x.kind === "ouverture" ? "Ouverture" : x.tournant ? "Tournant" : "Épisode") + (x.event_status === "private" ? ", article importé" : ""),
+        date: day(x.at), title: x.kind === "revision" ? "Le Desk révise sa lecture" : (x.event_title || ""), dek: x.kind === "ouverture" ? x.pourquoi : x.change, spark: false,
+        go: () => { if (x.event_id) location.hash = "#/e/" + x.event_id; }, status: x.event_statut === "rapporté" ? "information rapportée" : "", statusFg: "#A89A8E" })),
       thHasLinks: (t.links || []).length > 0,
       thLinks: (t.links || []).map(l => ({ theme: "Histoire liée", date: day(l.at), title: l.title || "", dek: l.mecanisme + (l.pourquoi ? " " + l.pourquoi : ""), spark: false,
         go: () => { location.hash = "#/h/" + l.thread_id; }, status: "", statusFg: "#A89A8E" })) };
@@ -272,7 +275,8 @@
         invQs: r.questions.map((q, i) => ({ title: q.question.replace(/\s*\(question posée par Ali\)/, ""), items: [
             { text: q.reponse, nature: q.statut === "répondue" ? "réponse" : q.statut === "partielle" ? "réponse partielle" : "sans réponse", title: q.pourquoi },
             ...r.constats.filter(c => c.question === i).map(c => ({ text: c.texte, nature: (c.nature === "rapporte" && c.attribution ? "rapporté par " + c.attribution : NAT[c.nature] || c.nature) + (c.alerte ? " (" + c.alerte + ")" : ""), title: proofTitle(c.preuves) }))] }))
-          .concat(more.length ? [{ title: "En résumé", items: more.map(t => ({ text: deskPlain(t), nature: "", title: "" })) }] : []),
+          .concat(more.length ? [{ title: "En résumé", items: more.map(t => ({ text: deskPlain(t), nature: "", title: "" })) }] : [])
+          .concat((r.retraits || []).length ? [{ title: "Ce que la contre-lecture a retiré", items: r.retraits.map(x => ({ text: x.affirmation, nature: "retiré : " + x.pourquoi, title: "" })) }] : []),
         invHasSources: Object.keys(srcs).length > 0, invSources: Object.entries(srcs).map(([k, [at, tier]]) => ({ text: k, nature: [tier, at ? "disponible le " + day(at) : ""].filter(Boolean).join(", ") })),
         invHasTop: (r.figures || []).length > 0,
         invTop: (r.figures || []).slice(0, 3).map(f => ({ label: deskShort(f.label), value: deskFig(f), title: f.label + " : " + (f.calc ? "calcul du Desk, " + f.calc.formula : f.quote || ""), color: f.value < 0 ? "#C2361D" : "#D9561C" })),

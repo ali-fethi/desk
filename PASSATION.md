@@ -173,6 +173,37 @@ Le Desk ne commente plus un document : il mène une enquête. **Événement → 
 - **Base de veille** : une connexion restée incohérente (« file is not a database » alors que le fichier est sain, vu le 13/11) est rouverte une fois (`db._retry`).
 - **Professeur** : `read_event` donne aussi `histoire_suivie` (cet épisode, l'état actuel, les autres épisodes, les histoires liées).
 
+### Fiabiliser et explorer (13 novembre, nuit)
+
+- **Cause de l'erreur « file is not a database »** : une seule connexion SQLite était partagée par tous les fils d'exécution (serveur, import, enquêtes) avec `check_same_thread=False`, alors que `sqlite3.threadsafety == 1` l'interdit, et certains appels se faisaient hors verrou (`histoires.init`, `kb.init`).
+  - Reproduit sur une base de test : erreurs en rafale et plantage du processus (code 139).
+  - Correction : une connexion par fil (`threading.local`), mode autocommit, écritures en `BEGIN IMMEDIATE` (`db.x`, `db.many`), WAL réglé une seule fois.
+  - La reconnexion automatique est retirée. Test `tests/test_db.py` (5 fils, 1 000 écritures, sans erreur).
+- **Attributions** : `editorial.is_primary_for` n'accepte une page officielle comme source primaire que si elle émane de l'acteur de l'histoire (ou de l'institution qu'elle nomme, table `INSTITUTIONS`) et si elle date de l'histoire (± 4 jours).
+  - Cause : tout résultat « officiel » à peine ressemblant était accepté (billet de la Banque mondiale pour l'AIE, PDF du FMI de 1999 pour la BCE).
+  - L'étiquette affichée est `card.attribution`.
+- **Données du Desk avant la presse** (`veille/donnees.py`) :
+  - choix des séries par histoire : taux, prime de terme Kim-Wright, pétrole, crédit, actions, change, BCE, bitcoin ;
+  - valeurs à la date, une semaine, un mois et trois mois avant, plus haut et plus bas sur 100 jours ;
+  - source `role="donnees"`, chiffres « vérifiés » ;
+  - `card.donnees` garde les séries ;
+  - catalogue `/api/live/catalog`, séries `/api/live/series/{id}?start&end` (FRED et BCE, point-in-time via kb).
+- **Limites de démonstration** (`analyse.LIMITES`, reprises par l'analyse, la mémoire, l'enquête et la contre-lecture) : anticipations de taux directeurs (futures ou OIS absents), prime de terme, causalité tirée de comparables imparfaits, une semaine n'est pas une tendance.
+- **Révision** :
+  - `enquete.critique` : contre-lecture systématique en fin d'enquête, avec `conclusion_initiale` et `retraits` ; Renault dit désormais « rien ne permet de conclure » sur l'effet du retour en investment grade ;
+  - `histoires.revise` : entrée de type « révision », datée du jour, avec titre neutre ;
+  - histoires nettoyées : les Treasuries détachées de l'histoire Fed (`detach`) ; Cisco, Vylor et Strategy dissoutes (`dissolve`) ; les 4 liens génériques retirés ; la règle des liens exige un mécanisme à l'œuvre dans les faits.
+- **Forme** :
+  - titres courts (`analyse.retitle`, 72 caractères visés), sans « selon » ;
+  - attribution en étiquette ;
+  - l'écart entre deux taux est calculé en points de base.
+- **Événements réanalysés avec les nouvelles règles** (`editorial.reanalyse`, même identifiant) : AIE, BCE, Treasuries.
+- **Interactivité** :
+  - `web/src/design/Explorer.tsx` : périodes (autour de l'événement, 3 mois, 1 an, 5 ans), un panneau par série ou superposés, ajout et retrait de séries, survol, mesure entre deux dates avec calcul affiché, écart 10 ans − 2 ans calculé ; repère daté de l'événement ; ce qui suit l'événement est ombré ;
+  - le mécanisme `series_chart` utilise l'explorateur, cadré sur l'événement ;
+  - la page d'événement a une section « Explorer les données » (`/embed/explore/:id`) et un bouton « Ouvrir l'atelier » ;
+  - l'atelier `/#/atelier/:id` (`Atelier.tsx`) réunit l'explorateur, les chiffres et leur nature, les sources, l'enquête (avec ses retraits) et le professeur, sans question imposée.
+
 ### Points ouverts
 
 - **Golfe :** pas de source officielle accessible. Choix à faire par Ali : accès licencié (Argaam, LSEG) ou communiqués diffusés par les fils.

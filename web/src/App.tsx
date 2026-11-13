@@ -47,7 +47,7 @@ export default function App() {
   if (!seg.length && !params.get('ancien')) { location.replace('/dc/'); return null }
   if (seg[0] === 'e' && seg[1] && !seg[2] && !params.get('m')) { location.replace(`/dc/#/e/${seg[1]}`); return null }
   if (seg[0] === 'r') { location.replace('/dc/#/r'); return null }
-  if (!seg.length || seg[0] === 's' || seg[0] === 'w' || seg[0] === 'f' || seg[0] === 'd' || seg[0] === 'lab' || seg[0] === 'e' || seg[0] === 'r' || seg[0] === 'veille' || seg[0] === 'une' || seg[0] === 'embed') return <App3 seg={seg} params={params} />
+  if (!seg.length || seg[0] === 's' || seg[0] === 'w' || seg[0] === 'f' || seg[0] === 'd' || seg[0] === 'lab' || seg[0] === 'e' || seg[0] === 'r' || seg[0] === 'veille' || seg[0] === 'une' || seg[0] === 'embed' || seg[0] === 'atelier') return <App3 seg={seg} params={params} />
   const triptych = prefs.layout === 'triptych'
   let page: React.ReactNode
   switch (seg[0]) {

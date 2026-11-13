@@ -99,6 +99,13 @@ def analyse_import(iid: str) -> dict:
         src = analyse.read_source(p)
         extra.insert(1, {"role": "primaire", "niveau": "officiel", "publisher": p["publisher"], "url": p["url"], "title": p["title"],
                          "published_at": p["published_at"], "text": src["text"]})
+    try:   # données du Desk d'abord
+        from veille import donnees
+        dp = donnees.pack(" ".join([m["histoire"], m["domaine"], m["titre"]]), when)
+        if dp:
+            extra.insert(1, dp)
+    except Exception:
+        pass
     statut = "confirmé" if any(x["role"] == "primaire" for x in extra) else "rapporté"
     r = analyse.analyse(it, extra=extra, statut=statut, story={"histoire": m["histoire"], "domaine": m["domaine"]})
     db.x("UPDATE events SET status='private', published_at=? WHERE id=?", (db.now(), r["event"]))   # jamais dans le fil

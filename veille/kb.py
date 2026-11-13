@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS kb_fetched (key TEXT PRIMARY KEY, at TEXT);
 
 
 def init():
-    db.conn().executescript(SCHEMA)
+    db.conn()   # les tables sont créées à l'ouverture de la base (veille.db.conn)
 
 
 def _hid(*parts) -> str:
@@ -157,9 +157,7 @@ def sec_facts(cik: str, entity: str):
                                  body.get("label") or concept, o["val"], unit, o.get("start"), o["end"], None, o.get("form"),
                                  f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{o.get('accn', '').replace('-', '')}/", "SEC XBRL companyfacts",
                                  _iso(o["filed"], True), db.now()))
-    with db._lock:
-        db.conn().executemany("INSERT OR IGNORE INTO kb_values VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
-        db.conn().commit()
+    db.many("INSERT OR IGNORE INTO kb_values VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
     _done(key)
 
 
@@ -200,9 +198,7 @@ def esef_facts(lei: str, entity: str, max_reports=4):
             unit = unit.replace("iso4217:", "")
             rows.append((f"v_{_hid('esef', a['fxo_id'], fid)}", entity, concept, concept.split(":")[-1], v, unit, (ps or "")[:10] or None, pe,
                          json.dumps(d, ensure_ascii=False) if d else None, "ESEF", ESEF + (a.get("viewer_url") or ""), "filings.xbrl.org (ESEF)", avail, db.now()))
-        with db._lock:
-            db.conn().executemany("INSERT OR IGNORE INTO kb_values VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
-            db.conn().commit()
+        db.many("INSERT OR IGNORE INTO kb_values VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
         n += 1
         if n >= max_reports:
             break
@@ -235,9 +231,7 @@ def fred(series: str, start: str, end: str):
         rows.append((f"v_{_hid('fred', series, o['date'])}", "marché", f"FRED:{series}", FRED_MARKET.get(series, series), float(o["value"]), "%", None,
                      o["date"], None, None, f"https://fred.stlouisfed.org/series/{series}", "FRED (Federal Reserve Bank of St. Louis)",
                      _iso(o["date"], plus_days=1), db.now()))
-    with db._lock:
-        db.conn().executemany("INSERT OR REPLACE INTO kb_values VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
-        db.conn().commit()
+    db.many("INSERT OR REPLACE INTO kb_values VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
     _done(key)
 
 
@@ -255,9 +249,7 @@ def ecb_curve(years: int, start: str, end: str):
         rows.append((f"v_{_hid('ecb', sid, r['TIME_PERIOD'])}", "marché", f"ECB:AAA_{years}Y", f"Taux zéro-coupon {years} ans des États de la zone euro notés AAA (BCE)",
                      float(r["OBS_VALUE"]), "%", None, r["TIME_PERIOD"], None, None, f"https://data.ecb.europa.eu/data/datasets/YC/YC.{sid}",
                      "BCE, courbe des taux de la zone euro", _iso(r["TIME_PERIOD"], plus_days=1), db.now()))
-    with db._lock:
-        db.conn().executemany("INSERT OR REPLACE INTO kb_values VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
-        db.conn().commit()
+    db.many("INSERT OR REPLACE INTO kb_values VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
     _done(key)
 
 

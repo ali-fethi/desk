@@ -120,3 +120,15 @@ def test_source_tiers():
     assert tier_of("https://www.teslarati.com/x", "Tesla")[0] == "secondaire"
     assert tier_of_item({"url": "https://news.google.com/rss/x", "publisher": "Bloomberg (via Google Actualités)"}) == ("reference", "Bloomberg")
     assert tier_of_item({"url": "https://news.google.com/rss/x", "publisher": "Some Blog (via Google Actualités)"})[0] == "secondaire"
+
+
+def test_a_web_page_is_primary_only_for_its_own_actor_and_date():
+    from veille.editorial import is_primary_for
+    g = {"company": "", "histoire": "AIE : retour du marché pétrolier en excédent", "items": [{"published_at": "2026-11-13T08:00:00Z"}]}
+    assert not is_primary_for("https://blogs.worldbank.org/fr/opendata/x", "2026-11-13T09:00:00Z", g)[0]
+    assert is_primary_for("https://www.iea.org/reports/oil-market-report-november-2026", "2026-11-13T09:00:00Z", g)[0]
+    g2 = {"company": "BCE", "histoire": "BCE : poste de chef économiste", "items": [{"published_at": "2026-11-13T08:00:00Z"}]}
+    assert not is_primary_for("https://www.imf.org/external/pubs/ft/fandd/fre/1999/03/pdf/issing.pdf", None, g2)[0]
+    assert not is_primary_for("https://www.ecb.europa.eu/press/pr/date/1999/x.html", "1999-03-01T00:00:00Z", g2)[0]
+    g3 = {"company": "Renault", "histoire": "Renault : émission obligataire", "items": [{"published_at": "2026-11-13T07:00:00Z"}]}
+    assert is_primary_for("https://www.renaultgroup.com/news/x", "2026-11-13T07:00:00Z", g3)[0]
