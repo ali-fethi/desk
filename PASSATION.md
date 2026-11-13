@@ -2,6 +2,54 @@
 
 État au 12 novembre 2026. Dépôt Git local dans `~/desk`, branche `main`. Usage strictement personnel.
 
+## 0. État au 13 novembre 2026 (à lire en premier)
+
+### Répartition des rôles, décidée par Ali
+
+- **Claude Design** possède l'interface : composants, styles, mises en page, interactions.
+- **Le Desk** possède les données, les calculs, la veille, le professeur et la mémoire.
+- **Le travail de Claude** consiste à relier les deux en modifiant le moins possible le rendu d'origine. Il ne faut ni reconstruire les composants à la main, ni inventer de style.
+
+### Design
+
+- **Sources d'origine :** `design/src/Desk v11.dc.html` (gabarit `<x-dc>` et classe `Component extends DCLogic`) et `design/src/support.js` (moteur DC, React 18). Elles ont été extraites de l'export `design/Desk_v11.html` (copie de `~/Downloads/Desk.html`). Le connecteur Claude Design de la session ne sait que faire `/design-sync` ; il ne lit pas ce projet.
+- **Construction :** `python design/build_home.py` produit `web/public/dc/` : la page, et les fichiers d'origine sous leur identifiant. Chaque modification y est listée et vérifiée par une assertion ; si le design change, la construction s'arrête.
+- **Liaison propre :** dans le moteur DC, une valeur passée sous forme de **liste** est rendue en texte nu, sans `<span>`. C'est indispensable dans un dessin SVG, qui n'affiche pas les `<span>`.
+- **Routes :** `#/` redirige vers `/dc/`, l'accueil d'origine branché sur le Desk. Le serveur sert `/dc/` et ses fichiers sans extension (police ou script).
+- **Notes :**
+  - `design/INTEGRATION.md` : faisabilité, ce qui est réutilisé et ce qui est adapté ;
+  - `design/DESIGN.md` : l'ancien habillage reconstruit à la main (`web/src/design/`), encore utilisé par les pages d'événement, de source, Mes recherches et Qualité en attendant leur passage en composants d'origine.
+- **Décisions d'Ali :**
+  - pas maintenant : Lexique, Révision éclair, exercices notés ;
+  - oui : le professeur dans la fenêtre sous la barre de question ;
+  - l'accueil doit mettre en avant l'événement phare de la veille, et non Oracle écrit en dur.
+
+### Veille
+
+- **Sources :**
+  - EDGAR (400 sociétés) ;
+  - Fed, BCE, BoE, Commission européenne, CMA, EBA, ESMA, BRI, BEA, SEC ;
+  - PR Newswire et Business Wire ;
+  - information réglementée française (DILA, flux AMF, PDF lus par `pdftotext`) ;
+  - presse en détection seulement : The National, GDELT (bloqué en 429).
+- **Inaccessibles** (refus des robots ou page dynamique), non contournés : RNS Londres (LSE, FCA NSM), Banque centrale des Émirats, Tadawul, ADX, DFM, CMA saoudienne, SAMA.
+- **Contrôles :**
+  - un chiffre n'est publié que si sa citation exacte est retrouvée dans la source ;
+  - les chiffres calculés sont tracés et peuvent s'enchaîner ;
+  - le libellé d'un calcul doit correspondre à ses entrées ;
+  - le juge automatique n'est qu'un indice ; le marquage d'Ali est le signal principal.
+- **Fonctionnement :**
+  - agent launchd `local.desk.veille` (toutes les 3 h), installé ; `scripts/veille_launchd.sh uninstall` pour l'enlever ;
+  - un passage resté sans fin plus de 2 h est déclaré abandonné ;
+  - au-delà de 30 min, une trace de pile est écrite dans le journal.
+- **Coût :** environ 3 centimes par événement analysé ; environ 7 centimes par question au professeur.
+
+### Points ouverts
+
+- **Golfe :** pas de source officielle accessible. Choix à faire par Ali : accès licencié (Argaam, LSEG) ou communiqués diffusés par les fils.
+- **Le professeur** répond encore trop longuement sur l'accueil.
+- **Écrans encore à passer en composants d'origine :** vue dossier, page d'événement, Mes recherches (en cours le 13 novembre).
+
 ## 1. Ce qu'est le projet, en une phrase
 
 Un environnement financier personnel où chaque chiffre vient d'une source primaire datée, consultée « à une date » (point-in-time). On y trouve des analyses éditoriales manipulables, un professeur IA outillé, et un mode travail où l'on retrouve documents, données et modèle.
