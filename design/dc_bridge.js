@@ -23,3 +23,5 @@ const deskPost = (u, b) => fetch(u, { method: b === null ? "DELETE" : "POST", he
 const DESK_PILL = { line: "#1A1410", bg: "#FFFFFF", fg: "#1A1410" }, DESK_PILL_ON = { line: "#1A1410", bg: "#1A1410", fg: "#FFFFFF" };
 const deskRow = (i, label, status, go, on) => ({ num: i + 1, label, status, go, fgD: "#1A1410", stFg: on ? "#D9561C" : "#8C8077",
   arBg: on ? "#F06A2A" : "#F3EAE2", arFg: on ? "#FFFFFF" : "#1A1410" });
+// libellé court pour la rangée de chiffres d'origine (trois colonnes étroites) : le libellé complet reste au survol
+const deskShort = (s, n = 22) => { s = String(s || "").replace(/\s*\([^)]*\)\s*$/, ""); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; };

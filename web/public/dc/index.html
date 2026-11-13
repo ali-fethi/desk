@@ -834,6 +834,30 @@ button:focus-visible,input:focus-visible{outline:2px solid #D9561C;outline-offse
             </div>
             <sc-if value="{{ evHasCaveat }}" hint-placeholder-val="{{ false }}"><div style="background:#FFEBDD;padding:12px 14px;animation:rise .2s ease-out"><div><span style="font-weight:600;font-size:13.5px">À savoir</span></div><div style="font-size:14px;line-height:1.55;color:#2A2C31;margin-top:4px">{{ evCaveat }}</div></div></sc-if>
           </section>
+          <sc-if value="{{ invShow }}" hint-placeholder-val="{{ false }}">
+          <section id="sec-enquete" style="margin-top:20px;margin-top:28px;background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;overflow:hidden;box-shadow:0 1px 2px rgba(26,20,16,0.04)">
+            <div style="padding:26px 32px 24px;border-bottom:1px solid #F3EAE1">
+              <div style="display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:#8C8077"><span>{{ invLabel }}</span><span style="color:#D9561C;white-space:nowrap">{{ invMark }}</span></div>
+              <h2 style="font:400 clamp(28px, 2.6vw, 36px)/1.08 'Newsreader', serif;letter-spacing:-0.025em;margin:8px 0 0">{{ invH2 }}</h2>
+              <p style="font:400 18px/1.5 'Newsreader', serif;color:#5C524A;margin:10px 0 0;max-width:64ch;text-wrap:pretty;">{{ invLede }}</p>
+            </div>
+            <div style="display:flex;flex-wrap:wrap">
+              <div style="flex:1 1 360px;max-width:520px;min-width:0;padding:24px 32px 28px;box-sizing:border-box;border-right:1px solid #F3EAE1;display:flex;flex-direction:column;gap:22px">
+                <sc-for list="{{ invQs }}" as="b" hint-placeholder-count="2"><div style="display:flex;flex-direction:column;gap:10px"><h3 style="font:600 13px/1.3 'Geist', sans-serif;color:#1A1410;margin:0;display:flex;gap:8px;align-items:center"><span style="width:14px;height:2px;border-radius:1px;background:#F06A2A"></span>{{ b.title }}</h3><ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px">
+                  <sc-for list="{{ b.items }}" as="x" hint-placeholder-count="2"><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span><span title="{{ x.title }}">{{ x.text }}</span> <span style="font-size:12px;color:#8C8077;white-space:nowrap">{{ x.nature }}</span></span></li></sc-for></ul></div></sc-for>
+                <sc-if value="{{ invHasSteps }}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;gap:10px"><h3 style="font:600 13px/1.3 'Geist', sans-serif;color:#1A1410;margin:0;display:flex;gap:8px;align-items:center"><span style="width:14px;height:2px;border-radius:1px;background:#F06A2A"></span>{{ invStepsTitle }}</h3><ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px">
+                  <sc-for list="{{ invSteps }}" as="x" hint-placeholder-count="3"><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span>{{ x.text }} <span style="font-size:12px;color:#8C8077;white-space:nowrap">{{ x.nature }}</span></span></li></sc-for></ul></div></sc-if>
+                <sc-if value="{{ invHasSources }}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;gap:10px"><h3 style="font:600 13px/1.3 'Geist', sans-serif;color:#1A1410;margin:0;display:flex;gap:8px;align-items:center"><span style="width:14px;height:2px;border-radius:1px;background:#F06A2A"></span>Sources consultées, toutes antérieures à l'événement</h3><ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px">
+                  <sc-for list="{{ invSources }}" as="x" hint-placeholder-count="3"><li style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font:400 16.5px/1.5 'Newsreader', serif;color:#1A1410"><span style="width:5px;height:5px;border-radius:50%;background:#D6C9BD;margin-top:10px"></span><span>{{ x.text }} <span style="font-size:12px;color:#8C8077;white-space:nowrap">{{ x.nature }}</span></span></li></sc-for></ul></div></sc-if>
+              </div>
+              <div style="flex:1 1 360px;min-width:0;padding:24px 32px 28px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px">
+                <sc-if value="{{ invHasTop }}" hint-placeholder-val="{{ false }}"><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-bottom:12px;border-bottom:1px solid #F3EAE1"><sc-for list="{{ invTop }}" as="x" hint-placeholder-count="3"><div style="min-width:0" title="{{ x.title }}"><div style="font-size:12px;color:#8C8077;white-space:nowrap">{{ x.label }}</div><div style="font:400 clamp(18px, 1.7vw, 24px)/1.2 'Newsreader', serif;white-space:nowrap;font-variant-numeric:tabular-nums;color:{{ x.color }}">{{ x.value }}</div></div></sc-for></div></sc-if>
+                <sc-if value="{{ invHasMech }}" hint-placeholder-val="{{ false }}"><iframe src="{{ invMechSrc }}" title="Représentation de l'enquête" style="display:block;width:100%;border:0;margin-top:18px;height:{{ invMechH }}"></iframe></sc-if>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:18px"><sc-for list="{{ invActions }}" as="x" hint-placeholder-count="1"><button sc-camel-on-click="{{ x.go }}" style="cursor:pointer;border:1.5px solid {{ x.line }};background:{{ x.bg }};box-shadow:none;color:{{ x.fg }};border-radius:999px;padding:7px 16px;font:500 13px 'Geist', sans-serif">{{ x.label }}</button></sc-for></div>
+              </div>
+            </div>
+            <sc-if value="{{ invHasMissing }}" hint-placeholder-val="{{ false }}"><div style="background:#FFEBDD;padding:12px 14px;animation:rise .2s ease-out"><div><span style="font-weight:600;font-size:13.5px">Ce qui manque pour trancher</span></div><div style="font-size:14px;line-height:1.55;color:#2A2C31;margin-top:4px">{{ invMissing }}</div></div></sc-if>
+          </section></sc-if>
           <sc-if value="{{ evHasLinks }}" hint-placeholder-val="{{ false }}">
           <section style="background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;box-shadow:0 1px 0 rgba(26,20,16,0.03), 0 1px 2px rgba(26,20,16,0.04);padding:20px 24px 8px;margin-top:20px">
             <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:13.5px;font-weight:500">Liens avec le fil</span></div>
@@ -1018,6 +1042,8 @@ const deskPost = (u, b) => fetch(u, { method: b === null ? "DELETE" : "POST", he
 const DESK_PILL = { line: "#1A1410", bg: "#FFFFFF", fg: "#1A1410" }, DESK_PILL_ON = { line: "#1A1410", bg: "#1A1410", fg: "#FFFFFF" };
 const deskRow = (i, label, status, go, on) => ({ num: i + 1, label, status, go, fgD: "#1A1410", stFg: on ? "#D9561C" : "#8C8077",
   arBg: on ? "#F06A2A" : "#F3EAE2", arFg: on ? "#FFFFFF" : "#1A1410" });
+// libellé court pour la rangée de chiffres d'origine (trois colonnes étroites) : le libellé complet reste au survol
+const deskShort = (s, n = 22) => { s = String(s || "").replace(/\s*\([^)]*\)\s*$/, ""); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; };
 
 class Component extends DCLogic {
   // ---- DESK : méthodes ajoutées à la classe d'origine (données, navigation, professeur, mémoire) ----
@@ -1040,12 +1066,16 @@ class Component extends DCLogic {
       .catch(e => this.setState({ desk: { error: String(e), tape: [], events: [], lead: null } }));
     window.addEventListener("hashchange", () => this.deskRoute());
     // hauteur du mécanisme intégré (cadre /#/embed/mech/:id), transmise par le cadre lui-même
-    window.addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.type === "desk-mech-height" && e.data.id === this.state.evId) this.setState({ evMechH: e.data.h + "px" }); });
+    window.addEventListener("message", e => {
+      if (e.origin !== location.origin || !e.data || e.data.type !== "desk-mech-height") return;
+      if (e.data.id === this.state.evId) this.setState({ evMechH: e.data.h + "px" });
+      if (e.data.id === this.state.evId + ":inv") this.setState({ invMechH: e.data.h + "px" });
+    });
   }
   deskRoute() {
     const h = location.hash.replace(/^#/, ""); let m;
     if ((m = h.match(/^\/e\/(ev_[a-z0-9]+)/))) {
-      this.setState({ view: "event", evId: m[1], ev: null, evNote: "", evNoteSaved: "", evSaved: false, messages: [], sel: null });
+      this.setState({ view: "event", evId: m[1], ev: null, inv: null, invErr: "", evNote: "", evNoteSaved: "", evSaved: false, messages: [], sel: null });
       this.deskLoadEvent(m[1]); window.scrollTo(0, 0);
     } else if (h.startsWith("/r")) {
       this.setState({ view: "research", res: null, messages: [], sel: null }); this.deskLoadResearch(); window.scrollTo(0, 0);
@@ -1058,6 +1088,22 @@ class Component extends DCLogic {
     deskJ("/api/veille/event/" + id).then(ev => { if (this.state.evId === id) { this.setState({ ev }); document.title = ev.title + " — Desk"; } }).catch(e => this.setState({ ev: { error: String(e) } }));
     deskJ("/api/veille/saved").then(r => { const s = r.find(x => x.event_id === id); if (s && this.state.evId === id) this.setState({ evSaved: true, evNote: s.note || "" }); }).catch(() => {});
     deskPost("/api/veille/event/" + id + "/view", {}).catch(() => {});
+    this.deskLoadInv(id);
+  }
+  deskLoadInv(id) {  // l'enquête déjà menée est relue telle quelle ; une enquête en cours est suivie toutes les 3 s
+    clearTimeout(this._invT);
+    deskJ("/api/veille/event/" + id + "/enquete").then(inv => {
+      if (this.state.evId !== id) return;
+      this.setState({ inv });
+      if (inv && inv.status === "running") this._invT = setTimeout(() => this.deskLoadInv(id), 3000);
+    }).catch(() => {});
+  }
+  deskDeepen() {  // « Approfondir » : l'enquête complète, à la demande d'Ali
+    const id = this.state.evId;
+    this.setState({ invErr: "", inv: { status: "running", steps: [] } });
+    fetch("/api/veille/event/" + id + "/enquete", { method: "POST" }).then(r => r.json().then(d => ({ ok: r.ok, d })))
+      .then(({ ok, d }) => { if (!ok) this.setState({ inv: null, invErr: d.detail || "L'enquête n'a pas pu partir." }); else setTimeout(() => this.deskLoadInv(id), 1500); })
+      .catch(() => this.setState({ inv: null, invErr: "L'enquête n'a pas pu partir : serveur injoignable." }));
   }
   deskLoadResearch() {
     Promise.all([deskJ("/api/veille/saved"), deskJ("/api/veille/memory")]).then(([saved, memory]) => this.setState({ res: { saved, memory } })).catch(e => this.setState({ res: { error: String(e), saved: [], memory: { questions: [], viewed: [] } } }));
@@ -1074,12 +1120,6 @@ class Component extends DCLogic {
     const id = this.state.evId, on = this.state.evSaved;
     (on ? deskPost("/api/veille/saved/" + id, null) : deskPost("/api/veille/saved", { event_id: id, note: this.state.evNote || "", state: {} }))
       .then(() => this.setState({ evSaved: !on, evNoteSaved: on ? "" : "Enregistré dans tes recherches" }));
-  }
-  deskGesture(kind) {
-    const ev = this.state.ev; if (!ev) return;
-    if (kind === "learned") return deskPost("/api/veille/event/" + ev.id + "/feedback", { kind: ev.learned ? "not_learned" : "learned" }).then(r => this.setState({ ev: { ...ev, learned: r.learned } }));
-    if (kind === "shallow") return deskPost("/api/veille/event/" + ev.id + "/feedback", { kind: ev.shallow ? "not_shallow" : "shallow" }).then(r => this.setState({ ev: { ...ev, shallow: r.shallow } }));
-    deskPost("/api/veille/event/" + ev.id + "/feedback", { kind: ev.feedback === kind ? "clear" : kind }).then(r => this.setState({ ev: { ...ev, feedback: r.kind } }));
   }
   deskChapter(i) { location.href = i === 2 ? "/#/s/oracle/coupon" : "/#/s/oracle?c=" + DESK_CH[i]; }
   deskBub(k) {
@@ -1145,7 +1185,7 @@ class Component extends DCLogic {
       r2Warn: DESK_F.o_eq_ref_nov2 && DESK_F.o_eq_ref_nov2.verification === "manual" ? "cours saisi à la main, non vérifié" : "",
     };
     const out = { K, isEvent: s.view === "event", isResearch: s.view === "research", hasParts: s.view === "case", showNotes: s.view === "case" || (s.view === "event" && !!s.ev && !s.ev.error) };
-    if (s.view === "event") Object.assign(out, this.deskEventVals());
+    if (s.view === "event") Object.assign(out, this.deskEventVals(), this.deskInvVals());
     if (s.view === "research") Object.assign(out, this.deskResearchVals());
     return out;
   }
@@ -1158,20 +1198,18 @@ class Component extends DCLogic {
     const verified = e.figures.filter(f => !f.calc), calcs = e.figures.filter(f => f.calc);
     const pill = (label, go, on) => ({ label, go, ...(on ? DESK_PILL_ON : DESK_PILL) });
     const [p0, ...rest] = e.card.points;
-    const marks = { interesting: "marqué intéressant", not_interesting: "marqué sans intérêt", duplicate: "marqué doublon", false_signal: "marqué faux signal" };
     return {
       caseTheme: e.category + (e.zone ? ", " + e.zone : ""), caseDate: (src.publisher || "") + ", " + deskWhen(e.source_published_at),
       caseTitle: e.card.headline, caseDek: e.card.dek,
-      evLabel: "Analyse du Desk, chiffres cités dans la source", evMark: marks[e.feedback] || (this.state.evSaved ? "sauvegardé" : ""),
+      evLabel: "Analyse du Desk, chiffres cités dans la source", evMark: this.state.evSaved ? "sauvegardé" : "",
       evH2: p0 ? p0.title : "", evLede: p0 ? p0.text : "",
       evBlocks: rest.map(p => ({ title: p.title, text: p.text })),
       evFigs: verified.map(f => ({ label: f.label, value: deskFig(f), title: "« " + f.quote + " »", nature: "" })),
       evCalcs: calcs.map(f => ({ label: f.label, formula: String(f.calc.formula).replace(/\./g, ","), value: deskFig(f) })),
-      evTop: verified.slice(0, 3).map(f => ({ label: f.label, value: deskFig(f), title: "« " + f.quote + " »", color: f.value < 0 ? "#C2361D" : "#D9561C" })),
+      evTop: verified.slice(0, 3).map(f => ({ label: deskShort(f.label), value: deskFig(f), title: f.label + " : « " + f.quote + " »", color: f.value < 0 ? "#C2361D" : "#D9561C" })),
       evHasFigs: verified.length > 0, evHasCalcs: calcs.length > 0,
       evActions: (e.card.questions || []).slice(0, 3).map(q => pill(q, () => this.ask(q), false)),
-      evGestures: [pill(e.learned ? "J'ai appris quelque chose ✓" : "J'ai appris quelque chose", () => this.deskGesture("learned"), !!e.learned), pill("Intéressant", () => this.deskGesture("interesting"), e.feedback === "interesting"), pill("Sans intérêt", () => this.deskGesture("not_interesting"), e.feedback === "not_interesting"),
-        pill("Analyse trop plate", () => this.deskGesture("shallow"), !!e.shallow), pill(this.state.evSaved ? "Sauvegardé" : "Sauvegarder", () => this.deskSave(), !!this.state.evSaved),
+      evGestures: [pill(this.state.evSaved ? "Sauvegardé" : "Sauvegarder", () => this.deskSave(), !!this.state.evSaved),
         pill("Lire la source", () => { location.href = "/#/e/" + e.id + "/source"; }, false),
         ],
       evHasMech: !!e.mechanism, evMechSrc: e.mechanism ? "/?embed=1#/embed/mech/" + e.id : "", evMechH: this.state.evMechH || "320px",
@@ -1180,6 +1218,45 @@ class Component extends DCLogic {
         return { theme: o.category || "Lien avec le fil", date: o.source_published_at ? deskWhen(o.source_published_at) : "dans le fil", title: l.title, dek: l.why, spark: false, go: () => { location.hash = "#/e/" + l.event_id; }, status: o.publisher || "", statusFg: "#A89A8E" }; }),
       evHasLinks: (e.links || []).length > 0,
     };
+  }
+  deskInvVals() {
+    const s = this.state, e = s.ev, inv = s.inv;
+    const empty = { invShow: false, invQs: [], invSteps: [], invSources: [], invTop: [], invActions: [], invHasSteps: false, invHasSources: false, invHasTop: false,
+      invHasMech: false, invMechSrc: "", invMechH: "320px", invHasMissing: false, invMissing: "", invLabel: "", invMark: "", invH2: "", invLede: "", invStepsTitle: "" };
+    if (!e || e.error) return empty;
+    const pill = (label, go, on) => ({ label, go, ...(on ? DESK_PILL_ON : DESK_PILL) });
+    const keyQs = ((e.card.raisonnement || {}).questions_cles || []);
+    const NAT = { fait: "fait vérifié", calcul: "calcul du Desk", hypothese: "hypothèse" };
+    const day = iso => iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
+    const steps = (inv && inv.steps || []).map((x, i) => ({ text: x.label, nature: x.error ? "sans résultat" : "" }));
+    if (inv && inv.status === "done" && inv.result) {
+      const r = inv.result, P = r.preuves || {};
+      const proofTitle = ids => (ids || []).map(id => { const p = P[id] || {}; return p.formula ? "Calcul du Desk : " + p.formula : (p.source || "") + (p.available_at ? ", disponible le " + day(p.available_at) : ""); }).filter(Boolean).join(" · ");
+      const [first, ...more] = String(r.conclusion || "").split(/\n\s*\n/);
+      const srcs = {}; Object.values(P).forEach(p => { if (p.source && !p.formula) { const k = p.source + (p.label && p.kind === "extrait" ? " : " + p.label : ""); srcs[k] = srcs[k] || p.available_at; } });
+      return { ...empty, invShow: true,
+        invLabel: "Enquête du Desk, avec ce qui était disponible le " + day(inv.as_of), invMark: (inv.trigger === "ali" ? "demandée" : "lancée par le Desk") + ", " + deskWhen(inv.ended_at),
+        invH2: "Ce que l'enquête établit", invLede: deskPlain(first),
+        invQs: r.questions.map((q, i) => ({ title: q.question.replace(/\s*\(question posée par Ali\)/, ""), items: [
+            { text: q.reponse, nature: q.statut === "répondue" ? "réponse" : q.statut === "partielle" ? "réponse partielle" : "sans réponse", title: q.pourquoi },
+            ...r.constats.filter(c => c.question === i).map(c => ({ text: c.texte, nature: NAT[c.nature] + (c.alerte ? " (" + c.alerte + ")" : ""), title: proofTitle(c.preuves) }))] }))
+          .concat(more.length ? [{ title: "En résumé", items: more.map(t => ({ text: deskPlain(t), nature: "", title: "" })) }] : []),
+        invHasSources: Object.keys(srcs).length > 0, invSources: Object.entries(srcs).map(([k, at]) => ({ text: k, nature: at ? "disponible le " + day(at) : "" })),
+        invHasTop: (r.figures || []).length > 0,
+        invTop: (r.figures || []).slice(0, 3).map(f => ({ label: deskShort(f.label), value: deskFig(f), title: f.label + " : " + (f.calc ? "calcul du Desk, " + f.calc.formula : f.quote || ""), color: f.value < 0 ? "#C2361D" : "#D9561C" })),
+        invHasMech: !!r.mechanism, invMechSrc: r.mechanism ? "/?embed=1#/embed/mech/" + e.id + "/inv" : "", invMechH: s.invMechH || "320px",
+        invHasMissing: (r.manque_decisif || []).length > 0, invMissing: (r.manque_decisif || []).join(" ; ") + ".",
+        invActions: [pill("Relancer l'enquête", () => this.deskDeepen(), false)] };
+    }
+    const running = inv && inv.status === "running";
+    const failed = inv && (inv.status === "error" || inv.status === "budget");
+    return { ...empty, invShow: true,
+      invLabel: "Les bonnes questions", invMark: running ? "enquête en cours" : "",
+      invH2: keyQs[0] ? keyQs[0].question : "Ce qu'il faudrait établir", invLede: keyQs[0] ? keyQs[0].pourquoi : "La lecture de premier niveau n'a pas encore formulé de question clé pour cet événement ; l'enquête la posera.",
+      invQs: keyQs.slice(1).map(q => ({ title: q.question, items: [{ text: q.pourquoi, nature: "à chercher : " + (q.ou_chercher || []).join(", "), title: "" }] })),
+      invHasSteps: running || failed || !!s.invErr, invStepsTitle: running ? "L'enquête avance" : "L'enquête n'a pas abouti",
+      invSteps: s.invErr ? [{ text: s.invErr, nature: "" }] : failed ? [...steps, { text: inv.error || "", nature: "" }] : (steps.length ? steps : [{ text: "Le Desk relit ce qu'il sait déjà…", nature: "" }]),
+      invActions: running ? [] : [pill(failed ? "Relancer l'enquête" : "Approfondir : mener l'enquête", () => this.deskDeepen(), false)] };
   }
   deskResearchVals() {
     const r = this.state.res || { saved: [], memory: { questions: [], viewed: [] } };

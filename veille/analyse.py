@@ -263,6 +263,12 @@ Ce qui compte :
   compris ici (l'implication non triviale) ; la représentation qui aide le plus à le comprendre (simulation seulement si elle apporte une
   compréhension en plus, sinon comparaison, chronologie ou analyse) ; et les données nécessaires que les sources primaires ne donnent pas
   (consensus, prix de marché, estimations futures…) : elles se signalent, elles ne se simulent jamais.
+- Les bonnes questions (« questions_cles », une ou deux, pas plus) : les questions les plus importantes pour CET événement précis,
+  celles qui décident de sa portée et qu'un excellent analyste chercherait à trancher (ex. pour une émission obligataire : pourquoi
+  emprunter maintenant, ces conditions sont-elles chères face à des titres comparables, que change-t-elle au profil de crédit). Jamais
+  une liste générique. Pour chacune : pourquoi elle compte, et où le Desk devrait chercher pour y répondre. La carte peut les poser sans
+  y répondre : une enquête du Desk les traitera.
+- Un calcul trivial (coupon × nominal, somme de tranches) n'est pas une analyse : ne le mets en avant que s'il éclaire une question clé.
 - Applique la méthode du type d'événement ci-dessous (questions de l'analyste, calculs à partir de chiffres [P] ou dérivés [D] ; tout
   ce qui est [M] est signalé dans « donnees_manquantes », jamais estimé). Pas de recommandation d'achat ou de vente.
 - Liens (« liens ») : parmi « evenements_recents », ceux qui ont un lien financier réel avec celui-ci (même secteur ou concurrent,
@@ -371,6 +377,10 @@ def judge(card, item) -> dict:
     return q
 
 
+QUESTION_SOURCES = ["dépôts précédents", "historique financier", "découpage par activité", "commentaires du management", "concurrents",
+                    "données de marché", "événements liés", "recherches d'Ali"]
+
+
 def analysis_schema():
     return {"type": "object", "properties": {
         "headline": {"type": "string"}, "dek": {"type": "string"},
@@ -391,8 +401,12 @@ def analysis_schema():
         "raisonnement": {"type": "object", "properties": {
             "type_evenement": {"type": "string", "enum": ["résultats", "fusion-acquisition", "dette", "capital", "banque centrale", "statistique", "gouvernance", "autre"]},
             "a_comprendre": {"type": "string"}, "representation": {"type": "string"},
-            "donnees_manquantes": {"type": "array", "items": {"type": "string"}}},
-            "required": ["type_evenement", "a_comprendre", "representation", "donnees_manquantes"], "additionalProperties": False},
+            "donnees_manquantes": {"type": "array", "items": {"type": "string"}},
+            "questions_cles": {"type": "array", "items": {"type": "object", "properties": {
+                "question": {"type": "string"}, "pourquoi": {"type": "string"},
+                "ou_chercher": {"type": "array", "items": {"type": "string", "enum": QUESTION_SOURCES}}},
+                "required": ["question", "pourquoi", "ou_chercher"], "additionalProperties": False}}},
+            "required": ["type_evenement", "a_comprendre", "representation", "donnees_manquantes", "questions_cles"], "additionalProperties": False},
         "liens": {"type": "array", "items": {"type": "object", "properties": {"event_id": {"type": "string"}, "pourquoi": {"type": "string"}},
                                              "required": ["event_id", "pourquoi"], "additionalProperties": False}},
         "caveat": {"type": "string"}},
@@ -544,3 +558,25 @@ def analyse(item) -> dict:
         ev["sources"].append({**p, "role": "presse"})
         db.x("UPDATE events SET sources=? WHERE id=?", (json.dumps(ev["sources"], ensure_ascii=False), ev_id))
     return {"event": ev_id, "status": status, "cost": r["cost"], "figures": f"{len(kept)}/{len(figs)}", "mechanism": mech["type"] if mech else why}
+
+
+KEY_Q_SYSTEM = """Tu es l'analyste du Desk. Pour l'événement financier ci-dessous (sa carte et un extrait de sa source primaire), formule
+les une ou deux questions les plus importantes pour CET événement précis : celles qui décident de sa portée et qu'un excellent analyste
+en banque d'affaires chercherait à trancher. Jamais une liste générique ; pas de question à laquelle la source répond déjà. Pour chacune :
+pourquoi elle compte (une phrase), et où le Desk devrait chercher. En français."""
+
+
+def key_questions(event_id: str) -> dict:
+    """Premier niveau, pour un événement déjà publié : pose les questions clés sans refaire l'analyse."""
+    e = db.loads(db.q("SELECT * FROM events WHERE id=?", (event_id,))[0], "card", "sources")
+    src = db.q("SELECT text FROM sources WHERE id=?", ((e["sources"] or [{}])[0].get("id"),))
+    schema = {"type": "object", "properties": {"questions_cles": analysis_schema()["properties"]["raisonnement"]["properties"]["questions_cles"]},
+              "required": ["questions_cles"], "additionalProperties": False}
+    user = json.dumps({"carte": {k: e["card"].get(k) for k in ("headline", "dek", "points", "caveat", "raisonnement")}, "date": e["source_published_at"]},
+                      ensure_ascii=False) + "\n\n<source>\n" + (src[0]["text"][:12000] if src else "") + "\n</source>"
+    r = call(ANALYSIS_MODEL, KEY_Q_SYSTEM, user, max_tokens=2500, purpose="veille-analyse", ref=event_id + ":questions", schema=schema, effort="medium")
+    qs = r["data"]["questions_cles"][:2]
+    card = e["card"]
+    card["raisonnement"] = {**(card.get("raisonnement") or {}), "questions_cles": qs}
+    db.x("UPDATE events SET card=? WHERE id=?", (json.dumps(card, ensure_ascii=False), event_id))
+    return {"event": event_id, "questions": [q["question"] for q in qs], "cost": r["cost"]}

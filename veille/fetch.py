@@ -35,14 +35,17 @@ def _throttle(host):
         _last[host] = time.time()
 
 
-def get(url: str, ttl_s: float = 3 * 3600, *, binary=False):
-    """Contenu d'une URL (texte), depuis le cache s'il a moins de ttl_s secondes. ttl_s=None : jamais rafraîchi."""
+def get(url: str, ttl_s: float = 3 * 3600, *, binary=False, category="veille"):
+    """Contenu d'une URL (texte), depuis le cache s'il a moins de ttl_s secondes. ttl_s=None : jamais rafraîchi.
+    Chaque récupération est mesurée (budget.log_fetch) : requêtes, octets, cache, catégorie (veille, enquête)."""
+    from veille.budget import log_fetch
     key = hashlib.sha256(url.encode()).hexdigest()[:32]
     p, mp = CACHE_DIR / key, CACHE_DIR / f"{key}.meta.json"
     if p.exists() and mp.exists():
         meta = json.loads(mp.read_text())
         if ttl_s is None or time.time() - meta["t"] < ttl_s:
             b = p.read_bytes()
+            log_fetch(redact(url), urlparse(url).hostname or "", len(b), True, category)
             return (b if binary else b.decode("utf-8", "replace")), meta
     host = urlparse(url).hostname or ""
     _throttle(host)
@@ -55,6 +58,7 @@ def get(url: str, ttl_s: float = 3 * 3600, *, binary=False):
         raise RuntimeError(f"HTTP {r.status_code} pour {redact(url)}")
     meta = {"t": time.time(), "url": redact(url), "status": r.status_code, "content_type": r.headers.get("content-type", ""),
             "sha256": hashlib.sha256(r.content).hexdigest(), "retrieved_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    log_fetch(redact(url), host, len(r.content), False, category)
     p.write_bytes(r.content)
     mp.write_text(json.dumps(meta))
     return (r.content if binary else r.content.decode(r.encoding or "utf-8", "replace")), meta

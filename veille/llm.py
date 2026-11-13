@@ -1,7 +1,7 @@
 """Appels de modèle de la veille : cache par empreinte, réservation du coût maximal avant l'appel, coût réel après.
 
-Le plafond mensuel de la veille (VEILLE_CAP_USD) est appliqué ici, par le Desk : un appel est refusé si
-dépenses du mois + réservations en cours + coût maximal de cet appel dépassent le plafond.
+Les plafonds (mois, jour, veille) sont appliqués ici par le Desk, voir veille/budget.py : un appel est refusé si
+le coût engagé + le coût maximal de cet appel dépasse l'un d'eux.
 """
 from __future__ import annotations
 
@@ -12,15 +12,11 @@ import threading
 import time
 
 from veille import db
-from veille.config import PRICES, VEILLE_CAP_USD
+from veille.budget import VEILLE_PURPOSES, BudgetExceeded, check  # noqa: F401  (BudgetExceeded réexporté)
+from veille.config import PRICES
 
 _lock = threading.Lock()
-VEILLE_PURPOSES = ("veille-tri", "veille-analyse")
 _client = None
-
-
-class BudgetExceeded(RuntimeError):
-    pass
 
 
 def client():
@@ -60,6 +56,29 @@ def spent(purposes=VEILLE_PURPOSES, m=None) -> dict:
     return {"done": r["done"], "reserved": r["reserved"], "total": r["done"] + r["reserved"]}
 
 
+def reserve(model: str, n_in: int, max_tokens: int, purpose: str, ref: str = "") -> str:
+    """Réserve le coût maximal d'un appel fait ailleurs (professeur, enquête). Lève BudgetExceeded. Renvoie l'id à régler."""
+    pin, pout, _, pcw = _price(model, n_in)
+    amount = (n_in * max(pin, pcw) + max_tokens * pout) / 1e6
+    call_id = db.new_id("call")
+    with _lock:
+        check(amount, purpose)
+        db.upsert("llm_calls", {"id": call_id, "at": db.now(), "month": month(), "model": model, "purpose": purpose, "ref": ref,
+                                "status": "reserved", "reserved_usd": amount, "cost_usd": 0, "input_tokens": n_in})
+    return call_id
+
+
+def settle(call_id: str, model: str, usage: dict | None, error: str | None = None) -> float:
+    """Règle une réservation : coût réel si l'appel a abouti, libération sinon."""
+    if usage is None:
+        db.x("UPDATE llm_calls SET status='failed', reserved_usd=0, error=? WHERE id=?", ((error or "")[:300], call_id))
+        return 0.0
+    c = cost(model, usage)
+    db.x("UPDATE llm_calls SET status='done', reserved_usd=0, cost_usd=?, input_tokens=?, output_tokens=?, cache_read=?, cache_write=? WHERE id=?",
+         (c, usage.get("input_tokens"), usage.get("output_tokens"), usage.get("cache_read_input_tokens"), usage.get("cache_creation_input_tokens"), call_id))
+    return c
+
+
 def record(model: str, usage: dict, purpose: str, ref: str = ""):
     """Enregistre un appel déjà fait (professeur) : coût réel, sans plafond de veille."""
     c = cost(model, usage)
@@ -86,9 +105,7 @@ def call(model: str, system: str, user: str, *, max_tokens: int, purpose: str, r
     reserve = (n_in * max(pin, pcw) + max_tokens * pout) / 1e6
     call_id = db.new_id("call")
     with _lock:
-        s = spent()
-        if purpose in VEILLE_PURPOSES and s["total"] + reserve > VEILLE_CAP_USD:
-            raise BudgetExceeded(f"plafond de veille : {s['total']:.2f} $ engagés + {reserve:.2f} $ pour cet appel > {VEILLE_CAP_USD:.0f} $")
+        check(reserve, purpose)   # plafonds du mois (100 $, tout compris), du jour et de la veille
         db.upsert("llm_calls", {"id": call_id, "at": db.now(), "month": month(), "model": model, "purpose": purpose, "ref": ref,
                                 "status": "reserved", "reserved_usd": reserve, "cost_usd": 0, "input_tokens": n_in})
     params = dict(model=model, max_tokens=max_tokens, system=system_blocks, messages=messages)

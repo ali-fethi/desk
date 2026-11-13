@@ -21,19 +21,6 @@ export function when(iso?: string | null) {
   return `${d.getDate()} ${MOIS[d.getMonth()]}, ${String(d.getHours()).padStart(2, '0')} h ${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-export function Gestures({ ev, onChange }: { ev: Ev; onChange: (k: string | null) => void }) {
-  const set = (k: string) => send<any>('POST', `/api/veille/event/${ev.id}/feedback`, { kind: ev.feedback === k ? 'clear' : k }).then(r => onChange(r.kind))
-  return (
-    <div className="lv-gest" role="group" aria-label="Ton avis sur cet événement">
-      <button className={ev.feedback === 'interesting' ? 'on yes' : ''} onClick={() => set('interesting')} aria-pressed={ev.feedback === 'interesting'}>Intéressant</button>
-      <button className={ev.feedback === 'not_interesting' ? 'on' : ''} onClick={() => set('not_interesting')} aria-pressed={ev.feedback === 'not_interesting'}>Sans intérêt</button>
-      <details className="lv-more-gest"><summary>Autre</summary>
-        <button onClick={() => set('duplicate')}>Doublon</button><button onClick={() => set('false_signal')}>Faux signal</button>
-      </details>
-    </div>
-  )
-}
-
 export function Missed({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState(''), [url, setUrl] = useState(''), [diag, setDiag] = useState('')
   return (
@@ -55,7 +42,6 @@ export function Fil() {
   const [running, setRunning] = useState(false)
   const load = () => get<any>('/api/veille/events', { days: '7' }).then(setD)
   useEffect(() => { document.title = 'Le fil — Desk'; load() }, [])
-  const upd = (id: string, k: string | null) => setD(x => x && { ...x, events: x.events.map(e => (e.id === id ? { ...e, feedback: k } : e)) })
   if (!d) return <main className="lv"><p className="lv-empty">Chargement…</p></main>
   const [top, ...rest] = d.events
   return (
@@ -75,7 +61,6 @@ export function Fil() {
           <div className="lv-meta">{top.category} · {top.publisher} · {when(top.source_published_at)}{top.mechanism_type ? <em>{MECH_LABEL[top.mechanism_type]}</em> : null}</div>
           <h2>{top.title}</h2><p>{top.dek}</p>
         </a>
-        <Gestures ev={top} onChange={k => upd(top.id, k)} />
       </article>}
       <ol className="lv-list">
         {rest.map(e => <li key={e.id} className={e.viewed ? 'seen' : ''}>
@@ -83,7 +68,6 @@ export function Fil() {
             <div className="lv-meta">{e.category} · {e.publisher} · {when(e.source_published_at)}{e.mechanism_type ? <em>{MECH_LABEL[e.mechanism_type]}</em> : null}</div>
             <h3>{e.title}</h3><p>{e.dek}</p>
           </a>
-          <Gestures ev={e} onChange={k => upd(e.id, k)} />
         </li>)}
       </ol>
       {d.hidden > 0 && <p className="lv-foot">{d.hidden} événement{d.hidden > 1 ? 's' : ''} masqué{d.hidden > 1 ? 's' : ''} par tes gestes. <a className="lv-link" href="#/veille">Qualité de la veille</a></p>}
@@ -136,11 +120,6 @@ export function EventPage({ id }: { id: string }) {
         <button className="lv-chip prof" onClick={() => askDesk(`À propos de « ${e.card.headline} » : qu'est-ce qui compte vraiment ici ?`)}>Demander au professeur</button>
       </section>
       <footer className="lv-evfoot">
-        <div className="lv-row">
-          <Gestures ev={e} onChange={k => setE({ ...e, feedback: k })} />
-          <button className={`lv-flat${e.shallow ? ' on' : ''}`} aria-pressed={!!e.shallow}
-            onClick={() => send<any>('POST', `/api/veille/event/${id}/feedback`, { kind: e.shallow ? 'not_shallow' : 'shallow' }).then(r => setE({ ...e, shallow: r.shallow }))}>Analyse trop plate</button>
-        </div>
         <div className="lv-save">
           {savedNote === null ? <button className="lv-btn" onClick={() => save('')}>Sauvegarder la recherche</button>
             : <><input value={savedNote} onChange={x => setSavedNote(x.target.value)} onBlur={x => save(x.target.value)} placeholder="Note pour reprendre plus tard" aria-label="Note" />
@@ -200,34 +179,40 @@ export function Quality() {
       <header className="lv-head"><h1>Qualité de la veille</h1><div className="lv-head-meta"><span>7 derniers jours</span></div></header>
       <section className="lv-kpis">
         <div><b>{q.published}</b><span>événements publiés</span></div>
-        <div><b>{pct(q.share_interesting)}</b><span>jugés intéressants ({q.interesting})</span></div>
+        <div><b>{q.opened}</b><span>ouverts par toi</span></div>
+        <div><b>{q.saved}</b><span>sauvegardés</span></div>
+        <div><b>{q.asked}</b><span>avec une question au professeur</span></div>
+        <div><b>{q.deepened}</b><span>approfondis à ta demande</span></div>
+        <div><b>{pct(q.share_used)}</b><span>part des événements dont tu t'es servi</span></div>
         <div><b>{q.missed}</b><span>manqués signalés</span></div>
-        <div><b>{q.duplicates + q.false_signals}</b><span>doublons et faux signaux</span></div>
-        <div><b>{q.shallow}</b><span>analyses trop plates</span></div>
-        <div><b>{q.learned}</b><span>« j'ai appris quelque chose »</span></div>
         <div><b>{q.median_detection_h == null ? '—' : `${fr(q.median_detection_h, 1)} h`}</b><span>publication → détection (médiane)</span></div>
-        <div><b>{q.median_publication_h == null ? '—' : `${fr(q.median_publication_h, 1)} h`}</b><span>détection → mise en ligne</span></div>
-        <div><b>{q.cost_per_interesting_usd == null ? '—' : `${fr(q.cost_per_interesting_usd, 2)} $`}</b><span>coût par événement utile</span></div>
+        <div><b>{q.cost_per_used_usd == null ? '—' : `${fr(q.cost_per_used_usd, 2)} $`}</b><span>dépense du mois par événement utilisé</span></div>
         <div><b>{q.cost_per_event_usd == null ? '—' : `${fr(q.cost_per_event_usd, 3)} $`}</b><span>coût d'analyse par événement</span></div>
       </section>
       <section>
-        <h2>Événements et ton avis</h2>
-        <p className="lv-hint">Ton marquage est le signal principal. La note du juge automatique (sur 10) n'est qu'un indice pour repérer les cartes à relire.</p>
-        <table className="lv-qtable"><thead><tr><th>Événement</th><th>Zone</th><th>Ton avis</th><th>Analyse</th><th>Indice du juge</th></tr></thead>
+        <h2>Événements et ce que tu en as fait</h2>
+        <p className="lv-hint">Aucune note ne t'est demandée : la pertinence se lit dans ce que tu ouvres, sauvegardes, demandes et approfondis. La note du juge automatique (sur 10) n'est qu'un indice interne.</p>
+        <table className="lv-qtable"><thead><tr><th>Événement</th><th>Zone</th><th>Ouvert</th><th>Sauvegardé</th><th>Questions</th><th>Enquête</th><th>Indice du juge</th></tr></thead>
           <tbody>{q.events.map((e: any) => <tr key={e.id}>
-            <td><a href={`#/e/${e.id}`}>{e.title}</a></td><td>{e.zone || '—'}</td>
-            <td className={e.feedback === 'interesting' ? 'yes' : e.feedback ? 'no' : 'none'}>{({ interesting: 'intéressant', not_interesting: 'sans intérêt', duplicate: 'doublon', false_signal: 'faux signal' } as any)[e.feedback] || 'pas encore marqué'}</td>
-            <td>{e.shallow ? 'trop plate' : ''}</td>
-            <td className="judge" title={e.judge?.comment || ''}>{e.judge ? `${e.judge.score}/10` : '—'}{e.judge?.comment ? <span> {e.judge.comment}</span> : null}</td>
+            <td><a href={`/dc/#/e/${e.id}`}>{e.title}</a></td><td>{e.zone || '—'}</td>
+            <td>{e.opened || ''}</td><td>{e.saved ? 'oui' : ''}</td><td>{e.questions || ''}</td>
+            <td>{({ done: 'faite', running: 'en cours', error: 'échouée', budget: 'arrêtée (budget)' } as any)[e.enquete] || ''}</td>
+            <td className="judge" title={e.judge?.comment || ''}>{e.judge ? `${e.judge.score}/10` : '—'}</td>
           </tr>)}</tbody></table>
       </section>
-      <section><h2>Par zone</h2><ul>{q.by_zone.map((z: any) => <li key={z.zone}>{z.zone} : {z.published} publié{z.published > 1 ? 's' : ''}, {z.interesting} jugé{z.interesting > 1 ? 's' : ''} intéressant{z.interesting > 1 ? 's' : ''}</li>)}</ul></section>
+      <section><h2>Par zone</h2><ul>{q.by_zone.map((z: any) => <li key={z.zone}>{z.zone} : {z.published} publié{z.published > 1 ? 's' : ''}</li>)}</ul></section>
       <section className="lv-budget">
-        <h2>Budget de {b.month}</h2>
-        <div className="lv-meter"><i style={{ width: `${Math.min(100, ((b.veille_spent_usd + b.veille_reserved_usd) / b.veille_cap_usd) * 100)}%` }} /></div>
-        <p>Veille : {fr(b.veille_spent_usd, 2)} $ dépensés{b.veille_reserved_usd ? `, ${fr(b.veille_reserved_usd, 2)} $ réservés` : ''} sur un plafond de {fr(b.veille_cap_usd, 0)} $, appliqué par le Desk.</p>
-        <ul>{b.by_purpose.map((p: any) => <li key={p.purpose}>{p.purpose} : {fr(p.usd, 3)} $ ({p.calls} appels)</li>)}</ul>
+        <h2>Budget de {b.month} : {fr(b.month_spent_usd, 2)} $ sur {fr(b.month_cap_usd, 0)} $</h2>
+        <div className="lv-meter"><i style={{ width: `${Math.min(100, (b.month_spent_usd / b.month_cap_usd) * 100)}%` }} /></div>
+        <p>Plafond mensuel strict, tout compris (veille, enquêtes, professeur), appliqué par le Desk avant chaque appel. Aujourd'hui : {fr(b.day_spent_usd, 2)} $ sur {fr(b.day_cap_usd, 2)} $ permis (15 % de ce qui restait ce matin ; rythme indicatif {fr(b.daily_pace_usd, 2)} $ par jour).</p>
+        <ul>
+          <li>Veille : {fr(b.by_category.veille || 0, 2)} $ (sous-plafond {fr(b.veille_cap_usd, 0)} $)</li>
+          <li>Enquêtes : {fr(b.by_category.enquete || 0, 2)} $</li>
+          <li>Professeur : {fr(b.by_category.professeur || 0, 2)} $</li>
+          <li>Récupération des données : {b.data.requests} requêtes, {fr(b.data.bytes / 1e6, 1)} Mo, dont {b.data.cache_hits} servies par le cache ; {fr(b.data.cost_usd, 2)} $ (sources publiques gratuites)</li>
+        </ul>
       </section>
+      {q.investigations.length > 0 && <section><h2>Enquêtes</h2><ul>{q.investigations.map((i: any) => <li key={i.id}><a href={`/dc/#/e/${i.event_id}`}>{i.title}</a> <span>{i.trigger === 'auto' ? 'lancée par le Desk' : 'demandée'}, {when(i.started_at)}, {i.status}, {fr(i.cost_usd || 0, 2)} $</span></li>)}</ul></section>}
       <section className="lv-funnel"><h2>Entonnoir</h2><p>{Object.entries(q.funnel).map(([k, v]) => `${k} ${v}`).join(' · ')}</p></section>
       {q.missed_list.length > 0 && <section><h2>Signalés comme manqués</h2><ul>{q.missed_list.map((m: any) => <li key={m.at}>{m.note || m.url} <span>{m.diagnosis}</span></li>)}</ul></section>}
       {q.held.length > 0 && <section><h2>Retenus mais non publiés</h2><ul>{q.held.map((h: any) => <li key={h.id}>{h.title} <span>{h.reason}</span></li>)}</ul></section>}

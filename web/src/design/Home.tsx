@@ -86,8 +86,7 @@ function Lead({ id }: { id: string }) {
   )
 }
 
-function Wire({ events, onMark }: { events: Ev[]; onMark: (id: string, k: string | null) => void }) {
-  const mark = (e: Ev, k: string) => send<any>('POST', `/api/veille/event/${e.id}/feedback`, { kind: e.feedback === k ? 'clear' : k }).then(r => onMark(e.id, r.kind))
+function Wire({ events }: { events: Ev[] }) {
   return (
     <section className="dz-card dz-wire">
       <div className="dz-wire-head"><span className="dz-sec-title">Le fil</span><span>{events.length} événement{events.length > 1 ? 's' : ''} vérifié{events.length > 1 ? 's' : ''}</span></div>
@@ -97,10 +96,6 @@ function Wire({ events, onMark }: { events: Ev[]; onMark: (id: string, k: string
           <span className="t">{e.title}</span>
           <span className="d">{e.dek}</span>
         </a>
-        <span className="dz-wire-gest" role="group" aria-label="Ton avis">
-          <button className={e.feedback === 'interesting' ? 'on' : ''} aria-pressed={e.feedback === 'interesting'} onClick={() => mark(e, 'interesting')}>Intéressant</button>
-          <button className={`off${e.feedback === 'not_interesting' ? ' on' : ''}`} aria-pressed={e.feedback === 'not_interesting'} onClick={() => mark(e, 'not_interesting')}>Sans intérêt</button>
-        </span>
       </div>)}
       {!events.length && <p className="dz-empty">Aucun autre événement vérifié sur 7 jours.</p>}
     </section>
@@ -113,7 +108,6 @@ export function HomeDz() {
   const [running, setRunning] = useState(false)
   const load = () => get<any>('/api/veille/events', { days: '7' }).then(setD)
   useEffect(() => { document.title = 'Desk'; load() }, [])
-  const upd = (id: string, k: string | null) => setD(x => x && { ...x, events: x.events.map(e => (e.id === id ? { ...e, feedback: k } : e)) })
   const [lead, ...rest] = d?.events || []
   return (
     <>
@@ -144,7 +138,7 @@ export function HomeDz() {
             </section>
           </div>
           <div className="dz-col-side">
-            <Wire events={rest.slice(0, 12)} onMark={upd} />
+            <Wire events={rest.slice(0, 12)} />
           </div>
         </main>
       </div>

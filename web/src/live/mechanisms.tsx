@@ -119,15 +119,16 @@ function TreasurySpread({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s
   const [dT, setDT] = useState(0), [dS, setDS] = useState(0)
   useEffect(() => onState({ delta_treasury_pb: dT, delta_spread_pb: dS }), [dT, dS])
   const t1 = tsy + dT / 100, s1 = Math.max(0, spread + dS / 100), y = t1 + s1, max = Math.max(tsy + spread, 0.1) * 1.6
+  const R: string = p.ref || 'Treasury'   // référence sans risque : Treasury pour le dollar, taux AAA de la zone euro pour l'euro…
   return (
     <div className="lv-mech">
-      <div className="lv-big"><span>Rendement de l'émission</span><b>{fr(y, 2)} %</b><small>{dT || dS ? `contre ${fr(tsy + spread, 2)} % au départ` : 'Treasury de référence + spread'}</small></div>
+      <div className="lv-big"><span>Rendement de l'émission</span><b>{fr(y, 2)} %</b><small>{dT || dS ? `contre ${fr(tsy + spread, 2)} % au départ` : `${R} + spread`}</small></div>
       <div className="lv-stack">
-        <div className="seg tsy" style={{ width: `${(t1 / max) * 100}%` }}><span>Treasury {fr(t1, 2)} %</span></div>
+        <div className="seg tsy" style={{ width: `${(t1 / max) * 100}%` }}><span>{R} {fr(t1, 2)} %</span></div>
         <div className="seg spr" style={{ width: `${(s1 / max) * 100}%` }}><span>spread {fr(s1 * 100, 0)} pb</span></div>
       </div>
-      <p className="lv-note">Part du Treasury : {fr((t1 / y) * 100, 0)} %. Le Treasury bouge avec les anticipations de taux ; le spread, avec le risque de crédit, la liquidité et l'appétit des investisseurs.</p>
-      <Slider label="Treasury" value={dT} min={-150} max={150} step={5} onChange={setDT} fmt={v => `${sg(v, 0)} pb`} />
+      <p className="lv-note">Part de la référence ({R}) : {fr((t1 / y) * 100, 0)} %. La référence bouge avec les anticipations de taux ; le spread, avec le risque de crédit, la liquidité et l'appétit des investisseurs.</p>
+      <Slider label={R} value={dT} min={-150} max={150} step={5} onChange={setDT} fmt={v => `${sg(v, 0)} pb`} />
       <Slider label="Spread" value={dS} min={-100} max={200} step={5} onChange={setDS} fmt={v => `${sg(v, 0)} pb`} />
     </div>
   )

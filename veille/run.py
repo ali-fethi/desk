@@ -56,6 +56,16 @@ def run(max_analyses: int = MAX_ANALYSES_PER_RUN, with_gdelt=True) -> dict:
                     stats["analyse"].append({"item": it["id"], "title": it["title"], "error": f"{type(e).__name__}: {str(e)[:200]}"})
         except BudgetExceeded as e:
             stats["budget_stop"] = str(e)
+        # enquêtes automatiques : seuil d'importance, sans quota ; le plafond du jour décide
+        from veille import budget, enquete
+        stats["enquetes"] = []
+        for eid in enquete.auto_candidates():
+            b = budget.status()
+            if b["day_spent_usd"] + enquete.ENQUETE_CAP_USD > b["day_cap_usd"] or b["month_remaining_usd"] < 3 * enquete.ENQUETE_CAP_USD:
+                stats["enquetes"].append({"event": eid, "skipped": "budget du jour"})
+                break
+            inv = enquete.investigate(eid, "auto")
+            stats["enquetes"].append({"event": eid, "status": inv["status"], "cost": round(inv["cost_usd"], 3)})
         db.x("UPDATE items SET status='expired', reason='retenu mais pas analysé dans les 4 jours' WHERE status='kept' AND published_at < datetime('now','-4 days')")
     except Exception as e:
         err = f"{type(e).__name__}: {e}\n{traceback.format_exc()[-1500:]}"

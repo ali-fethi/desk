@@ -198,6 +198,30 @@ def build():
             </div>
             <sc-if value="{{{{ evHasCaveat }}}}" hint-placeholder-val="{{{{ false }}}}">{F["term"].replace("margin-top:12px;", "")}<div>{F["termname"]}À savoir</span></div>{F["termdef"]}{{{{ evCaveat }}}}</div></div></sc-if>
           </section>
+          <sc-if value="{{{{ invShow }}}}" hint-placeholder-val="{{{{ false }}}}">
+          {F["section"].replace("<section ", '<section id="sec-enquete" ').replace('style="', 'style="margin-top:20px;', 1)}
+            {F["head"]}
+              {F["labelrow"]}<span>{{{{ invLabel }}}}</span><span style="color:#D9561C;white-space:nowrap">{{{{ invMark }}}}</span></div>
+              {F["h2"]}{{{{ invH2 }}}}</h2>
+              {F["p"]}{{{{ invLede }}}}</p>
+            </div>
+            {F["body"]}
+              {F["left"]}
+                <sc-for list="{{{{ invQs }}}}" as="b" hint-placeholder-count="2">{F["block"]}{F["h3"]}{{{{ b.title }}}}</h3>{F["ul"]}
+                  <sc-for list="{{{{ b.items }}}}" as="x" hint-placeholder-count="2">{F["li"]}<span title="{{{{ x.title }}}}">{{{{ x.text }}}}</span> {F["muted"]}{{{{ x.nature }}}}</span></span></li></sc-for></ul></div></sc-for>
+                <sc-if value="{{{{ invHasSteps }}}}" hint-placeholder-val="{{{{ false }}}}">{F["block"]}{F["h3"]}{{{{ invStepsTitle }}}}</h3>{F["ul"]}
+                  <sc-for list="{{{{ invSteps }}}}" as="x" hint-placeholder-count="3">{F["li"]}{{{{ x.text }}}} {F["muted"]}{{{{ x.nature }}}}</span></span></li></sc-for></ul></div></sc-if>
+                <sc-if value="{{{{ invHasSources }}}}" hint-placeholder-val="{{{{ false }}}}">{F["block"]}{F["h3"]}Sources consultées, toutes antérieures à l'événement</h3>{F["ul"]}
+                  <sc-for list="{{{{ invSources }}}}" as="x" hint-placeholder-count="3">{F["li"]}{{{{ x.text }}}} {F["muted"]}{{{{ x.nature }}}}</span></span></li></sc-for></ul></div></sc-if>
+              </div>
+              {F["right"]}
+                <sc-if value="{{{{ invHasTop }}}}" hint-placeholder-val="{{{{ false }}}}">{F["readrow"]}<sc-for list="{{{{ invTop }}}}" as="x" hint-placeholder-count="3"><div style="min-width:0" title="{{{{ x.title }}}}">{F["readlab"]}{{{{ x.label }}}}</div>{readval_c}{{{{ x.value }}}}</div></div></sc-for></div></sc-if>
+                <sc-if value="{{{{ invHasMech }}}}" hint-placeholder-val="{{{{ false }}}}"><iframe src="{{{{ invMechSrc }}}}" title="Représentation de l'enquête" style="display:block;width:100%;border:0;margin-top:18px;height:{{{{ invMechH }}}}"></iframe></sc-if>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:18px"><sc-for list="{{{{ invActions }}}}" as="x" hint-placeholder-count="1">{pill}</sc-for></div>
+              </div>
+            </div>
+            <sc-if value="{{{{ invHasMissing }}}}" hint-placeholder-val="{{{{ false }}}}">{F["term"].replace("margin-top:12px;", "")}<div>{F["termname"]}Ce qui manque pour trancher</span></div>{F["termdef"]}{{{{ invMissing }}}}</div></div></sc-if>
+          </section></sc-if>
           <sc-if value="{{{{ evHasLinks }}}}" hint-placeholder-val="{{{{ false }}}}">
           {white_sec.replace("padding:20px 24px 8px", "padding:20px 24px 8px;margin-top:20px")}
             <div style="display:flex;justify-content:space-between;align-items:baseline">{sec_title}Liens avec le fil</span></div>

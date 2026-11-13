@@ -64,6 +64,50 @@
 - **Professeur et cours, testé** : sur Renault, il a cherché dans les cours, cité `[cours: BIWS, DCF Guide, p. 37]` et signalé les hypothèses de prix comme telles.
 - **Méthodes** : le dépôt `anthropics/financial-services` est cloné dans `refs/financial-services/` (non versionné). La synthèse se trouve dans `refs/METHODES.md`.
 
+### Enquêtes financières (13 novembre, après-midi)
+
+Le Desk ne commente plus un document : il mène une enquête. **Événement → questions → recherche ciblée → analyse → représentation.**
+
+- **Premier niveau (tous les événements)** : la carte porte `raisonnement.questions_cles`, une ou deux questions propres à l'événement, avec pourquoi elles comptent et où chercher. Les événements publiés avant ce changement ont été complétés par `analyse.key_questions` (0,33 $ pour 26 événements).
+- **Enquête complète** : `veille/enquete.py`, modèle Opus 5.5, outils point-in-time :
+  - `connaissances`, `depots_precedents`, `lire_document` ;
+  - `historique_financier` (XBRL SEC, ESEF via filings.xbrl.org), `donnees_marche` (FRED, courbe AAA de la BCE) ;
+  - `evenements_lies`, `recherches_ali` ;
+  - `calculer`, `comparer_taux` (refuse une comparaison si la devise, la maturité, la séniorité ou la date ne concordent pas) ;
+  - `conclure`.
+  - Chaque constat est un fait, un calcul ou une hypothèse. Un constat dont un chiffre n'est pas retrouvé dans ses preuves est rétrogradé en hypothèse.
+  - L'enquête peut conclure qu'il manque un élément décisif.
+  - Plafond de 2,50 $ par enquête ; au-delà de 60 %, la conclusion est forcée.
+- **Déclenchement** :
+  - à la demande, par le bouton « Approfondir : mener l'enquête » de la page d'événement (`POST /api/veille/event/{id}/enquete`, suivi par `GET`) ;
+  - automatiquement, dans le passage de veille, pour les événements d'importance 8 ou plus, sans quota, si le budget du jour le permet.
+  - Ouvrir un événement ne lance rien : la page relit l'enquête déjà faite, et le professeur la reçoit dans `read_event`.
+- **Base de connaissances** (`veille/kb.py`, tables `kb_*` et `investigations` dans veille.db) :
+  - chaque document et chaque chiffre a une source, une date et une date de disponibilité (`available_at`) ;
+  - les lectures filtrent `available_at ≤ date de l'événement` ; un document postérieur est refusé ;
+  - les données déjà en base ne sont pas redemandées (`kb_fetched`, cache disque).
+- **Limites des données** :
+  - les rapports ESEF ne balisent que les états principaux : pas de découpage par activité ni de détail des obligations pour les émetteurs européens ;
+  - les spreads publics en euros se limitent au haut rendement (ICE BofA sur FRED) et au taux AAA de la BCE ; pas de mid-swap ni d'indice IG en euros gratuits ;
+  - le consensus est absent.
+- **Budget global** (`veille/budget.py`) :
+  - 100 $ par mois pour tout (veille, enquêtes, professeur) ;
+  - un jour ne dépense jamais plus de 15 % de ce qui restait le matin ;
+  - la veille garde un sous-plafond de 30 $ ;
+  - le coût maximal est réservé avant chaque appel (`llm.reserve` puis `llm.settle`), professeur compris ;
+  - les récupérations de données sont mesurées à part (table `fetches`) ;
+  - le tout est visible dans Qualité et via `/api/veille/budget`.
+- **Enquêtes de démonstration du 13 novembre** (marquées `trigger='test'`, donc hors des signaux d'Ali) :
+  - Renault, 0,42 $ : prime de crédit de 183 à 187 pb sur le taux AAA euro (si l'émission s'est faite au pair), 70 pb de plus que Meta 2031, 16 % de la dette industrielle ;
+  - Applied Materials, 0,67 $ : un +92 % mesuré sur une base creuse, un levier qui ralentit selon la guidance, une hausse tirée par la mémoire ;
+  - Qualcomm, 0,65 $ : la moitié refinance les notes de mai 2027 ; spreads de part et d'autre de l'indice A (77 pb) ;
+  - Costco, 0,64 $ : dividende payable sur la trésorerie (62 % de la liquidité), 1,4 fois le flux libre, même schéma qu'en janvier 2024.
+  - `enquete.reverify(inv_id)` refait la vérification d'une enquête stockée avec les règles actuelles, sans appel au modèle.
+- **Plus aucune notation demandée à Ali** (règle dans PRINCIPES.md) :
+  - boutons retirés : « J'ai appris », « Intéressant / Sans intérêt », « Analyse trop plate », « Marquer utile » ;
+  - Qualité mesure ce qu'Ali ouvre, sauvegarde, demande et approfondit ;
+  - les anciennes marques restent en base, inutilisées.
+
 ### Points ouverts
 
 - **Golfe :** pas de source officielle accessible. Choix à faire par Ali : accès licencié (Argaam, LSEG) ou communiqués diffusés par les fils.

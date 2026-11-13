@@ -56,10 +56,6 @@ export function Professor({ compact = false }: { compact?: boolean }) {
     } else toast('Suggestion refusée')
     setTurns(ts => ts.map(x => (x.id === t.id ? { ...x, suggestions: x.suggestions.map(y => (y.id === s.id ? { ...y, status } : y)) } : x)))
   }
-  async function useful(t: Turn) {
-    await send('POST', '/api/professor/useful', { snapshot: prefs.snapshot, turn_id: t.id, useful: !t.useful })
-    setTurns(ts => ts.map(x => (x.id === t.id ? { ...x, useful: !t.useful } : x)))
-  }
   return (
     <div className="prof" aria-label="Professeur">
       <div className="prof-head">
@@ -99,7 +95,6 @@ export function Professor({ compact = false }: { compact?: boolean }) {
               {t.tools.map((x, i) => <div key={i}><code>{x.name}({JSON.stringify(x.input)})</code>{x.error && <span style={{ color: 'var(--warn)' }}> — {x.error}</span>}</div>)}
             </details>
             <div className="row" style={{ marginTop: 4 }}>
-              <button className="btn ghost" onClick={() => useful(t)} aria-pressed={!!t.useful}>{t.useful ? 'Gardé comme utile' : 'Marquer utile'}</button>
               {t.cited_ids.filter(c => !c.includes(' ')).map(c => <a key={c} className="chip mono" href={`#/fact/${c}`}>{c}</a>)}
             </div>
           </div>

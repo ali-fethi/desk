@@ -23,6 +23,7 @@ EVENT_RULES = """
 ## Événement ouvert (veille du Desk)
 Cette conversation porte sur un événement financier détecté par la veille, publié récemment (nous sommes le {today}).
 - Commence par l'outil read_event : ses chiffres sont vérifiés (citation exacte retrouvée dans la source). Cite-les par leur id entre crochets.
+- Si le Desk a mené une enquête (« enquete_du_desk »), appuie-toi d'abord sur elle : faits, calculs et hypothèses y sont distingués ; garde ces distinctions.
 - Pour un détail, utilise search_event_source. Les outils historiques (instantanés) ne servent qu'à mettre en perspective, en le disant.
 - L'instantané historique ne limite pas cet événement : tu peux parler de faits datés d'aujourd'hui s'ils viennent de l'événement.
 - Réponse courte et substantielle : 3 à 6 lignes, ou 3 puces au plus, avec le mécanisme financier qui compte. Approfondis seulement si on te le demande.
@@ -176,8 +177,17 @@ class Professor:
                 return {"error": "aucun événement ouvert"}
             e = vdb.loads(rows[0], "card", "figures", "mechanism", "sources")
             if name == "read_event":
+                from veille.enquete import latest
+                inv = latest(eid)
+                enq = None
+                if inv and inv["status"] == "done":  # ce que le Desk a déjà établi : réutilisé, sans refaire de recherche
+                    r = inv["result"]
+                    enq = {"questions": r["questions"], "constats": [{k: c.get(k) for k in ("texte", "nature", "preuves", "alerte")} for c in r["constats"]],
+                           "conclusion": r["conclusion"], "manque_decisif": r["manque_decisif"],
+                           "preuves": {pid: {k: p.get(k) for k in ("label", "value", "unit", "source", "available_at", "formula", "extrait")} for pid, p in r["preuves"].items()}}
                 return {"event": {"titre": e["title"], "carte": e["card"], "mecanisme": e["mechanism"], "sources": e["sources"],
                                   "publie_a_la_source": e["source_published_at"]},
+                        "enquete_du_desk": enq or "aucune enquête menée sur cet événement (Ali peut la demander : « Approfondir »)",
                         "facts": [{"id": f"{eid}:{f['id']}", "label": f["label"], "value": f["value"], "unit": f["unit"], "period": f.get("period", ""),
                                    "quote": f["quote"], "verification": "citation exacte retrouvée dans la source"} for f in e["figures"]]}
             src = vdb.q("SELECT text FROM sources WHERE id=?", (e["sources"][0]["id"],))
@@ -265,15 +275,32 @@ class Professor:
                 if _step:
                     yield {"type": "step"}
                 comp = None
-                for kind, val in self.provider.stream(system, msgs, tools):
-                    if kind == "text":
-                        yield {"type": "text", "delta": val}
-                    else:
-                        comp = val
+                # budget du Desk : coût maximal réservé avant l'appel (estimation prudente : 3 caractères par token)
+                call_id = None
+                if self.provider.name == "anthropic":
+                    from veille.llm import BudgetExceeded, reserve
+                    n_in = len(json.dumps([system, [m.get("content") for m in msgs], tools], ensure_ascii=False, default=str)) // 3
+                    try:
+                        call_id = reserve(self.provider.model, n_in, 16000, "professeur", ckey)
+                    except BudgetExceeded as e:
+                        yield {"type": "error", "error": f"Le professeur ne répond pas : {e}.", "turn": turn}
+                        return
+                try:
+                    for kind, val in self.provider.stream(system, msgs, tools):
+                        if kind == "text":
+                            yield {"type": "text", "delta": val}
+                        else:
+                            comp = val
+                except ProviderError as e:
+                    if call_id:
+                        from veille.llm import settle
+                        settle(call_id, self.provider.model, None, str(e))
+                    raise
                 msgs.append({"role": "assistant", "content": comp.blocks, "raw": comp.raw, "raw_provider": comp.provider})
-                try:  # coût réel mesuré par conversation (ne bloque jamais une réponse)
-                    from veille.llm import record
-                    turn["cost_usd"] = turn.get("cost_usd", 0) + record(comp.model, comp.usage or {}, "professeur", ckey)
+                try:  # coût réel mesuré par conversation
+                    from veille.llm import record, settle
+                    c = settle(call_id, comp.model, comp.usage or {}) if call_id else record(comp.model, comp.usage or {}, "professeur", ckey)
+                    turn["cost_usd"] = turn.get("cost_usd", 0) + c
                 except Exception:
                     pass
                 if comp.stop_reason == "refusal":

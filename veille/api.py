@@ -9,10 +9,9 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Body, HTTPException
 
-from veille import db
-from veille.config import FRED_ALLOWED, TOTAL_CREDITS_USD, VEILLE_CAP_USD
+from veille import budget, db, enquete
+from veille.config import FRED_ALLOWED
 from veille.fetch import get
-from veille.llm import month, spent
 
 router = APIRouter(prefix="/api/veille")
 
@@ -23,15 +22,14 @@ def _event(e, full=False):
     out["dek"] = (e["card"] or {}).get("dek")
     out["publisher"] = (e["sources"] or [{}])[0].get("publisher")
     out["mechanism_type"] = (e["mechanism"] or {}).get("type") if e["mechanism"] else None
-    fb = db.q("SELECT kind FROM feedback WHERE event_id=? AND kind NOT IN ('shallow','learned') ORDER BY at DESC", (e["id"],))
-    out["learned"] = bool(db.q("SELECT 1 FROM feedback WHERE event_id=? AND kind='learned'", (e["id"],)))
-    out["feedback"] = fb[0]["kind"] if fb else None
-    out["shallow"] = bool(db.q("SELECT 1 FROM feedback WHERE event_id=? AND kind='shallow'", (e["id"],)))
+    out["feedback"] = None   # plus aucune notation demandée à Ali (PRINCIPES.md) ; les anciennes marques restent en base, inutilisées
     q = json.loads(e["quality"]) if isinstance(e.get("quality"), str) and e["quality"] else (e.get("quality") or {})
     out["judge"] = {"score": q.get("score"), "comment": q.get("commentaire")} if q.get("score") is not None else None
     out["zone"] = e.get("zone")
     out["saved"] = bool(db.q("SELECT 1 FROM saved WHERE event_id=?", (e["id"],)))
     out["viewed"] = bool(db.q("SELECT 1 FROM views WHERE event_id=?", (e["id"],)))
+    inv = db.q("SELECT status FROM investigations WHERE event_id=? ORDER BY started_at DESC LIMIT 1", (e["id"],))
+    out["enquete"] = inv[0]["status"] if inv else None
     if full:
         out.update({"card": e["card"], "figures": e["figures"], "mechanism": e["mechanism"], "sources": e["sources"], "cost_usd": e["cost_usd"],
                     "links": e.get("links") or []})
@@ -97,25 +95,27 @@ def view(eid: str):
     return {"ok": True}
 
 
-@router.post("/event/{eid}/feedback")
-def feedback(eid: str, body: dict = Body(...)):
-    kind = body.get("kind")
-    if kind in ("learned", "not_learned"):  # « J'ai appris quelque chose » : un simple signal, indépendant des autres
-        db.x("DELETE FROM feedback WHERE event_id=? AND kind='learned'", (eid,))
-        if kind == "learned":
-            db.upsert("feedback", {"id": db.new_id("fb"), "event_id": eid, "at": db.now(), "kind": "learned", "note": body.get("note", "")})
-        return {"ok": True, "learned": kind == "learned"}
-    if kind in ("shallow", "not_shallow"):  # « analyse trop plate » : indépendant de l'intérêt de l'événement
-        db.x("DELETE FROM feedback WHERE event_id=? AND kind='shallow'", (eid,))
-        if kind == "shallow":
-            db.upsert("feedback", {"id": db.new_id("fb"), "event_id": eid, "at": db.now(), "kind": "shallow", "note": body.get("note", "")})
-        return {"ok": True, "shallow": kind == "shallow"}
-    if kind not in ("interesting", "not_interesting", "duplicate", "false_signal", "clear"):
-        raise HTTPException(400, "geste inconnu")
-    db.x("DELETE FROM feedback WHERE event_id=? AND kind IN ('interesting','not_interesting','duplicate','false_signal')", (eid,))  # un seul avis d'intérêt
-    if kind != "clear":
-        db.upsert("feedback", {"id": db.new_id("fb"), "event_id": eid, "at": db.now(), "kind": kind, "note": body.get("note", "")})
-    return {"ok": True, "kind": None if kind == "clear" else kind}
+# ---------- enquête ----------
+@router.post("/event/{eid}/enquete")
+def enquete_start(eid: str):
+    """Approfondir, à la demande d'Ali : l'enquête part en arrière-plan ; son avancement se lit sur GET."""
+    if not db.q("SELECT 1 FROM events WHERE id=?", (eid,)):
+        raise HTTPException(404, "événement inconnu")
+    s = budget.status()
+    if s["day_spent_usd"] + 0.3 > s["day_cap_usd"] or s["month_remaining_usd"] < 0.3:
+        raise HTTPException(402, f"budget : {s['day_spent_usd']:.2f} $ dépensés aujourd'hui sur {s['day_cap_usd']:.2f} $ permis, "
+                                 f"{s['month_remaining_usd']:.2f} $ restants ce mois")
+    return enquete.start(eid, "ali")
+
+
+@router.get("/event/{eid}/enquete")
+def enquete_get(eid: str):
+    return enquete.latest(eid) or {"status": None}
+
+
+@router.get("/budget")
+def budget_status():
+    return budget.status()
 
 
 @router.post("/missed")
@@ -177,34 +177,43 @@ def _median_h(pairs):
 
 @router.get("/quality")
 def quality(days: int = 7):
+    """Pertinence mesurée à ce qu'Ali fait (ouvre, sauvegarde, demande, approfondit), jamais à une note qu'on lui demanderait."""
     since = f"-{days} days"
     pub = db.q("SELECT id, source_published_at, detected_at, published_at, cost_usd FROM events WHERE status='published' AND published_at >= datetime('now', ?)", (since,))
-    fb = db.q("SELECT kind, COUNT(*) n FROM feedback WHERE at >= datetime('now', ?) GROUP BY kind", (since,))
-    k = {r["kind"]: r["n"] for r in fb}
-    interesting = k.get("interesting", 0)
-    sp = spent()
+    ids = {e["id"] for e in pub}
+    act = lambda sql: {r["event_id"] for r in db.q(sql, (since,)) if r["event_id"] in ids}
+    opened, saved = act("SELECT DISTINCT event_id FROM views WHERE at >= datetime('now', ?)"), act("SELECT DISTINCT event_id FROM saved WHERE at >= datetime('now', ?)")
+    asked = act("SELECT DISTINCT event_id FROM questions WHERE at >= datetime('now', ?)")
+    deep = act("SELECT DISTINCT event_id FROM investigations WHERE trigger='ali' AND started_at >= datetime('now', ?)")
+    used = opened | saved | asked | deep
+    b = budget.status()
     funnel = db.q("SELECT status, COUNT(*) n FROM items WHERE fetched_at >= datetime('now', ?) GROUP BY status", (since,))
-    by_purpose = db.q("SELECT purpose, ROUND(SUM(cost_usd),4) usd, COUNT(*) calls FROM llm_calls WHERE month=? AND status='done' GROUP BY purpose", (month(),))
-    prof = db.q("SELECT ref, ROUND(SUM(cost_usd),4) usd, COUNT(*) calls FROM llm_calls WHERE month=? AND purpose='professeur' GROUP BY ref ORDER BY usd DESC LIMIT 10", (month(),))
+    by_purpose = db.q("SELECT purpose, ROUND(SUM(cost_usd),4) usd, COUNT(*) calls FROM llm_calls WHERE month=? AND status='done' GROUP BY purpose", (b["month"],))
+    per = []
+    for e in db.q("SELECT * FROM events WHERE status='published' AND published_at >= datetime('now', ?) ORDER BY published_at DESC", (since,)):
+        x = _event(e)
+        x.update(opened=db.q("SELECT COUNT(*) n FROM views WHERE event_id=?", (e["id"],))[0]["n"],
+                 questions=db.q("SELECT COUNT(*) n FROM questions WHERE event_id=?", (e["id"],))[0]["n"])
+        per.append(x)
+    spent_total = b["month_spent_usd"]
     return {
-        "days": days, "published": len(pub), "interesting": interesting, "not_interesting": k.get("not_interesting", 0),
-        "duplicates": k.get("duplicate", 0), "false_signals": k.get("false_signal", 0), "missed": k.get("missed", 0),
-        "share_interesting": round(interesting / len(pub), 2) if pub else None,
+        "days": days, "published": len(pub), "opened": len(opened), "saved": len(saved), "asked": len(asked), "deepened": len(deep),
+        "share_used": round(len(used) / len(pub), 2) if pub else None,
+        "cost_per_used_usd": round(spent_total / len(used), 3) if used else None,
+        "missed": db.q("SELECT COUNT(*) n FROM feedback WHERE kind='missed' AND at >= datetime('now', ?)", (since,))[0]["n"],
         "median_detection_h": _median_h([(e["source_published_at"], e["detected_at"]) for e in pub]),
         "median_publication_h": _median_h([(e["detected_at"], e["published_at"]) for e in pub]),
-        "cost_per_interesting_usd": round(sp["done"] / interesting, 3) if interesting else None,
         "cost_per_event_usd": round(sum(e["cost_usd"] or 0 for e in pub) / len(pub), 4) if pub else None,
         "funnel": {r["status"]: r["n"] for r in funnel},
         "missed_list": db.q("SELECT at, note, url, diagnosis FROM feedback WHERE kind='missed' ORDER BY at DESC LIMIT 20"),
-        "held": db.q("SELECT id, title, reason FROM events WHERE status='held' ORDER BY detected_at DESC LIMIT 10"),
-        "budget": {"month": month(), "veille_cap_usd": VEILLE_CAP_USD, "veille_spent_usd": round(sp["done"], 4), "veille_reserved_usd": round(sp["reserved"], 4),
-                   "by_purpose": by_purpose, "total_credits_usd": TOTAL_CREDITS_USD, "professor_by_conversation": prof},
+        "held": db.q("SELECT id, title, reason FROM events WHERE status IN ('held','flat') ORDER BY detected_at DESC LIMIT 10"),
+        "budget": {**b, "by_purpose": by_purpose},
+        "investigations": db.q("SELECT i.id, i.event_id, i.trigger, i.status, i.started_at, ROUND(i.cost_usd,3) cost_usd, e.title FROM investigations i "
+                               "LEFT JOIN events e ON e.id=i.event_id ORDER BY i.started_at DESC LIMIT 12"),
         "runs": [db.loads(r, "stats") for r in db.q("SELECT * FROM runs ORDER BY started_at DESC LIMIT 8")],
-        "shallow": k.get("shallow", 0), "learned": k.get("learned", 0),
-        "events": [_event(e) for e in db.q("SELECT * FROM events WHERE status='published' AND published_at >= datetime('now', ?) ORDER BY published_at DESC", (since,))],
-        "by_zone": db.q("SELECT COALESCE(e.zone, '—') zone, COUNT(*) published, SUM(CASE WHEN f.kind='interesting' THEN 1 ELSE 0 END) interesting "
-                        "FROM events e LEFT JOIN feedback f ON f.event_id=e.id AND f.kind='interesting' WHERE e.status='published' "
-                        "AND e.published_at >= datetime('now', ?) GROUP BY zone ORDER BY published DESC", (since,)),
+        "events": per,
+        "by_zone": db.q("SELECT COALESCE(zone, '—') zone, COUNT(*) published FROM events WHERE status='published' AND published_at >= datetime('now', ?) "
+                        "GROUP BY zone ORDER BY published DESC", (since,)),
         "by_source": db.q("SELECT source, status, COUNT(*) n FROM items WHERE fetched_at >= datetime('now', ?) GROUP BY source, status", (since,)),
     }
 

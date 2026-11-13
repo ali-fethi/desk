@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { get, send } from '../api'
 import { askDesk } from '../proto/kit'
-import { FigChip, Gestures, when, type Full } from '../live/live'
+import { FigChip, when, type Full } from '../live/live'
 import { figTxt, MechanismView } from '../live/mechanisms'
 import '../live/live.css'
 import './design.css'
@@ -57,11 +57,6 @@ export function EventDz({ id }: { id: string }) {
         </section>
 
         <footer className="dz-case-foot">
-          <div className="dz-hero-actions">
-            <Gestures ev={e} onChange={k => setE({ ...e, feedback: k })} />
-            <button className={`dz-pill${e.shallow ? ' on' : ''}`} aria-pressed={!!e.shallow}
-              onClick={() => send<any>('POST', `/api/veille/event/${id}/feedback`, { kind: e.shallow ? 'not_shallow' : 'shallow' }).then(r => setE({ ...e, shallow: r.shallow }))}>Analyse trop plate</button>
-          </div>
           <div className="dz-hero-actions">
             {note === null ? <button className="dz-pill" onClick={() => save('')}>Sauvegarder la recherche</button>
               : <><input className="dz-note" value={note} onChange={x => setNote(x.target.value)} onBlur={x => save(x.target.value)} placeholder="Note pour reprendre plus tard" aria-label="Note" />

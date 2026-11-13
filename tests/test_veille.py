@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from veille import catalog, db, llm
+from veille import budget, catalog, db, llm
 from veille.analyse import _unsourced_numbers, verify_figures
 
 SRC = """McDonald's Corporation
@@ -78,13 +78,43 @@ def memdb(monkeypatch):
 
 
 def test_budget_cap_refuses_call_before_spending(memdb, monkeypatch):
-    monkeypatch.setattr(llm, "VEILLE_CAP_USD", 30.0)
+    monkeypatch.setattr(budget, "VEILLE_CAP_USD", 30.0)
     # 29,90 $ déjà dépensés ce mois : un appel Sonnet de 50 k tokens + 12 k en sortie (≈ 0,22 $ max) dépasserait 30 $
-    db.upsert("llm_calls", {"id": "c1", "at": db.now(), "month": llm.month(), "model": "claude-sonnet-5-5", "purpose": "veille-analyse",
+    db.upsert("llm_calls", {"id": "c1", "at": "2000-01-01T00:00:00Z", "month": llm.month(), "model": "claude-sonnet-5-5", "purpose": "veille-analyse",
                             "status": "done", "cost_usd": 29.90, "reserved_usd": 0})
     with pytest.raises(llm.BudgetExceeded):
         llm.call("claude-sonnet-5-5", "système", "contenu", max_tokens=12000, purpose="veille-analyse")
     assert db.q("SELECT COUNT(*) n FROM llm_calls")[0]["n"] == 1   # rien n'a été réservé ni appelé
+
+
+def _spend(purpose, usd, at=None):
+    db.upsert("llm_calls", {"id": db.new_id("c"), "at": at or db.now(), "month": llm.month(), "model": "claude-opus-5-5", "purpose": purpose,
+                            "status": "done", "cost_usd": usd, "reserved_usd": 0})
+
+
+def test_month_cap_covers_everything(memdb):
+    # 99,95 $ engagés hier, tous postes confondus : la réservation d'un appel du professeur est refusée
+    _spend("professeur", 60, "2000-01-01T00:00:00Z"); _spend("enquete", 39.95, "2000-01-01T00:00:00Z")
+    with pytest.raises(budget.BudgetExceeded, match="mois"):
+        llm.reserve("claude-opus-5-5", 2000, 4000, "professeur", "x")
+
+
+def test_day_cap_is_a_fraction_of_what_remained_this_morning(memdb):
+    _spend("enquete", 60, "2000-01-01T00:00:00Z")          # reste 40 $ ce matin → plafond du jour 6 $ (15 %)
+    s = budget.status()
+    assert abs(s["day_cap_usd"] - 6.0) < 1e-9
+    _spend("enquete", 5.9)                                   # déjà 5,90 $ aujourd'hui
+    with pytest.raises(budget.BudgetExceeded, match="jour"):
+        llm.reserve("claude-opus-5-5", 20_000, 8000, "enquete", "x")   # ≈ 0,24 $ de plus
+    cid = llm.reserve("claude-haiku-5-5", 100, 100, "enquete", "x")    # minuscule : passe
+    assert llm.settle(cid, "claude-haiku-5-5", {"input_tokens": 100, "output_tokens": 100}) > 0
+
+
+def test_data_fetches_are_measured_apart(memdb):
+    budget.log_fetch("https://data.sec.gov/x", "data.sec.gov", 1234, False)
+    budget.log_fetch("https://data.sec.gov/x", "data.sec.gov", 1234, True)
+    d = budget.status()["data"]
+    assert d["requests"] == 2 and d["cache_hits"] == 1 and d["cost_usd"] == 0
 
 
 def test_professor_spend_does_not_count_against_veille_cap(memdb):

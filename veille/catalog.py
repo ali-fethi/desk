@@ -9,7 +9,7 @@ from veille.config import FRED_ALLOWED
 
 CATALOG = {
     "bond_sensitivity": "Obligation émise ou citée avec coupon, rendement (ou prix) et échéance : sensibilité du prix à un choc de taux. Paramètres : coupon_fig, yield_fig, maturity (AAAA-MM-JJ).",
-    "treasury_spread": "Rendement d'une émission décomposé en Treasury de référence + spread. Paramètres : tsy_fig, spread_fig.",
+    "treasury_spread": "Rendement d'une émission décomposé en taux de référence sans risque + spread. Paramètres : tsy_fig, spread_fig, ref (nom court de la référence si ce n'est pas un Treasury, ex. « Taux AAA euro 5 ans »).",
     "capex_vs_cfo": "Investissements comparés au flux de trésorerie d'exploitation. Paramètres : capex_fig, cfo_fig.",
     "dilution": "Émission d'actions nouvelles face aux actions existantes. Paramètres : new_shares_fig, shares_out_fig.",
     "real_rate": "Taux directeur moins inflation sur un an (FRED). Aucun paramètre.",
@@ -26,7 +26,7 @@ PARAMS_SCHEMA = {
     "properties": {
         "type": {"type": "string", "enum": TYPES + ["none"]},
         "coupon_fig": {"type": "integer"}, "yield_fig": {"type": "integer"}, "maturity": {"type": "string"},
-        "tsy_fig": {"type": "integer"}, "spread_fig": {"type": "integer"},
+        "tsy_fig": {"type": "integer"}, "spread_fig": {"type": "integer"}, "ref": {"type": "string"},
         "capex_fig": {"type": "integer"}, "cfo_fig": {"type": "integer"},
         "new_shares_fig": {"type": "integer"}, "shares_out_fig": {"type": "integer"},
         "series": {"type": "array", "items": {"type": "string"}},
@@ -69,6 +69,8 @@ def validate(m: dict | None, figs: list[dict]) -> tuple[dict | None, str]:
             out["maturity"] = mat
         elif t == "treasury_spread":
             out = {"tsy_fig": _fig(figs, m.get("tsy_fig"), {"%"}), "spread_fig": _fig(figs, m.get("spread_fig"), {"pb", "%"})}
+            if m.get("ref"):
+                out["ref"] = str(m["ref"])[:32]
         elif t == "capex_vs_cfo":
             a, b = _fig(figs, m.get("capex_fig"), MONEY), _fig(figs, m.get("cfo_fig"), MONEY)
             if figs[a]["unit"] != figs[b]["unit"]:

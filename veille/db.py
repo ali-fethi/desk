@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS views (id TEXT PRIMARY KEY, event_id TEXT, at TEXT);
 CREATE TABLE IF NOT EXISTS questions (id TEXT PRIMARY KEY, event_id TEXT, at TEXT, question TEXT, cost_usd REAL);
 CREATE TABLE IF NOT EXISTS saved (id TEXT PRIMARY KEY, event_id TEXT, at TEXT, note TEXT, state TEXT);
 CREATE TABLE IF NOT EXISTS feedback (id TEXT PRIMARY KEY, event_id TEXT, at TEXT, kind TEXT, note TEXT, url TEXT, diagnosis TEXT);
+CREATE TABLE IF NOT EXISTS fetches (id TEXT PRIMARY KEY, at TEXT, month TEXT, host TEXT, url TEXT, bytes INTEGER, cached INTEGER, category TEXT, cost_usd REAL);
 CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, stats TEXT, error TEXT);
 """
 
@@ -56,6 +57,8 @@ def conn():
         if _conn is None:
             _conn = connect()
             _conn.executescript(SCHEMA)
+            from veille.kb import SCHEMA as KB_SCHEMA
+            _conn.executescript(KB_SCHEMA)
             for table, col, typ in (("items", "zone", "TEXT"), ("events", "zone", "TEXT"), ("events", "links", "TEXT"), ("events", "quality", "TEXT")):
                 if col not in {r[1] for r in _conn.execute(f"PRAGMA table_info({table})")}:
                     _conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
