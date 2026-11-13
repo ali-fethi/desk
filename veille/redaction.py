@@ -22,7 +22,7 @@ import re
 
 from veille import db
 from veille.analyse import LIMITES, REPAIR_SYSTEM, _unsourced_numbers, compute, verify_figures_multi
-from veille.catalog import CATALOG, validate
+from veille.catalog import CATALOG, REGLES, validate
 from veille.config import ANALYSIS_MODEL
 from veille.llm import call
 
@@ -91,6 +91,8 @@ numérotation) ; « corps » : paragraphes courts ; « approfondir » : dévelop
 - visuel : un visuel comme ci-dessus ({{"type": …, "legende": …, "params_json": …}}).
 Un bloc concept ne répète pas sa définition dans « corps » : le corps, s'il existe, dit ce que le concept fait comprendre de plus
 dans ce cas. Aucun bloc ne répète le chapeau.
+« regles_applicables » : des règles de droit, exactes ; utilise-les telles quelles (seuils, conditions, références), sans les
+présenter comme inconnues, et sans confondre la part non détenue par un acquéreur avec le flottant.
 « rubrique » et « zone » : ceux de l'événement lui-même (la zone de l'acteur, pas celle du journal qui le rapporte).
 « chiffres_cles » : deux à quatre identifiants, les chiffres qui portent l'idée centrale (pas ceux que le visuel montre déjà).
 « pistes » : au plus trois sujets que le lecteur pourrait vouloir creuser avec le professeur, formulés comme des pistes d'analyse."""
@@ -153,6 +155,7 @@ def _context(ev, srcs) -> str:
                "chiffres": figs,
                "series_du_desk": (c.get("donnees") or {}).get("series", []),
                "enquete": {k: inv.get(k) for k in ("questions", "conclusion", "manque_decisif")} if inv else None,
+               "regles_applicables": [REGLES[k] for k in REGLES if k == "controle" and (ev.get("domain") in ("fusions-acquisitions",) or ev["category"] in ("fusions et acquisitions", "opérations sur le capital"))],
                "histoire_suivie": th}
     return json.dumps(payload, ensure_ascii=False) + "\n\n" + "\n\n".join(blocks)
 
@@ -279,13 +282,36 @@ def compose(event_id: str, model: str = ANALYSIS_MODEL, effort: str = "high") ->
     out = {"version": 1, "idee_centrale": page["idee_centrale"], "profondeur": page["profondeur"], "rubrique": page.get("rubrique"), "zone": page.get("zone"),
            "chiffres_cles": [idx[i] for i in page.get("chiffres_cles", []) if i in idx][:4], "titre": page["titre"], "chapeau": page["chapeau"],
            "statut": page["statut"], "statut_detail": page["statut_detail"], "visuel": vc, "blocs": page["blocs"], "pistes": page["pistes"][:3],
-           "figures": kept, "sources": [{k: s.get(k) for k in ("role", "publisher", "url", "published_at", "lu", "niveau")} for s in srcs],
+           "figures": kept, "sources": _dedupe([{k: s.get(k) for k in ("role", "publisher", "url", "published_at", "lu", "niveau")} for s in srcs]),
            "retires": dropped, "chiffres_refuses": [{k: f.get(k) for k in ("label", "raw", "unit", "quote", "source")} for f in new if not f.get("verified")],
            "cost_usd": cost, "at": db.now()}
+    try:
+        out = short_labels(out)
+    except Exception:
+        pass
     db.x("UPDATE events SET page=? WHERE id=?", (json.dumps(out, ensure_ascii=False, default=str), event_id))
+    try:   # l'histoire suit : sa compréhension actuelle reprend les faits établis par la page (les épisodes passés restent datés)
+        from veille import histoires
+        h = histoires.of_event(event_id)
+        if h:
+            histoires.narrate(h["thread"]["id"])
+    except Exception:
+        pass
     if ev["status"] == "held" and (ev.get("reason") or "").startswith("chiffres sans citation"):
         # la carte de l'analyste avait un nombre non sourcé ; la page, elle, ne contient que des chiffres vérifiés : elle peut paraître
         db.x("UPDATE events SET status='published', published_at=COALESCE(published_at, ?) WHERE id=?", (db.now(), event_id))
+    return out
+
+
+def _dedupe(sources):
+    """Une source par titre et par rôle (deux articles du même journal sur la même histoire s'affichent une fois)."""
+    seen, out = set(), []
+    for x in sources:
+        k = (x.get("role"), (x.get("publisher") or "").split(" (")[0].strip().lower())
+        if k in seen:
+            continue
+        seen.add(k)
+        out.append(x)
     return out
 
 
@@ -332,7 +358,7 @@ def simple_page(event_id: str) -> dict:
     has_primary = any(s.get("role") == "primaire" for s in ev["sources"] or [])
     out = {"version": 1, "idee_centrale": c.get("angle") or "", "profondeur": "simple", "titre": c["headline"], "chapeau": c["dek"],
            "statut": "confirmé" if has_primary else "rapporté", "statut_detail": "", "visuel": vis, "blocs": blocs, "pistes": (c.get("questions") or [])[:3],
-           "figures": figs, "sources": [{k: s.get(k) for k in ("role", "publisher", "url", "published_at", "lu", "niveau")} for s in ev["sources"] or []],
+           "figures": figs, "sources": _dedupe([{k: s.get(k) for k in ("role", "publisher", "url", "published_at", "lu", "niveau")} for s in ev["sources"] or []]),
            "retires": [], "cost_usd": 0.0, "at": db.now(), "simple": True}
     db.x("UPDATE events SET page=? WHERE id=?", (json.dumps(out, ensure_ascii=False, default=str), event_id))
     return out
@@ -351,3 +377,25 @@ def ensure_page(event_id: str, effort: str | None = None) -> dict:
         p = simple_page(event_id)
         p["erreur_composition"] = f"{type(e).__name__}: {str(e)[:160]}"
         return p
+
+
+SHORT_SYSTEM = """Pour chaque chiffre, donne un libellé court (26 caractères au plus) qui dit ce qu'il mesure, sans la valeur, sans abréviation
+obscure, en français (ex. « Variation du 2 ans sur une semaine (pb) » → « 2 ans, sur la semaine » ; « Participation d'EP Group au capital et
+aux droits de vote » → « Part d'EP Group »)."""
+
+
+def short_labels(page: dict) -> dict:
+    """Libellés courts des chiffres clés (affichés dans des rangées étroites : accueil, en-tête de page), jamais tronqués."""
+    ids = page.get("chiffres_cles") or []
+    if not ids:
+        return page
+    items = [{"n": i, "libelle": page["figures"][i]["label"]} for i in ids if i < len(page["figures"])]
+    from veille.config import TRIAGE_MODEL
+    r = call(TRIAGE_MODEL, SHORT_SYSTEM, json.dumps(items, ensure_ascii=False), max_tokens=800, purpose="veille-analyse", ref="libelles-courts",
+             schema={"type": "object", "properties": {"libelles": {"type": "array", "items": {"type": "object", "properties": {
+                 "n": {"type": "integer"}, "court": {"type": "string"}}, "required": ["n", "court"], "additionalProperties": False}}},
+                 "required": ["libelles"], "additionalProperties": False}, effort="low", thinking={"type": "disabled"})
+    for x in r["data"]["libelles"]:
+        if 0 <= x["n"] < len(page["figures"]) and x["court"].strip():
+            page["figures"][x["n"]]["court"] = x["court"].strip()[:32]
+    return page

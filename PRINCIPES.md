@@ -4,6 +4,16 @@
 
 **Standard :** un excellent analyste financier, un excellent professeur et un excellent outil interactif, dans un seul produit agréable à utiliser.
 
+## Boussole (13 nov. 2026)
+
+Chaque arbitrage se juge à cette aune :
+- **Comprendre en profondeur, de façon transversale.** Un événement se relie à ses mécanismes (marchés, crédit, valorisation, droit), à ses acteurs et aux autres histoires.
+- **L'actualité comme cas réel.** Chaque événement confronte les connaissances de banque d'affaires, d'equity research et de finance à ce qui se passe vraiment.
+- **Une intelligence exigeante.** Elle distingue le fait, le calcul et l'hypothèse, dit ce qui manque et ne tranche pas plus que les sources.
+- **Apprendre en lisant et en manipulant**, jamais par un cours plaqué ni par un jeu.
+- **Une seule base factuelle.** L'accueil, l'événement, l'histoire, l'atelier, l'enquête et le professeur lisent les mêmes faits et la même page rédigée. Un fait nouveau met à jour la compréhension actuelle sans réécrire ce qui était su à une date antérieure.
+- **Une expérience éditoriale et visuelle cohérente**, sur ordinateur comme sur mobile. Pas d'indicateur inutile au repos, pas de libellé tronqué, pas de source en double.
+
 ## 1. L'intelligence d'abord
 
 Chaque événement publié dit :

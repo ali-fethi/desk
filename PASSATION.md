@@ -233,6 +233,22 @@ Le Desk ne commente plus un document : il mène une enquête. **Événement → 
 - **Lecture des nombres** : virgule décimale française (69,3), mots dans le nombre (« 13,086,672,593 shares »), montants entre parenthèses (pertes) ; les écarts entre deux taux sont en points de base, y compris dans les cartes existantes.
 - **Sources secondaires** : elles ne sont plus jamais jointes aux événements (agrégateurs et blogs restent de la détection).
 
+### Cohérence et finition (13 novembre, fin de journée)
+
+- **Une seule base factuelle :**
+  - l'accueil, le bandeau, l'histoire (titres d'épisodes), l'atelier et le professeur lisent la page composée (`events.page`) avant la carte brute ;
+  - `catalog.REGLES` donne au rédacteur et au narrateur le droit applicable (seuils de contrôle, retrait obligatoire à 90 % avec ses conditions, part non détenue ≠ flottant).
+- **Fnac Darty :** 69,3 % vérifié ; seuil de 90 % présenté avec ses conditions légales ; les 30,7 % non détenus ne sont pas assimilés au flottant.
+- **Interface :**
+  - le fil occupe la colonne gauche sous la une ;
+  - libellés courts (Haiku) pour les chiffres clés, et libellés autorisés à passer à la ligne ;
+  - sources dédoublonnées ;
+  - plus d'indicateur inutile au repos (écart au milieu, choc nul) ;
+  - axes des graphiques sans date coupée ;
+  - chiffres de l'atelier mis à l'échelle (825 M d'actions, 212,7 Md$) ;
+  - sur mobile : métadonnées du fil qui passent à la ligne, étiquettes des parties masquées, plus de barre de défilement sous le visuel.
+- **Boussole du produit :** en tête de PRINCIPES.md.
+
 ### Points ouverts
 
 - **Golfe :** pas de source officielle accessible. Choix à faire par Ali : accès licencié (Argaam, LSEG) ou communiqués diffusés par les fils.

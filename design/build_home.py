@@ -86,7 +86,8 @@ def build():
         "termname": frag(sec0, r'<span style="font-weight:600;font-size:13.5px">'),
         "termdef": frag(sec0, r'<div style="font-size:14px;line-height:1.55;color:#2A2C31;margin-top:4px">'),
         "readrow": frag(sec0, r'<div style="display:grid;grid-template-columns:repeat\(3[^"]*">'),
-        "readlab": frag(sec0, r'<div style="font-size:12px;color:#8C8077;white-space:nowrap">'),
+        # libellé : deux lignes permises plutôt qu'une coupure (les chiffres du Desk ont des libellés plus longs que ceux de la maquette)
+        "readlab": frag(sec0, r'<div style="font-size:12px;color:#8C8077;white-space:nowrap">').replace("white-space:nowrap", "white-space:normal;line-height:1.3"),
         "readval": frag(sec0, r"<div style=\"font:400 clamp\(18px, 1.7vw, 24px\)/1.2 'Newsreader', serif;white-space:nowrap;font-variant-numeric:tabular-nums;color:#D9561C\">"),
         "pill": frag(sec0, r'<button sc-camel-on-click="\{\{ reveal \}\}" style="[^"]*">').replace("{{ reveal }}", "{{ x.go }}")
                 .replace("{{ revealLine }}", "{{ x.line }}").replace("{{ revealBg }}", "{{ x.bg }}").replace("{{ revealSh }}", "none").replace("{{ revealFg }}", "{{ x.fg }}"),
@@ -328,6 +329,18 @@ def build():
          + white_sec.replace("padding:20px 24px 8px", "padding:20px 24px 8px;margin-bottom:20px")
          + '<div style="display:flex;justify-content:space-between;align-items:baseline">' + sec_title + "Histoires suivies</span></div>"
          + wire_tpl.replace('list="{{ wire }}"', 'list="{{ homeThreads }}"') + "</section></sc-if>\n          " + t[fil_sec:])
+    # accueil : le fil passe dans la colonne principale, sous la une (sinon la colonne gauche reste vide sous l'article à la une,
+    # les panneaux d'apprentissage d'origine étant masqués) ; la colonne de droite garde les histoires suivies
+    side = t.index('<div style="flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:20px">')
+    lead_start = t.rindex("<section", 0, side)
+    lead_html = t[lead_start:side].rstrip()
+    fil_label = t.index('<span style="font-size:13.5px;font-weight:500">Le fil</span>', side)
+    fil_start = t.rindex("<section", side, fil_label)
+    fil_end = t.index("</section>", fil_label) + len("</section>")
+    fil_html = t[fil_start:fil_end]
+    lead_html = lead_html.replace('<section style="flex:2 1 660px;min-width:0;', '<section style="', 1)
+    t = (t[:lead_start] + '<div style="flex:2 1 660px;min-width:0;display:flex;flex-direction:column;gap:20px">\n          ' + lead_html
+         + "\n          " + fil_html + "\n        </div>\n\n        " + t[side:fil_start] + t[fil_end:])
 
     # ------------------------------------------------------------ script : pont de données (état du composant)
     t = sub(t, "class Component extends DCLogic {", (ROOT / "dc_bridge.js").read_text(encoding="utf-8") + "\nclass Component extends DCLogic {\n"
@@ -374,6 +387,13 @@ def build():
     ask_end = t.index("    this.setState(s => ({ messages: [...s.messages, { role: \"prof\"", ask_start)
     t = t[:ask_start] + "    const answer = await this.deskAsk(q, convo);\n" + t[ask_end:]
 
+    # ligne de métadonnées du fil : l'attribution peut être longue, elle passe à la ligne au lieu de déborder sur mobile
+    t = sub(t, '<span style="white-space:nowrap">{{ c.theme }}, {{ c.date }}</span><span style="flex:none;white-space:nowrap">{{ c.status }}</span>',
+            '<span style="min-width:0">{{ c.theme }}, {{ c.date }}</span><span style="min-width:0;max-width:100%">{{ c.status }}</span>', 6)
+    # sur un téléphone, l'étiquette de chaque partie (« ce qui manque », « notion ») écrase le titre : on la masque sous 520 px
+    t = sub(t, '<span style="font-size:12px;white-space:nowrap;color:{{ p.stFg }}">{{ p.status }}</span>',
+            '<span class="dc-plab" style="font-size:12px;white-space:nowrap;color:{{ p.stFg }}">{{ p.status }}</span>', 4)
+    t = sub(t, "<style>\nbody{margin:0;", "<style>\n@media (max-width:520px){.dc-plab{display:none}}\nbody{margin:0;")
     (OUT / "index.html").write_text(t, encoding="utf-8")
     print(f"écrit {OUT / 'index.html'} ({len(t)} caractères)")
 

@@ -1,7 +1,8 @@
 // Atelier : le travail approfondi sur un événement, sur une seule page. Les données du Desk à explorer (Explorer), les chiffres
 // vérifiés et calculés avec leur source, les sources lisibles, l'enquête si elle existe, et le professeur qui connaît le contexte.
 // Il confronte le raisonnement d'Ali quand Ali le demande ; il n'impose ni question ni parcours.
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
+import { figTxt } from '../live/mechanisms'
 import { get, send } from '../api'
 import { Explorer } from './Explorer'
 
@@ -19,6 +20,7 @@ export function Atelier({ id }: { id: string }) {
   }, [id])
   if (!e) return <main className="at"><p className="dx-note">Chargement…</p></main>
   const day = (e.source_published_at || '').slice(0, 10)
+  const dayFr = day ? new Date(day).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
   const series = e.card?.donnees?.series || []
   const ask = async () => {
     if (!q.trim()) return
@@ -33,10 +35,10 @@ export function Atelier({ id }: { id: string }) {
   return (
     <main className="at">
       <header className="at-head">
-        <span className="at-tag">Atelier</span><span className="dx-note">{e.card?.attribution || e.publisher}, {day}</span>
-        <h1>{e.card?.headline || e.title}</h1>
-        <p>{e.card?.dek}</p>
-        <p className="dx-note"><a href={`/dc/#/e/${id}`}>← Retour à la lecture</a>{e.histoire ? <> · <a href={`/dc/#/h/${e.histoire.thread.id}`}>Son histoire : {e.histoire.thread.title}</a></> : null}</p>
+        <span className="at-tag">Atelier</span><span className="dx-note">{e.card?.attribution || e.publisher}{dayFr ? `, ${dayFr}` : ''}</span>
+        <h1>{e.title || e.card?.headline}</h1>
+        <p>{e.dek || e.card?.dek}</p>
+        <p className="dx-note"><a href={`/#/e/${id}`}>← Retour à la lecture</a>{e.histoire ? <> · <a href={`/#/h/${e.histoire.thread.id}`}>Son histoire : {e.histoire.thread.title}</a></> : null}</p>
       </header>
       <div className="at-grid">
         <div>
@@ -50,7 +52,7 @@ export function Atelier({ id }: { id: string }) {
         </div>
         <div>
           <section className="at-card"><h2>Les chiffres et leur nature</h2>
-            <div className="at-fig">{figs.map(f => <><b key={f.id}>{String(f.value).replace('.', ',')} {f.unit}</b><span>{f.label}<small>{f.calc ? `calcul du Desk : ${f.calc.formula}` : f.nature === 'rapporte' ? `rapporté par ${f.source_publisher}` : `vérifié : ${f.source_publisher || 'source primaire'}`}</small></span></>)}</div>
+            <div className="at-fig">{figs.map(f => <Fragment key={f.id}><b>{figTxt(f)}</b><span>{f.label}<small>{f.calc ? `calcul du Desk : ${String(f.calc.formula).replace(/ autre\b/g, '')}` : f.nature === 'rapporte' ? `rapporté par ${f.source_publisher}` : `vérifié : ${f.source_publisher || 'source primaire'}`}</small></span></Fragment>)}</div>
             {!figs.length && <p className="dx-note">Aucun chiffre vérifié.</p>}
           </section>
           <section className="at-card at-src"><h2>Sources</h2><ul>{(e.sources || []).map((s: any) => <li key={s.url}>{s.url?.startsWith('desk:') ? s.publisher : <a href={s.role === 'primaire' ? `/#/e/${id}/source` : s.url} target="_blank" rel="noreferrer">{s.publisher}</a>}

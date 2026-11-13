@@ -20,6 +20,8 @@ export const figTxt = (f: Fig, d?: number) => {
     const v = fr(f.value / k, Math.abs(f.value / k) >= 100 ? 0 : 2)
     return f.unit === 'actions' ? `${v} ${sfx} d'actions` : `${v} ${sfx}${f.unit ? ` ${f.unit}` : ''}`
   }
+  const mm = /^M(.+)$/.exec(f.unit || '')   // 212 684 M$ se lit 212,7 Md$
+  if (mm && ['$', '€', '£', '¥'].includes(mm[1]) && Math.abs(f.value) >= 10000) return `${fr(f.value / 1000, Math.abs(f.value) >= 100000 ? 1 : 2)} Md${mm[1]}`
   return `${fr(f.value, d ?? (f.raw ? rawDecimals(f.raw) : Math.abs(f.value) >= 100 ? 0 : 2))}${unitTxt(f.unit === 'autre' ? '' : f.unit)}`
 }
 
@@ -107,8 +109,11 @@ function BondSensitivity({ figs, p, onState }: { figs: Fig[]; p: any; onState: (
   void pts
   return (
     <div className="lv-mech">
-      <div className="lv-big"><span>Prix théorique pour un choc de {sg(bp, 0)} pb</span><b className={d < 0 ? 'loss' : d > 0 ? 'gain' : ''}>{sg(d, 1)} %</b>
-        <small>duration modifiée {fr(a.dmod, 2)} : la pente seule annonce {sg(-a.dmod * bp / 100, 1)} %</small></div>
+      {bp === 0
+        ? <div className="lv-big"><span>Sensibilité : un choc de +100 pb ferait varier le prix de</span><b className="loss">{sg((price(b, y0 + 1) / p0 - 1) * 100, 1)} %</b>
+            <small>duration modifiée {fr(a.dmod, 2)} ; déplace le curseur pour tester un autre choc</small></div>
+        : <div className="lv-big"><span>Prix théorique pour un choc de {sg(bp, 0)} pb</span><b className={d < 0 ? 'loss' : d > 0 ? 'gain' : ''}>{sg(d, 1)} %</b>
+            <small>duration modifiée {fr(a.dmod, 2)} : la pente seule annonce {sg(-a.dmod * bp / 100, 1)} %</small></div>}
       <div ref={ref}>{W > 0 && <svg width={W} height={H}>
         {[-300, -200, -100, 0, 100, 200, 300].map(s => <g key={s}><line x1={X(s)} x2={X(s)} y1={m.t} y2={m.t + ph} className={s ? 'grid' : 'zero'} /><text x={X(s)} y={H - 8} className="tick" textAnchor="middle">{s ? sg(s, 0) : '0'}</text></g>)}
         {[Math.ceil(lo / 10) * 10, 0, Math.floor(hi / 10) * 10].map(v => <g key={v}><line x1={m.l} x2={m.l + pw} y1={Y(v)} y2={Y(v)} className={v ? 'grid' : 'zero'} /><text x={m.l - 6} y={Y(v) + 4} textAnchor="end" className="tick">{sg(v, 0)} %</text></g>)}
@@ -118,7 +123,7 @@ function BondSensitivity({ figs, p, onState }: { figs: Fig[]; p: any; onState: (
         <circle cx={X(bp)} cy={Y(d)} r={6} className="pt s0" />
       </svg>}</div>
       <Slider label="Choc de taux" value={bp} min={-300} max={300} step={5} onChange={setBp} fmt={v => `${sg(v, 0)} pb`} />
-      <p className="lv-note">Coupon {figTxt(figs[p.coupon_fig])}, rendement de départ {figTxt(figs[p.yield_fig])}, échéance {maturity}. Prix recalculé sur l'échéancier semestriel 30/360 ; règlement supposé aujourd'hui ; options de remboursement ignorées. Pointillés : la pente seule.</p>
+      <p className="lv-note">Coupon {figTxt(figs[p.coupon_fig])}, rendement de départ {figTxt(figs[p.yield_fig])}, échéance {/^\d{4}-\d{2}-\d{2}$/.test(String(maturity)) ? new Date(String(maturity)).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : maturity}. Prix recalculé sur l'échéancier semestriel 30/360 ; règlement supposé aujourd'hui ; options de remboursement ignorées. Pointillés : la pente seule.</p>
     </div>
   )
 }
@@ -245,26 +250,26 @@ function Scenario({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any)
 const SEUILS = [
   { v: 50, nom: 'Majorité', effet: "décide seul en assemblée générale ordinaire (comptes, dividende, administrateurs)" },
   { v: 100 * 2 / 3, nom: 'Deux tiers', effet: "décide seul en assemblée extraordinaire (statuts, augmentations de capital, fusions)" },
-  { v: 90, nom: '90 %', effet: "retrait obligatoire possible : les minoritaires ne détiennent plus que 10 % au plus du capital et des droits de vote (C. mon. fin., art. L. 433-4 ; RG AMF, art. 237-1)" },
+  { v: 90, nom: '90 %', effet: "retrait obligatoire possible : à l'issue de l'offre, si les minoritaires ne détiennent pas plus de 10 % du capital et des droits de vote, l'initiateur peut le demander dans les trois mois suivant la clôture, à un prix au moins égal à celui de l'offre (C. mon. fin., art. L. 433-4 ; RG AMF, art. 237-1)" },
 ]
 function Controle({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any) => void }) {
   const d0 = figs[p.detention_fig].value
   const [t, setT] = useState(0)                         // part des titres restants apportés
-  const stake = d0 + ((100 - d0) * t) / 100, flot = 100 - stake
+  const stake = d0 + ((100 - d0) * t) / 100, rest = 100 - stake   // part non détenue par l'acquéreur (ce n'est pas le flottant)
   const need90 = d0 < 90 ? ((90 - d0) / (100 - d0)) * 100 : 0
-  useEffect(() => onState({ part_des_titres_restants_apportes_pct: t, participation_resultante_pct: +stake.toFixed(2) }), [t])
+  useEffect(() => onState({ part_des_titres_non_detenus_apportes_pct: t, participation_resultante_pct: +stake.toFixed(2), part_non_detenue_pct: +rest.toFixed(2) }), [t])
   const crossed = SEUILS.filter(x => stake >= x.v - 1e-9)
   return (
     <div className="lv-mech">
       <div className="lv-big"><span>Participation de l'acquéreur</span><b>{fr(stake, 1)} %</b>
-        <small>{t ? `si ${fr(t, 0)} % des titres restants sont apportés ; flottant résiduel ${fr(flot, 1)} %` : `aujourd'hui (${figTxt(figs[p.detention_fig])}) ; flottant ${fr(flot, 1)} %`}</small></div>
+        <small>{t ? `si ${fr(t, 0)} % des titres non détenus sont apportés ; resteraient ${fr(rest, 1)} % hors de ses mains` : `aujourd'hui ; ${fr(rest, 1)} % du capital ne lui appartient pas`}</small></div>
       <div className="mk-ctrl">
         <div className="mk-ctrl-bar"><i className="now" style={{ width: `${d0}%` }} /><i className="add" style={{ left: `${d0}%`, width: `${stake - d0}%` }} />
           {SEUILS.map(x => <span key={x.nom} className={`mk-tick${stake >= x.v - 1e-9 ? ' on' : ''}`} style={{ left: `${x.v}%` }}><em>{x.nom}</em></span>)}</div>
       </div>
-      <Slider label="Part des titres restants apportés à l'offre" value={t} min={0} max={100} step={1} onChange={setT} fmt={v => `${fr(v, 0)} %`} />
+      <Slider label="Part des titres non détenus qui serait apportée à l'offre" value={t} min={0} max={100} step={1} onChange={setT} fmt={v => `${fr(v, 0)} %`} />
       <ul className="mk-list">{SEUILS.map(x => <li key={x.nom} className={stake >= x.v - 1e-9 ? 'on' : ''}><b>{x.nom}</b> {x.effet}{stake >= x.v - 1e-9 ? ' : franchi.' : '.'}</li>)}</ul>
-      {d0 < 90 && <p className="lv-note">Pour atteindre 90 %, il faudrait que {fr(need90, 0)} % des titres encore en circulation soient apportés (calcul : (90 − {fr(d0, 1)}) ÷ (100 − {fr(d0, 1)})). Hypothèse : mêmes proportions en capital et en droits de vote ; titres donnant accès au capital non pris en compte.</p>}
+      {d0 < 90 && <p className="lv-note">Pour atteindre 90 %, il faudrait que {fr(need90, 0)} % des titres qu'il ne détient pas encore soient apportés (calcul : (90 − {fr(d0, 1)}) ÷ (100 − {fr(d0, 1)})). Ces titres ne sont pas tous du flottant : d'autres actionnaires de référence, l'autodétention ou les dirigeants peuvent en détenir une partie. Hypothèses : mêmes proportions en capital et en droits de vote ; titres donnant accès au capital (convertibles) non pris en compte.</p>}
       {crossed.length === 0 && null}
     </div>
   )
@@ -294,7 +299,7 @@ function Ipo({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any) => v
       <div className="mk-grid">
         {O != null && <div><span>Valeur des actions offertes</span><b>{big(O * px)} {cur}</b><small>{fr(O / 1e6, 0)} M actions × prix</small></div>}
         {Rv != null && <div><span>Capitalisation ÷ {R!.label.toLowerCase()}</span><b>{fr(cap / Rv, 1)} x</b><small>multiple de capitalisation, pas de valeur d'entreprise (trésorerie et dette non retranchées)</small></div>}
-        <div><span>Écart au milieu de la fourchette</span><b>{sg(((px / mid) - 1) * 100, 1)} %</b><small>{big(cap - S * mid)} {cur} de capitalisation</small></div>
+        {Math.abs(px - mid) > 1e-9 && <div><span>Écart au milieu de la fourchette</span><b>{sg(((px / mid) - 1) * 100, 1)} %</b><small>{big(cap - S * mid)} {cur} de capitalisation</small></div>}
       </div>
     </div>
   )

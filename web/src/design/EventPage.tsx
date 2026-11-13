@@ -133,11 +133,11 @@ export function EventPage({ id }: { id: string }) {
         {page.statut !== 'confirmé' && page.statut_detail && <p className="ep-statusline">{page.statut_detail}</p>}
       </header>
       {page.visuel && <section className={`ep-hero${keyFigs.length && page.visuel.type !== 'chiffres' ? '' : ' solo'}`}>
-        <figure className="ep-fig main"><VisualView v={page.visuel} page={page} eventDay={eventDay} onState={onState('visuel_central')} />
+        <figure className="ep-fig ep-fig-hero"><VisualView v={page.visuel} page={page} eventDay={eventDay} onState={onState('visuel_central')} />
           {page.visuel.legende && <figcaption>{page.visuel.legende}</figcaption>}
           {page.visuel.a_explorer && <p className="ep-try">{page.visuel.a_explorer}</p>}</figure>
         {keyFigs.length > 0 && page.visuel.type !== 'chiffres' && <aside className="ep-keys" aria-label="Chiffres clés">{keyFigs.map(f => <div key={f.id} title={natureOf(f)}>
-          <b>{figTxt(f as Fig)}</b><span>{f.label}</span><small>{f.calc ? 'calcul du Desk' : f.nature === 'rapporte' ? `rapporté par ${f.source_publisher}` : f.source_publisher ? `vérifié, ${f.source_publisher}` : 'vérifié'}</small></div>)}</aside>}
+          <b>{figTxt(f as Fig)}</b><span>{(f as any).court || f.label}</span><small>{f.calc ? 'calcul du Desk' : f.nature === 'rapporte' ? `rapporté par ${f.source_publisher}` : f.source_publisher ? `vérifié, ${f.source_publisher}` : 'vérifié'}</small></div>)}</aside>}
       </section>}
       <div className={`ep-body${simple ? ' simple' : ''}`}>
         <div className="ep-main">{page.blocs.map((b, i) => <BlockView key={i} b={b} page={page} eventDay={eventDay} onState={(k, s) => onState(k)(s)} />)}</div>

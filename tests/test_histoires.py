@@ -14,7 +14,7 @@ def mem(monkeypatch):
     c.executescript(db.SCHEMA)
     c.executescript(kb.SCHEMA)
     c.executescript(histoires.SCHEMA)
-    for col in ("statut", "story", "domain", "zone", "links", "quality", "angle"):
+    for col in ("statut", "story", "domain", "zone", "links", "quality", "angle", "page"):
         c.execute(f"ALTER TABLE events ADD COLUMN {col} TEXT")
     monkeypatch.setattr(db, "_conn", c)
     return c

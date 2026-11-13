@@ -23,6 +23,23 @@ CATALOG = {
 }
 TYPES = list(CATALOG)
 
+# Règles de droit sur lesquelles reposent certains mécanismes : données au rédacteur et au professeur quand elles s'appliquent,
+# pour que pages, histoires et réponses présentent les mêmes seuils, avec leurs conditions exactes.
+REGLES = {
+    "controle": (
+        "Droit français des offres publiques et des sociétés (règles, non des faits de l'événement) :\n"
+        "- Majorité simple des voix exprimées en assemblée générale ordinaire (comptes, dividende, nomination des administrateurs).\n"
+        "- Majorité des deux tiers des voix exprimées en assemblée générale extraordinaire (modification des statuts, augmentation de "
+        "capital, fusion) (C. com., art. L. 225-96).\n"
+        "- Retrait obligatoire (C. mon. fin., art. L. 433-4 ; RG AMF, art. 237-1 et s.) : à l'issue d'une offre publique, l'initiateur peut le "
+        "demander si les actionnaires minoritaires ne représentent pas plus de 10 % du capital ET des droits de vote, dans les trois mois "
+        "suivant la clôture de l'offre ; l'indemnisation est au moins égale au prix de l'offre, avec un rapport d'expert indépendant. Le "
+        "seuil est donc de 90 % du capital et des droits de vote détenus par l'initiateur (seul ou de concert).\n"
+        "- La part non détenue par l'initiateur n'est pas le flottant : elle comprend aussi d'éventuels autres actionnaires de référence, "
+        "l'autodétention et les titres des dirigeants ; le flottant, au sens des indices, les exclut. Sans donnée sur ces blocs, ne pas "
+        "chiffrer le flottant."),
+}
+
 PARAMS_SCHEMA = {
     "type": "object",
     "properties": {

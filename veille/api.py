@@ -62,15 +62,20 @@ def events(days: int = 7):
 
 @router.get("/tape")
 def tape(n: int = 12):
-    """Bandeau de l'accueil : un chiffre vérifié par événement récent (citation exacte retrouvée dans la source, jamais un chiffre calculé)."""
+    """Bandeau de l'accueil : un chiffre clé vérifié par événement récent (celui que la page met en avant, avec son libellé court)."""
     out = []
     for e in events(days=7)["events"][: n * 2]:
-        full = db.loads(db.q("SELECT figures, company, title FROM events WHERE id=?", (e["id"],))[0], "figures")
-        f = next((f for f in (full["figures"] or []) if not f.get("calc") and f.get("quote")), None)
+        full = db.loads(db.q("SELECT figures, company, title, page FROM events WHERE id=?", (e["id"],))[0], "figures", "page")
+        pg = full.get("page") if isinstance(full.get("page"), dict) else None
+        f = None
+        if pg:
+            f = next((pg["figures"][i] for i in pg.get("chiffres_cles", []) if i < len(pg["figures"]) and not pg["figures"][i].get("calc")), None)
+        f = f or next((f for f in (full["figures"] or []) if not f.get("calc") and f.get("quote")), None)
         if not f:
             continue
-        who = (full.get("company") or "").split(",")[0].title()[:24] or (e["title"][:26].rsplit(" ", 1)[0] + "…")
-        out.append({"event_id": e["id"], "k": f"{who} · {f['label']}"[:60], "value": f["value"], "unit": f["unit"], "raw": f.get("raw", "")})
+        titre = (pg or {}).get("titre") or e["title"]
+        who = titre.split(" : ")[0] if " : " in titre[:40] else (full.get("company") or "").split(",")[0].title() or titre.split(" ")[0]
+        out.append({"event_id": e["id"], "k": f"{who[:28]} · {f.get('court') or f['label']}", "value": f["value"], "unit": f["unit"], "raw": f.get("raw", "")})
         if len(out) >= n:
             break
     return out

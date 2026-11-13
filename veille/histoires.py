@@ -207,7 +207,7 @@ def thread(tid: str) -> dict | None:
         return None
     t = db.loads(t[0], "entities", "hypotheses", "questions", "consequences", "page")
     t["entries"] = [db.loads(e, "hypotheses", "questions", "consequences") for e in db.q(
-        "SELECT e.*, ev.title AS event_title, ev.statut AS event_statut, ev.status AS event_status FROM thread_entries e "
+        "SELECT e.*, COALESCE(json_extract(ev.page, '$.titre'), ev.title) AS event_title, ev.statut AS event_statut, ev.status AS event_status FROM thread_entries e "
         "LEFT JOIN events ev ON ev.id=e.event_id WHERE e.thread_id=? ORDER BY e.at", (tid,))]
     t["links"] = [{"thread_id": l["b"] if l["a"] == tid else l["a"], "title": (db.q("SELECT title FROM threads WHERE id=?", (l["b"] if l["a"] == tid else l["a"],)) or [{}])[0].get("title"),
                    "pourquoi": l["pourquoi"], "mecanisme": l["mecanisme"], "at": l["at"]}
@@ -224,7 +224,7 @@ def threads(limit=20) -> list[dict]:
         pg = json.loads(r.pop("page") or "null")
         if pg:   # le récit rédigé fait foi pour l'accueil : où en est la situation, pas l'état interne de la mémoire
             r["title"], r["comprehension"] = pg.get("titre") or r["title"], pg.get("ou_en_est") or r["comprehension"]
-        last = db.q("SELECT e.change, e.tournant, e.event_id, ev.title FROM thread_entries e LEFT JOIN events ev ON ev.id=e.event_id "
+        last = db.q("SELECT e.change, e.tournant, e.event_id, COALESCE(json_extract(ev.page, '$.titre'), ev.title) AS title FROM thread_entries e LEFT JOIN events ev ON ev.id=e.event_id "
                     "WHERE e.thread_id=? AND e.kind != 'revision' ORDER BY e.at DESC LIMIT 1", (r["id"],))   # un épisode, jamais une révision interne
         r["n"] = db.q("SELECT COUNT(*) n FROM thread_entries WHERE thread_id=? AND kind != 'revision'", (r["id"],))[0]["n"]
         r["last"] = last[0] if last else None
@@ -344,7 +344,9 @@ tel que sa page le présente). Rédige :
   connus à cette date, sans reprendre une lecture que la compréhension actuelle ne soutient plus ;
 - « hypotheses » : reformulées clairement, avec leur statut (ouverte, confirmée, affaiblie, invalidée) et, si elle a bougé, pourquoi ;
 - « a_suivre » : deux à quatre éléments concrets à surveiller (une publication, une décision, une donnée).
-Jamais d'allusion aux corrections ou révisions du Desk, ni à la façon dont une source a été lue (titre, chapeau, extrait, flux) :
+Ne mentionne jamais « la page », « la carte », « le Desk » ni « l'événement » comme source : cite la source réelle (le communiqué,
+le dépôt, le journal). Les pages des épisodes (titre, chapeau) font foi sur les faits : là où la compréhension actuelle dit moins qu'elles, suis les pages.
+« regles_applicables » : règles de droit exactes, à ne jamais présenter comme inconnues. Jamais d'allusion aux corrections ou révisions du Desk, ni à la façon dont une source a été lue (titre, chapeau, extrait, flux) :
 dis seulement qui affirme quoi. Aucun chiffre absent des éléments fournis. Français, phrases courtes.
 """ + LIMITES
 
@@ -366,7 +368,10 @@ def narrate(tid: str) -> dict:
     schema = o({"titre": s_, "ou_en_est": s_, "episodes": a_(o({"event_id": s_, "ce_qui_change": s_}, ["event_id", "ce_qui_change"])),
                 "hypotheses": a_(o({"texte": s_, "statut": {"type": "string", "enum": STATUTS}, "pourquoi": s_}, ["texte", "statut", "pourquoi"])),
                 "a_suivre": a_(s_)}, ["titre", "ou_en_est", "episodes", "hypotheses", "a_suivre"])
-    user = json.dumps({"comprehension_actuelle": t["comprehension"], "hypotheses": t["hypotheses"], "questions": t["questions"], "episodes": eps}, ensure_ascii=False)
+    from veille.catalog import REGLES
+    regles = [REGLES["controle"]] if any((json.loads(db.q("SELECT page FROM events WHERE id=?", (e["event_id"],))[0]["page"] or "{}").get("visuel") or {}).get("mechanism", {}).get("type") == "controle" for e in eps) else []
+    user = json.dumps({"comprehension_actuelle": t["comprehension"], "hypotheses": t["hypotheses"], "questions": t["questions"], "episodes": eps,
+                       "regles_applicables": regles}, ensure_ascii=False)
     r = call(ANALYSIS_MODEL, NARRATE_SYSTEM, user, max_tokens=8000, purpose="veille-analyse", ref=tid + ":recit", schema=schema, effort="medium")
     d = r["data"]
     known = {e["event_id"] for e in eps}

@@ -24,7 +24,8 @@ EVENT_RULES = """
 Cette conversation porte sur un événement financier détecté par la veille, publié récemment (nous sommes le {today}).
 - Commence par l'outil read_event : ses chiffres sont vérifiés (citation exacte retrouvée dans la source). Cite-les par leur id entre crochets.
 - Si le Desk a mené une enquête (« enquete_du_desk »), appuie-toi d'abord sur elle : faits, calculs et hypothèses y sont distingués ; garde ces distinctions.
-- « page_lue_par_ali » est la page qu'il a sous les yeux ; « objets_ouverts.ce_que_le_lecteur_manipule » dit ce qu'il regarde ou manipule
+- « page_lue_par_ali » est la page qu'il a sous les yeux ; elle fait foi sur les faits (plus récente et vérifiée que la carte de
+  l'analyste) : en cas d'écart, suis la page et ne reprends pas la formulation dépassée de la carte ; « objets_ouverts.ce_que_le_lecteur_manipule » dit ce qu'il regarde ou manipule
   (période d'un graphique, mesure entre deux dates, position d'un curseur). Pars de là : réponds sur ce qu'il voit, avec les chiffres
   de la page. S'il soumet un raisonnement, confronte-le aux données et aux sources, sans complaisance ni leçon.
 - Si l'événement appartient à une histoire suivie (« histoire_suivie »), situe-le dans cette histoire quand c'est utile : ce que l'on savait,

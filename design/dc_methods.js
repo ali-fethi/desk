@@ -142,7 +142,7 @@
       leadIsOracle: !Le, leadNotOracle: !!Le,
       // la une reprend la page composée par le rédacteur en chef : ses chiffres clés et ses blocs, jamais la carte brute de l'analyste
       leadFigs: (L && L.page ? (L.page.chiffres_cles || []).map(i => L.page.figures[i]).filter(Boolean) : figs).slice(0, 3)
-        .map(f => ({ label: deskShort(f.label), value: deskFig(f), title: f.label, color: f.value < 0 ? "#C2361D" : "#D9561C" })),
+        .map(f => ({ label: f.court || deskShort(f.label, 40), value: deskFig(f), title: f.label, color: f.value < 0 ? "#C2361D" : "#D9561C" })),
       leadParts: L && L.page ? L.page.blocs.slice(0, 4).map((b, i) => deskRow(i, b.titre, { lecture: "lecture", concept: "notion", acteurs: "acteurs", inconnues: "ce qui manque", visuel: "à manipuler", texte: "analyse" }[b.type] || "",
           () => { location.href = "/#/e/" + L.id; }, false))
         : L ? L.card.points.map((p, i) => deskRow(i, p.text, p.title, () => { location.href = "/#/e/" + L.id; }, false)) : this.renderPartsOracle(),

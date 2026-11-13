@@ -112,7 +112,7 @@ export function Explorer({ series: initial, eventDate, onHeight, compact = false
         </div>
       </div>
       {err && <p className="dx-note">Séries indisponibles : {err}</p>}
-      {!err && !shown.length && <p className="dx-note">Chargement des données du Desk…</p>}
+      {!err && ids.length > 0 && !shown.length && <p className="dx-note">Chargement des données du Desk…</p>}
       {W > 0 && groups.map(([unit, ss]) => {
         const pts = ss.flatMap(s => s.observations.filter(o => o[0] >= start && o[0] <= end))
         if (!pts.length) return null
@@ -127,7 +127,7 @@ export function Explorer({ series: initial, eventDate, onHeight, compact = false
             <svg width={W} height={H} onMouseMove={e => setHx(e.clientX - e.currentTarget.getBoundingClientRect().left)} onMouseLeave={() => setHx(null)} onClick={onClick}
               role="img" aria-label={`Séries en ${unit} du ${day(start)} au ${day(end)}`}>
               {ticks.map(v => <g key={v}><line x1={m.l} x2={m.l + pw} y1={Y(v)} y2={Y(v)} className="dx-grid" /><text x={m.l - 6} y={Y(v) + 4} textAnchor="end" className="dx-tick">{fr(v, dec)}{unit === '%' ? ' %' : ''}</text></g>)}
-              {xt.map(d => <text key={d} x={X(d)} y={H - 6} textAnchor="middle" className="dx-tick">{day(d)}</text>)}
+              {xt.map((d, i) => <text key={d} x={X(d)} y={H - 6} textAnchor={i === 0 && X(d) < m.l + 30 ? 'start' : i === xt.length - 1 && X(d) > m.l + pw - 30 ? 'end' : 'middle'} className="dx-tick">{day(d)}</text>)}
               {ev >= start && ev <= end && <g><rect x={X(ev)} y={m.t} width={Math.max(0, m.l + pw - X(ev))} height={ph} className="dx-after" />
                 <line x1={X(ev)} x2={X(ev)} y1={m.t} y2={m.t + ph} className="dx-event" /><text x={X(ev) > m.l + pw * 0.75 ? X(ev) - 5 : X(ev) + 5} y={m.t - 4} textAnchor={X(ev) > m.l + pw * 0.75 ? 'end' : 'start'} className="dx-evlab">l'événement, {day(ev)}</text></g>}
               {annIn.map((a, i) => <g key={a.date + i}>
@@ -149,7 +149,7 @@ export function Explorer({ series: initial, eventDate, onHeight, compact = false
         {all.map(s => { const a = nearest(s, marks[0]), b = nearest(s, marks[1]); if (!a || !b) return null; const d = delta(a[1], b[1], s.unit)
           return <div key={s.id} className="dx-mrow"><span>{s.label}</span><b>{d.txt}</b><small>{fr(a[1])} le {day(a[0])} → {fr(b[1])} le {day(b[0])} ; calcul : {d.formula}</small></div> })}
       </div>}
-      <p className="dx-note">{marks.length === 1 ? 'Clique un second point pour mesurer la variation.' : 'Deux clics sur la courbe mesurent une variation ; le calcul s’affiche.'} Données du Desk : {[...new Set(shown.map(s => s.source))].join(', ')}. À droite du repère : publié après l'événement.</p>
+      {shown.length > 0 && <p className="dx-note">{marks.length === 1 ? 'Clique un second point pour mesurer la variation.' : 'Deux clics sur la courbe mesurent une variation ; le calcul s’affiche.'} Données du Desk : {[...new Set(shown.map(s => s.source))].join(', ')}. À droite du repère : publié après l'événement.</p>}
     </div>
   )
 }
