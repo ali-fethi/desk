@@ -36,7 +36,8 @@ LOOKBACK_HOURS = 72                 # fenêtre de collecte au premier passage
 GENERIC_UA = "Desk/0.1 (veille financiere personnelle)"
 WATCHLIST_SIZE = 400                # sociétés suivies sur EDGAR : les 400 premières du fichier SEC company_tickers (ordre ≈ capitalisation)
 # (id, éditeur, url, nature, zone). Nature : official = institution (source primaire) ; wire = communiqué de l'entreprise elle-même
-# (source primaire) ; press = presse, détection seulement (jamais publiée sans remontée à une source primaire).
+# (source primaire) ; press = presse : découverte ; publiée seulement après vérification (source primaire retrouvée, ou information
+# rapportée par un titre de référence, attribuée) ; le niveau de chaque lien (officiel, référence, secondaire) est donné par veille.web.tier_of.
 RSS = [
     ("fed-monetary", "Réserve fédérale", "https://www.federalreserve.gov/feeds/press_monetary.xml", "official", "États-Unis"),
     ("fed-all", "Réserve fédérale", "https://www.federalreserve.gov/feeds/press_all.xml", "official", "États-Unis"),
@@ -55,7 +56,36 @@ RSS = [
     ("prn-tech", "PR Newswire", "https://www.prnewswire.com/rss/technology-latest-news/technology-latest-news-list.rss", "wire", "Monde"),
     ("bw", "Business Wire", "https://feed.businesswire.com/rss/home/?rss=G1QFDERJXkJeEFtRWA==", "wire", "Monde"),
     ("thenational", "The National", "https://www.thenationalnews.com/arc/outboundfeeds/rss/category/business/?outputType=xml", "press", "Golfe"),
+    # ---- presse financière de référence : découverte de l'actualité qui compte (titres et chapeaux ; murs payants respectés)
+    ("ft", "Financial Times", "https://www.ft.com/rss/home/international", "press", "Monde"),
+    ("ft-companies", "Financial Times", "https://www.ft.com/companies?format=rss", "press", "Monde"),
+    ("wsj-markets", "Wall Street Journal", "https://feeds.a.dj.com/rss/RSSMarketsMain.xml", "press", "États-Unis"),
+    ("wsj-business", "Wall Street Journal", "https://feeds.a.dj.com/rss/WSJcomUSBusiness.xml", "press", "États-Unis"),
+    ("bloomberg-markets", "Bloomberg", "https://feeds.bloomberg.com/markets/news.rss", "press", "Monde"),
+    ("bloomberg-tech", "Bloomberg", "https://feeds.bloomberg.com/technology/news.rss", "press", "Monde"),
+    ("bloomberg-economics", "Bloomberg", "https://feeds.bloomberg.com/economics/news.rss", "press", "Monde"),
+    ("bloomberg-industries", "Bloomberg", "https://feeds.bloomberg.com/industries/news.rss", "press", "Monde"),
+    ("cnbc-business", "CNBC", "https://www.cnbc.com/id/10001147/device/rss/rss.html", "press", "États-Unis"),
+    ("cnbc-finance", "CNBC", "https://www.cnbc.com/id/10000664/device/rss/rss.html", "press", "États-Unis"),
+    ("marketwatch", "MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories", "press", "États-Unis"),
+    ("lemonde-eco", "Le Monde", "https://www.lemonde.fr/economie/rss_full.xml", "press", "Europe"),
+    ("bbc-business", "BBC", "https://feeds.bbci.co.uk/news/business/rss.xml", "press", "Europe"),
+    ("guardian-business", "The Guardian", "https://www.theguardian.com/uk/business/rss", "press", "Europe"),
+    ("handelsblatt", "Handelsblatt", "https://www.handelsblatt.com/contentexport/feed/finanzen", "press", "Europe"),
+    ("economist-finance", "The Economist", "https://www.economist.com/finance-and-economics/rss.xml", "press", "Monde"),
+    ("economist-business", "The Economist", "https://www.economist.com/business/rss.xml", "press", "Monde"),
+    ("nikkei-asia", "Nikkei Asia", "https://asia.nikkei.com/rss/feed/nar", "press", "Asie"),
+    ("techcrunch", "TechCrunch", "https://techcrunch.com/feed/", "press", "Monde"),
+    ("semafor", "Semafor", "https://www.semafor.com/rss.xml", "press", "Monde"),
+    ("cityam", "City AM", "https://www.cityam.com/feed/", "press", "Europe"),
+    # ---- agrégateur (niveau secondaire : détection seulement, jamais une source de fait) : élargit la couverture par thème
+    ("gnews-ma", "Google Actualités", "https://news.google.com/rss/search?q=(acquisition+OR+merger+OR+takeover+OR+%22private+equity%22)+when:1d&hl=en-US&gl=US&ceid=US:en", "press", "Monde"),
+    ("gnews-gulf", "Google Actualités", "https://news.google.com/rss/search?q=(Saudi+OR+UAE+OR+%22Abu+Dhabi%22+OR+Dubai+OR+Qatar)+(deal+OR+IPO+OR+fund+OR+sukuk+OR+stake)+when:1d&hl=en-US&gl=US&ceid=US:en", "press", "Golfe"),
+    ("gnews-fr", "Google Actualités", "https://news.google.com/rss/search?q=(rachat+OR+acquisition+OR+lev%C3%A9e+OR+introduction+en+bourse+OR+OPA)+when:1d&hl=fr&gl=FR&ceid=FR:fr", "press", "Europe"),
+    ("gnews-ai", "Google Actualités", "https://news.google.com/rss/search?q=(AI+OR+%22artificial+intelligence%22)+(funding+OR+valuation+OR+capex+OR+%22data+center%22)+when:1d&hl=en-US&gl=US&ceid=US:en", "press", "Monde"),
 ]
+# Essayés le 13/11/2026 et refusés aux robots (403/503) ou sans flux : Les Échos, L'Agefi, Zawya, Arabian Business, Gulf News, Axios. Non contournés ;
+# ces titres restent lisibles quand la recherche web les trouve et que leur site l'autorise.
 # Sources officielles du Golfe essayées le 12/11/2026 et inaccessibles sans navigateur ou bloquées pour les robots (403) :
 # Banque centrale des Émirats, Tadawul (Saudi Exchange), ADX, DFM (page dynamique), CMA saoudienne, SAMA, QCB. Non contournées.
 EDGAR_FORMS = ["8-K", "FWP"]

@@ -184,7 +184,7 @@ def build():
             {F["body"]}
               {F["left"]}
                 <sc-for list="{{{{ evBlocks }}}}" as="b" hint-placeholder-count="2">{F["block"]}{F["h3"]}{{{{ b.title }}}}</h3>{F["ul"]}{F["li"]}{{{{ b.text }}}}</span></li></ul></div></sc-for>
-                <sc-if value="{{{{ evHasFigs }}}}" hint-placeholder-val="{{{{ true }}}}">{F["block"]}{F["h3"]}Les chiffres, cités dans la source</h3>{F["ul"]}
+                <sc-if value="{{{{ evHasFigs }}}}" hint-placeholder-val="{{{{ true }}}}">{F["block"]}{F["h3"]}{{{{ evFigsTitle }}}}</h3>{F["ul"]}
                   <sc-for list="{{{{ evFigs }}}}" as="x" hint-placeholder-count="3">{F["li"]}{strong_t}{{{{ x.value }}}}</strong> {{{{ x.label }}}} {F["muted"]}{{{{ x.nature }}}}</span></span></li></sc-for></ul></div></sc-if>
                 <sc-if value="{{{{ evHasCalcs }}}}" hint-placeholder-val="{{{{ false }}}}">{F["block"]}{F["h3"]}Le calcul</h3>
                   <sc-for list="{{{{ evCalcs }}}}" as="x" hint-placeholder-count="1">{F["calcbox"]}{F["calcl"]}{{{{ x.label }}}} = {{{{ x.formula }}}}</span>{F["calcv"]}{{{{ x.value }}}}</span></div></sc-for></div></sc-if>
@@ -211,7 +211,7 @@ def build():
                   <sc-for list="{{{{ b.items }}}}" as="x" hint-placeholder-count="2">{F["li"]}<span title="{{{{ x.title }}}}">{{{{ x.text }}}}</span> {F["muted"]}{{{{ x.nature }}}}</span></span></li></sc-for></ul></div></sc-for>
                 <sc-if value="{{{{ invHasSteps }}}}" hint-placeholder-val="{{{{ false }}}}">{F["block"]}{F["h3"]}{{{{ invStepsTitle }}}}</h3>{F["ul"]}
                   <sc-for list="{{{{ invSteps }}}}" as="x" hint-placeholder-count="3">{F["li"]}{{{{ x.text }}}} {F["muted"]}{{{{ x.nature }}}}</span></span></li></sc-for></ul></div></sc-if>
-                <sc-if value="{{{{ invHasSources }}}}" hint-placeholder-val="{{{{ false }}}}">{F["block"]}{F["h3"]}Sources consultées, toutes antérieures à l'événement</h3>{F["ul"]}
+                <sc-if value="{{{{ invHasSources }}}}" hint-placeholder-val="{{{{ false }}}}">{F["block"]}{F["h3"]}Sources consultées</h3>{F["ul"]}
                   <sc-for list="{{{{ invSources }}}}" as="x" hint-placeholder-count="3">{F["li"]}{{{{ x.text }}}} {F["muted"]}{{{{ x.nature }}}}</span></span></li></sc-for></ul></div></sc-if>
               </div>
               {F["right"]}

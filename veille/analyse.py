@@ -32,25 +32,46 @@ CATEGORIES = ["banques centrales et taux", "crédit et obligations", "opération
 # =====================================================================================================
 # Tri
 # =====================================================================================================
-TRIAGE_SYSTEM = """Tu fais le tri d'une veille financière mondiale pour un analyste en banque d'affaires basé à Dubaï (fusions-acquisitions,
-marchés de capitaux, marchés privés, macro). Zones suivies : États-Unis, Europe, pays du Golfe (GCC), et le reste du monde quand c'est significatif ;
-thèmes : opérations (M&A, private equity, levées), dette et sukuk, banques centrales et macro, technologie. Un événement du Golfe ou des
-marchés privés de taille significative vaut autant qu'un événement américain comparable.
-Pour chaque élément, décide s'il mérite une analyse : un développement financier réel, récent, qui change quelque chose pour des investisseurs,
-des émetteurs, des prêteurs ou la politique économique. Écarte le routinier : nominations mineures, dépôts administratifs, notes structurées,
-communiqués sans fait nouveau, rubriques de résultats d'une petite société sans surprise visible.
+DOMAINES = ["fusions-acquisitions", "marchés", "macro et banques centrales", "actions et résultats", "private equity et capital-risque",
+            "tech et IA", "stratégie d'entreprise", "géopolitique économique", "financement et dette", "réglementation",
+            "énergie et matières premières", "immobilier", "banque et assurance"]
 
-Barème d'importance (0-10) : 9-10 décision de banque centrale, choc de marché, opération géante ; 7-8 émission ou opération significative
-d'une grande société, révision de prévisions, statistique majeure ; 5-6 intéressant mais secondaire ; 0-4 routine.
-Pour les dépôts SEC et les communiqués, « extrait » donne le début du document : juge sur le fond (montants, coupons, taille de
-l'opération, prévisions). Une émission obligataire d'une grande société avec ses conditions (coupon, rendement, montant) est intéressante (6-7).
-N'invente rien : juge sur le titre, le résumé et l'extrait fournis. Réponds en français pour « raison »."""
+TRIAGE_SYSTEM = """Tu es le rédacteur en chef d'une intelligence financière, pas un agrégateur. Ton lecteur : un analyste en banque d'affaires
+basé à Dubaï, exigeant, qui veut suivre l'actualité économique, financière et business dans toute sa diversité (M&A, marchés, macro,
+actions, private equity, tech et IA, stratégie, géopolitique économique, financement…) avec un regard de banquier d'affaires, et au-delà.
+Aucun domaine n'est privilégié par défaut : seule compte la pertinence.
+
+Tu reçois des éléments bruts : titres de presse, dépôts, communiqués, publications officielles. Pour chacun, note quatre critères de 0 à 10 :
+- economique : l'importance économique (taille, effet sur un secteur, un marché, une économie, des milliers d'emplois ou des milliards) ;
+- financier : les implications financières (valorisation, coût du capital, structure, flux, risque de crédit, politique monétaire) ;
+- analytique : l'intérêt pour un analyste (un raisonnement à faire, une question non évidente, un précédent, une rupture) ;
+- apprentissage : ce qu'on apprend d'un mécanisme en le suivant (une notion de finance expliquée par un cas réel).
+Repères : une décision de banque centrale majeure, une opération géante, un choc de marché ou un tournant réglementaire : 8-10.
+Une émission obligataire de routine d'une société bien notée, aux conditions de marché : analytique faible (2-4) sauf ce qui la rend singulière.
+La fréquence médiatique n'est PAS un critère : un sujet repris partout mais vide reste bas ; un sujet peu couvert mais lourd de sens monte.
+Écarte : faits divers, consommation courante, politique sans portée économique, rubriques pratiques, opinions sans fait nouveau, rumeurs vagues.
+
+Pour chaque élément, donne aussi :
+- « histoire » : un libellé court et neutre, en français, de l'histoire sous-jacente (acteur + fait), identique pour les éléments qui
+  racontent la même histoire (ex. « Renault : émission obligataire de 750 M€ à 2032 ») ;
+- « domaine », « category », « company » (l'acteur principal, vide sinon), « zone » ;
+- « reason » : une phrase sur ce qui rend l'histoire importante ou non, en français.
+Juge sur le titre, le résumé et l'extrait fournis ; n'invente rien."""
 
 TRIAGE_SCHEMA = {"type": "object", "properties": {"items": {"type": "array", "items": {"type": "object", "properties": {
-    "id": {"type": "string"}, "keep": {"type": "boolean"}, "importance": {"type": "integer"},
+    "id": {"type": "string"}, "economique": {"type": "integer"}, "financier": {"type": "integer"}, "analytique": {"type": "integer"},
+    "apprentissage": {"type": "integer"}, "histoire": {"type": "string"}, "domaine": {"type": "string", "enum": DOMAINES},
     "category": {"type": "string", "enum": CATEGORIES}, "company": {"type": "string"}, "zone": {"type": "string", "enum": ["États-Unis", "Europe", "Golfe", "Asie", "Monde"]},
-    "reason": {"type": "string"}}, "required": ["id", "keep", "importance", "category", "company", "zone", "reason"], "additionalProperties": False}}},
+    "reason": {"type": "string"}},
+    "required": ["id", "economique", "financier", "analytique", "apprentissage", "histoire", "domaine", "category", "company", "zone", "reason"],
+    "additionalProperties": False}}},
     "required": ["items"], "additionalProperties": False}
+WEIGHTS = {"economique": 0.35, "financier": 0.30, "analytique": 0.20, "apprentissage": 0.15}
+KEEP_SCORE = 6.0
+
+
+def editorial_score(t: dict) -> float:
+    return round(sum(WEIGHTS[k] * max(0, min(10, t.get(k, 0))) for k in WEIGHTS), 2)
 
 
 def triage(batch_size=40):
@@ -71,6 +92,8 @@ def triage(batch_size=40):
             t = got.get(c["id"])
             if not t:
                 continue
+            t["importance"] = editorial_score(t)        # note éditoriale pondérée, calculée par le Desk
+            t["keep"] = t["importance"] >= KEEP_SCORE
             status = "kept" if t["keep"] else "triaged"
             db.x("UPDATE items SET status=?, triage=?, reason=? WHERE id=?", (status, json.dumps(t, ensure_ascii=False), t["reason"], c["id"]))
             out["triaged"] += 1
@@ -238,9 +261,14 @@ Ce qui compte :
 - Une interprétation, pas un résumé. Dis ce que ça change, pour qui (émetteur, porteurs, concurrents, prêteurs, épargnants, la Fed…),
   et pourquoi maintenant (ce qui rend l'événement significatif aujourd'hui). Une idée par point, deux phrases au plus, concrètes.
 - Le titre dit le fait et son sens, sans jargon inutile ; le chapeau (« dek ») dit en une phrase pourquoi ça compte.
+- Sources : elles sont numérotées (<source n="…">). « role="primaire" » = l'émetteur, un dépôt, une institution : ce qu'elle dit est un fait
+  vérifié. « role="presse" » = un titre de référence : ce qu'il dit est une information RAPPORTÉE, à attribuer dans le texte (« selon le
+  Financial Times… »), jamais présentée comme confirmée. Si « statut » vaut « rapporté » (aucune source primaire), le titre et le chapeau le
+  disent (« selon… », « rapporte… ») ; la mise en garde rappelle que l'information n'est pas confirmée officiellement. Une presse lue
+  seulement par son titre et son chapeau (lecture="titre et chapeau du flux") ne donne que ce qu'elle écrit là.
 - Exactitude absolue :
-  * Tout chiffre que tu donnes figure dans « figures », avec la citation EXACTE (copiée caractère pour caractère) d'un passage de la source
-    qui le contient, et « raw » = le nombre tel qu'il est écrit dans la citation (ex. « 2.5 », « 4.75 », « 1,250 »). « value » = ce nombre
+  * Tout chiffre que tu donnes figure dans « figures », avec « source » = le numéro de la source citée et la citation EXACTE (copiée
+    caractère pour caractère) d'un passage de CETTE source qui le contient, et « raw » = le nombre tel qu'il est écrit dans la citation (ex. « 2.5 », « 4.75 », « 1,250 »). « value » = ce nombre
     sans séparateur de milliers. « unit » parmi : %, pb, $, M$, Md$, €, M€, Md€, actions, M actions, Md actions, x, jours, ans, autre.
     Exemple : citation « aggregate principal amount of $2.5 billion », raw « 2.5 », value 2.5, unit « Md$ ».
   * Un total, un écart, un ratio ou une variation que la source n'écrit pas (ex. somme de cinq tranches) : déclare-le dans « calculs »
@@ -389,7 +417,8 @@ def analysis_schema():
         "category": {"type": "string", "enum": CATEGORIES}, "importance": {"type": "integer"},
         "figures": {"type": "array", "items": {"type": "object", "properties": {
             "label": {"type": "string"}, "raw": {"type": "string"}, "value": {"type": "number"}, "unit": {"type": "string"},
-            "period": {"type": "string"}, "quote": {"type": "string"}}, "required": ["label", "raw", "value", "unit", "period", "quote"], "additionalProperties": False}},
+            "period": {"type": "string"}, "quote": {"type": "string"}, "source": {"type": "integer"}},
+            "required": ["label", "raw", "value", "unit", "period", "quote", "source"], "additionalProperties": False}},
         "calculs": {"type": "array", "items": {"type": "object", "properties": {
             "label": {"type": "string"}, "op": {"type": "string", "enum": list(OPS)}, "inputs": {"type": "array", "items": {"type": "integer"}}},
             "required": ["label", "op", "inputs"], "additionalProperties": False}},
@@ -474,14 +503,54 @@ def _unsourced_numbers(card, figs):
     return bad
 
 
-def analyse(item) -> dict:
+def _sources(item, extra) -> list[dict]:
+    """Sources d'un événement, numérotées : la primaire d'abord (texte intégral), puis la presse (attribuée)."""
+    srcs = []
+    if item["kind"] != "press":
+        p = read_source(item)
+        srcs.append({"id": p["id"], "role": "primaire", "niveau": "officiel", "publisher": item["publisher"], "url": item["url"], "title": item["title"],
+                     "published_at": item["published_at"], "text": p["text"]})
+    for x in extra or []:
+        sid = "src_" + hashlib.sha1(x["url"].encode()).hexdigest()[:12]
+        db.upsert("sources", {"id": sid, "url": x["url"], "title": x.get("title"), "publisher": x.get("publisher"), "published_at": x.get("published_at"),
+                              "fetched_at": db.now(), "text": (x.get("text") or "")[:400_000], "sha": hashlib.sha256((x.get("text") or "").encode()).hexdigest()})
+        srcs.append({**x, "id": sid})
+    if not srcs:
+        raise ValueError("aucune source lisible")
+    return srcs
+
+
+def verify_figures_multi(figs, srcs):
+    """Chaque chiffre est vérifié dans la source qu'il cite ; sa nature suit celle de la source (vérifié, ou rapporté par un titre de référence).
+    Une source secondaire ne fonde jamais un chiffre."""
+    out = []
+    for i, f in enumerate(figs):
+        k = f.get("source", 0)
+        s = srcs[k] if isinstance(k, int) and 0 <= k < len(srcs) else None
+        v = verify_figures([f], s["text"])[0] if s else {**f, "verified": False}
+        v["id"] = f"fig{i}"
+        if s and s.get("niveau") == "secondaire":
+            v["verified"] = False
+        if s:
+            v["nature"] = "verifie" if s["role"] == "primaire" else "rapporte"
+            v["source_publisher"] = s.get("publisher")
+        out.append(v)
+    return out
+
+
+def analyse(item, extra=None, statut=None, story=None) -> dict:
     tri = json.loads(item["triage"] or "{}")
-    src = read_source(item)
-    excerpt = src["text"][:60_000]
+    srcs = _sources(item, extra)
+    statut = statut or ("confirmé" if any(x["role"] == "primaire" for x in srcs) else "rapporté")
+    room = {"primaire": 50_000, "presse": 10_000}
+    excerpt = "\n\n".join(f'<source n="{i}" role="{x["role"]}" niveau="{x.get("niveau")}" titre_source="{x.get("publisher")}" date="{x.get("published_at")}"'
+                           f'{(" lecture=" + chr(34) + x["lu"] + chr(34)) if x.get("lu") else ""}>\n{(x.get("text") or "")[:room[x["role"]]]}\n</source>'
+                           for i, x in enumerate(srcs))
+    src = {"id": srcs[0]["id"], "text": "\n\n".join(x.get("text") or "" for x in srcs)}
     recent = db.q("SELECT id, title, category, zone FROM events WHERE status='published' AND id != ? AND published_at >= datetime('now','-10 days') "
                   "ORDER BY published_at DESC LIMIT 25", ("ev_" + item["id"],))
     user = json.dumps({"element": {k: item[k] for k in ("title", "publisher", "kind", "zone", "published_at", "url", "company", "form", "items") if item.get(k)},
-                       "tri": tri, "evenements_recents": recent}, ensure_ascii=False) + "\n\n<source>\n" + excerpt + "\n</source>"
+                       "tri": tri, "statut": statut, "evenements_recents": recent}, ensure_ascii=False) + "\n\n" + excerpt
     system = ANALYSIS_SYSTEM.format(catalog="\n".join(f"  * {k} : {v}" for k, v in CATALOG.items()), today=time.strftime("%d/%m/%Y"),
                                     ops="; ".join(f"{k} ({v})" for k, v in OPS.items()), methodes=METHODES)
     r = call(ANALYSIS_MODEL, system, user, max_tokens=12000, purpose="veille-analyse", ref=item["id"], schema=analysis_schema(), effort="medium")
@@ -489,7 +558,7 @@ def analyse(item) -> dict:
     miss = [m for m in (card.get("raisonnement") or {}).get("donnees_manquantes", []) if m.strip()]
     if miss:
         card["caveat"] = (card.get("caveat", "").rstrip(". ") + ". " if card.get("caveat") else "") + "Non disponible dans les sources primaires, donc non estimé : " + "; ".join(miss[:4]) + "."
-    figs = verify_figures(card["figures"], src["text"])
+    figs = verify_figures_multi(card["figures"], srcs)
     calcs, refused_calcs = compute(card.get("calculs"), figs)
     figs = figs + calcs
     try:
@@ -543,8 +612,9 @@ def analyse(item) -> dict:
     db.upsert("events", {"id": ev_id, "item_id": item["id"], "title": card["headline"], "category": card["category"],
                          "importance": max(card["importance"], tri.get("importance", 0)) if status == "published" else card["importance"],
                          "card": {k: card.get(k) for k in ("headline", "dek", "points", "questions", "entities", "caveat", "raisonnement")},
-                         "figures": kept, "mechanism": mech, "sources": [{"id": src["id"], "url": item["url"], "title": item["title"], "publisher": item["publisher"],
-                                                                         "published_at": item["published_at"], "role": "primaire"}],
+                         "figures": kept, "mechanism": mech,
+                         "sources": [{k: x.get(k) for k in ("id", "url", "title", "publisher", "published_at", "role", "niveau", "lu")} for x in srcs],
+                         "statut": statut, "story": (story or {}).get("histoire") or tri.get("histoire"), "domain": (story or {}).get("domaine") or tri.get("domaine"),
                          "status": status, "reason": (f"chiffres sans citation vérifiée dans le texte : {', '.join(bad[:6])}" if bad
                                                        else f"analyse jugée plate après réécriture : {quality.get('commentaire', '')}" if status == "flat" else why),
                          "zone": tri.get("zone") or item.get("zone"), "links": links, "quality": quality,

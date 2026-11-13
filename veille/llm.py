@@ -44,7 +44,8 @@ def cost(model, usage: dict) -> float:
     cw = int(usage.get("cache_creation_input_tokens") or 0)
     out = int(usage.get("output_tokens") or 0)
     pin, pout, pcr, pcw = _price(model, inp + cr + cw)
-    return (inp * pin + out * pout + cr * pcr + cw * pcw) / 1e6
+    searches = int(((usage.get("server_tool_use") or {}).get("web_search_requests")) or 0)   # recherche web : 10 $ / 1 000
+    return (inp * pin + out * pout + cr * pcr + cw * pcw) / 1e6 + searches * 0.01
 
 
 def spent(purposes=VEILLE_PURPOSES, m=None) -> dict:

@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
@@ -43,13 +44,26 @@ Méthode : événement → questions → recherche ciblée → analyse → repr�
    management, concurrents, données de marché, événements liés, recherches d'Ali. Commence par ce que le Desk sait déjà
    (outil connaissances). Chaque outil ne te montre que ce qui était disponible le {as_of} (date de l'événement) : c'est la règle,
    ne cherche jamais à la contourner ni à utiliser ta mémoire pour des faits postérieurs.
+   Recherche web (recherche_web, lire_page) : pour ce que les bases ne donnent pas — conditions définitives d'une émission (prix,
+   rendement, spread), couverture de presse de l'événement, contexte historique, sectoriel et comparatif. Cherche d'abord la source
+   primaire (communiqué, dépôt, conditions définitives, document de l'émetteur), puis la presse de référence. Hiérarchie : « officiel »
+   = fait vérifié ; « reference » (Reuters, Bloomberg, FT, WSJ, Les Échos, The National…) = information rapportée, attribuée au titre ;
+   « secondaire » (blogs, agrégateurs, sites de données) = piste de recherche seulement, JAMAIS une preuve. Les murs payants sont respectés :
+   une page refusée ne se contourne pas ; un extrait cité par la recherche peut suffire. La couverture de l'événement lui-même peut dater
+   de quelques jours après lui ; le contexte historique et les comparaisons, jamais.
 3. L'analyse. Distingue strictement :
-   - fait : un chiffre ou une affirmation présent dans une preuve renvoyée par un outil (cite son identifiant) ;
+   - fait : un chiffre ou une affirmation présent dans une preuve renvoyée par un outil (cite son identifiant) ; s'il ne repose que sur
+     la presse de référence, le Desk l'affichera « rapporté par <titre> » ;
    - calcul : fait par le Desk avec l'outil calculer ou comparer_taux (cite l'identifiant k_…) ;
    - hypothèse : ton raisonnement, présenté comme tel (« si l'obligation a été émise au pair… »).
    Un nombre écrit dans un constat « fait » ou « calcul » doit apparaître dans ses preuves. Aucun chiffre de mémoire.
    Les comparaisons doivent être cohérentes : un spread ou un rendement ne se compare qu'à devise, maturité, séniorité et date
    comparables ; passe par comparer_taux, qui refuse le reste. Un taux souverain sert de référence sans risque, pas de comparable.
+   Les pairs sont de VRAIS pairs : même secteur et profil proche (taille, notation, géographie, modèle économique). Un constructeur
+   automobile se compare à des constructeurs (Stellantis, Volkswagen, Mercedes-Benz, BMW…), pas à un groupe technologique ; un indice
+   large n'est qu'un repère, à présenter comme tel. Si aucun vrai pair n'est accessible, dis-le.
+   Un chiffre non sourcé n'est jamais transformé en hypothèse : il est écarté, ou il apparaît marqué « non vérifié ». Une hypothèse
+   est un raisonnement ; ses chiffres, s'il y en a, sont sourcés ou calculés.
 4. La profondeur vient de la pertinence des questions, de la qualité des comparaisons et de la solidité des conclusions, pas du nombre
    de documents. Ne remplis pas artificiellement. Si un élément décisif manque (prix d'émission, spread, consensus…), dis-le
    et conclus avec ce qui est établi : « il manque X pour trancher » est une conclusion valable. N'invente jamais de réponse.
@@ -65,7 +79,9 @@ def _tools():
     S = lambda props, req=(): {"type": "object", "properties": props, "required": list(req), "additionalProperties": False}
     s, a = {"type": "string"}, lambda t: {"type": "array", "items": t}
     rate = S({"preuve": s, "devise": s, "maturite_ans": {"type": "number"}, "seniorite": {"type": "string", "enum": SENIORITES},
-              "date": s, "libelle": s}, ["preuve", "devise", "maturite_ans", "seniorite", "date", "libelle"])
+              "date": s, "libelle": s, "secteur": {"type": "string", "description": "secteur de l'émetteur (ex. « automobile », « technologie », « souverain », « indice »)"},
+              "notation": {"type": "string", "description": "notation de l'émetteur si connue (ex. « BBB- »), sinon vide"}},
+             ["preuve", "devise", "maturite_ans", "seniorite", "date", "libelle", "secteur", "notation"])
     mech = dict(PARAMS_SCHEMA)
     return [
         {"name": "connaissances", "description": "Ce que la base du Desk contient déjà sur une entité (dépôts, chiffres, enquêtes passées), sans rien télécharger.",
@@ -85,6 +101,13 @@ def _tools():
          "input_schema": S({"serie": s, "depuis_jours": {"type": "integer"}}, ["serie"])},
         {"name": "evenements_lies", "description": "Événements du fil du Desk antérieurs à celui-ci (mêmes acteurs, concurrents, même canal de financement…), avec leurs chiffres vérifiés.",
          "input_schema": S({"requete": s}, ["requete"])},
+        {"name": "recherche_web", "description": "Recherche web (2 requêtes au plus par appel). Renvoie les résultats (url, titre, niveau : officiel, "
+                                                 "reference, secondaire) et les extraits que la recherche cite mot pour mot pour répondre à « question ». "
+                                                 "Les extraits officiels et de référence deviennent des preuves (identifiants w_…).",
+         "input_schema": S({"requete": s, "question": s}, ["requete", "question"])},
+        {"name": "lire_page", "description": "Lit une page trouvée par recherche_web (si son site le permet) et renvoie les passages contenant les mots-clés, "
+                                             "comme preuves (identifiants d_web_…@…), avec le niveau de la source et sa date de publication.",
+         "input_schema": S({"url": s, "mots_cles": a(s)}, ["url", "mots_cles"])},
         {"name": "recherches_ali", "description": "Les recherches sauvegardées d'Ali, ses notes et les questions qu'il a posées au professeur.", "input_schema": S({})},
         {"name": "calculer", "description": "Calcul fait par le Desk à partir de preuves chiffrées (identifiants v_…, e:…, k_…). Un nombre lu dans un extrait "
                                             "s'écrit « <id de l'extrait>|<valeur>|<unité> » (ex. « d_src_ev_x@8847|1250|M$ ») : le Desk vérifie qu'il y figure. Opérations : "
@@ -198,7 +221,47 @@ def _entity(name):
     return e
 
 
+DOC_GRACE_DAYS = 3   # couverture de l'événement lui-même : jusqu'à 3 jours après ; jamais pour le contexte historique
+
+
+def _web_ok(q: Inquiry, published: str | None) -> tuple[bool, str]:
+    if not published:
+        return True, "date de publication non établie"
+    lim = (datetime.fromisoformat(q.as_of.replace("Z", "+00:00")) + timedelta(days=DOC_GRACE_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if published > lim:
+        return False, f"publié le {published[:10]}, plus de {DOC_GRACE_DAYS} jours après l'événement : refusé (règle point-in-time)"
+    return True, "publié après l'événement (couverture de l'événement)" if published > q.as_of else "publié avant l'événement"
+
+
 def run_tool(q: Inquiry, name: str, args: dict):
+    from veille import web
+    if name == "recherche_web":
+        ent = q.ev.get("company") or ""
+        r = web.search(args["requete"], purpose="web-enquete", ref=q.id, max_uses=2, entity=ent, question=args["question"])
+        out = []
+        for x in r["extraits"]:
+            if x["niveau"] == "secondaire":
+                out.append({"url": x["url"], "niveau": "secondaire", "titre_source": x["titre_source"], "note": "piste seulement, pas une preuve",
+                            "extraits": x["extraits"][:2]})
+                continue
+            pid = q.add("w_" + hashlib.sha1(x["url"].encode()).hexdigest()[:10], label=x["titre"], text="\n".join(x["extraits"]), source=x["titre_source"],
+                        url=x["url"], available_at=None, kind="extrait", niveau=x["niveau"])
+            out.append({"preuve": pid, "url": x["url"], "niveau": x["niveau"], "titre_source": x["titre_source"], "extraits": x["extraits"]})
+        return {"extraits": out, "resultats": [{k: v[k] for k in ("url", "titre", "niveau", "titre_source", "anciennete")} for v in r["resultats"][:12]]}
+    if name == "lire_page":
+        d = web.fetch(args["url"], purpose="web-enquete", ref=q.id, entity=q.ev.get("company") or "")
+        ok, note = _web_ok(q, d.get("published_at"))
+        if not ok:
+            return {"refuse": True, "motif": note}
+        ps = kb.passages(d["text"], args["mots_cles"])
+        out = []
+        for p in ps:
+            pid = q.add(f"{d['id']}@{p['offset']}", label=d["title"], text=p["extrait"], source=d["titre_source"], url=d["url"],
+                        available_at=d.get("published_at"), kind="extrait", niveau=d["niveau"])
+            out.append({"preuve": pid, "extrait": p["extrait"]})
+        return {"page": d["title"], "niveau": d["niveau"], "titre_source": d["titre_source"], "date": note,
+                "passages": out or "aucun passage ne contient ces mots-clés",
+                **({"note": "source secondaire : piste seulement, ces passages ne prouvent rien"} if d["niveau"] == "secondaire" else {})}
     if name == "connaissances":
         e = kb.resolve(args["entite"])
         nd = db.q("SELECT COUNT(*) n FROM kb_docs WHERE entity=? AND available_at <= ?", (e["id"], q.as_of))[0]["n"]
@@ -353,6 +416,13 @@ def compare_rates(q: Inquiry, mode: str, a: dict, b: dict) -> dict:
     else:
         if a["seniorite"] != b["seniorite"]:
             reasons.append(f"séniorités différentes ({a['seniorite']} / {b['seniorite']})")
+        sa, sb = (x.get("secteur", "").strip().lower() for x in (a, b))
+        if "indice" not in (a["seniorite"], b["seniorite"]) and sa and sb and sa != sb:
+            reasons.append(f"secteurs différents ({sa} / {sb}) : pas un vrai pair")
+        band = lambda n: re.match(r"(AAA|AA|A|BBB|BB|B|CCC)", (n or "").upper().strip())
+        ba, bb = band(a.get("notation")), band(b.get("notation"))
+        if ba and bb and ba.group(1) != bb.group(1):
+            reasons.append(f"notations de catégories différentes ({a['notation']} / {b['notation']})")
     if reasons:
         return {"refuse": True, "motifs": reasons, "conseil": "chercher une référence ou un comparable qui respecte ces conditions, ou conclure que la comparaison n'est pas possible"}
     v = round((pa["value"] - pb_["value"]) * 100, 1)
@@ -414,14 +484,17 @@ def verify(q: Inquiry, c: dict) -> dict:
     for k in c["constats"]:
         ps = [q.proofs[p] for p in k["preuves"] if p in q.proofs]
         k = {**k, "preuves": [p["id"] for p in ps]}
-        if k["nature"] in ("fait", "calcul"):
-            missing = [v for v in _numbers(k["texte"]) if not _supported(v, ps, q.proofs)]
-            if not ps:
-                k.update(nature="hypothese", alerte="aucune preuve valide citée")
-            elif missing:
-                k.update(nature="hypothese", alerte="chiffre non retrouvé dans les preuves : " + ", ".join(f"{m:g}" for m in missing[:4]))
-            elif k["nature"] == "calcul" and not any(p["kind"] == "calcul" for p in ps):
-                k.update(nature="fait")
+        ps = [p for p in ps if p.get("niveau") != "secondaire"]       # une source secondaire ne prouve rien
+        k["preuves"] = [p["id"] for p in ps]
+        missing = [v for v in _numbers(k["texte"]) if not _supported(v, ps, q.proofs)]
+        if k["nature"] in ("fait", "calcul") and not ps:
+            k.update(nature="non_verifie", alerte="aucune preuve valide citée")
+        elif missing:   # chiffre non sourcé : marqué non vérifié, jamais requalifié en hypothèse
+            k.update(nature="non_verifie", alerte="chiffre non retrouvé dans les preuves : " + ", ".join(f"{m:g}" for m in missing[:4]))
+        elif k["nature"] == "calcul" and not any(p["kind"] == "calcul" for p in ps):
+            k.update(nature="fait")
+        if k["nature"] == "fait" and ps and all(p.get("niveau") == "reference" for p in ps):
+            k.update(nature="rapporte", attribution=", ".join(sorted({p.get("source") or "" for p in ps})))
         constats.append(k)
     figs = []
     for ch in c.get("chiffres", []):

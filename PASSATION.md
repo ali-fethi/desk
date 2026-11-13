@@ -108,6 +108,41 @@ Le Desk ne commente plus un document : il mène une enquête. **Événement → 
   - Qualité mesure ce qu'Ali ouvre, sauvegarde, demande et approfondit ;
   - les anciennes marques restent en base, inutilisées.
 
+### Veille fondée sur l'actualité (13 novembre, fin d'après-midi)
+
+- **Découverte** : 21 flux de presse de référence ajoutés à `veille/config.py` (FT, WSJ, Bloomberg ×4, CNBC, MarketWatch, Le Monde, BBC, Guardian, Handelsblatt, The Economist, Nikkei Asia, TechCrunch, Semafor, City AM), plus 4 recherches Google Actualités (niveau secondaire : détection seulement). Environ 600 titres par jour. Refusés aux robots, non contournés : Les Échos, L'Agefi, Zawya, Arabian Business, Gulf News, Axios.
+- **Sélection éditoriale** (`analyse.triage`, `veille/editorial.py`) :
+  - quatre notes par élément : économique 35 %, financier 30 %, analytique 20 %, apprentissage 15 % ; seuil de 6 ;
+  - une « histoire » et un domaine (13 domaines) par élément ;
+  - les éléments sont regroupés par histoire, et les doublons sont fusionnés par Sonnet (un appel par passage) ;
+  - l'équilibre des domaines pénalise de 0,75 point par événement du même domaine publié dans les 24 h ;
+  - la fréquence médiatique n'est pas un critère.
+- **Vérification** (`editorial.verify`) :
+  - la source primaire est cherchée d'abord : élément officiel collecté, dépôt EDGAR, puis recherche web d'une page officielle, lue ou citée ;
+  - à défaut, l'information est publiée comme « rapportée », attribuée, si un titre de référence la couvre (article lisible, titre et chapeau du flux, ou extraits cités par la recherche) ;
+  - une histoire connue seulement par des sources secondaires n'est pas publiée (`unverified`).
+- **Analyse multi-sources** :
+  - `analyse.analyse(item, extra, statut, story)` reçoit des sources numérotées ;
+  - chaque chiffre cite sa source et prend sa nature : `verifie` pour une source primaire, `rapporte` pour la presse (« rapporté par X ») ;
+  - une source secondaire ne fonde jamais un chiffre ;
+  - nouvelles colonnes : `events.statut`, `story`, `domain`.
+- **Web** (`veille/web.py`) :
+  - recherche par l'outil `web_search` de l'API (Haiku) ;
+  - le mode « question » ne conserve que les extraits que l'API cite mot pour mot (`cited_text`), jamais la réponse rédigée ;
+  - lecture par `web_fetch`, qui respecte robots.txt ; une page refusée l'est pour de bon ;
+  - `tier_of` donne le niveau (officiel, référence, secondaire) ; le site de l'émetteur est reconnu par son nom de domaine ;
+  - `tier_of_item` reconnaît l'éditeur d'origine derrière Google Actualités.
+- **Enquête** :
+  - nouveaux outils `recherche_web` et `lire_page` ;
+  - la couverture de l'événement est admise jusqu'à 3 jours après lui, le contexte historique jamais ;
+  - une preuve secondaire ne prouve rien ; un fait qui ne repose que sur la presse de référence devient `rapporte` ;
+  - un chiffre non retrouvé passe en `non_verifie`, plus en hypothèse ;
+  - `comparer_taux` exige aussi le même secteur et la même catégorie de notation.
+- **Budget** :
+  - plafond du jour de 6 % de ce qui restait le matin ;
+  - le poste « web » est compté à part (`purpose` web-…, frais de 0,01 $ par recherche inclus dans `llm.cost`).
+- **Constat Renault** : les sources accessibles (communiqué, dépêches AOF, MarketScreener) ne donnent ni prix, ni rendement, ni spread. Ces éléments paraissent chez IFR, Bloomberg ou GlobalCapital, inaccessibles. Une dépêche signale un document déposé, sans doute les conditions définitives, que l'enquête cherchera.
+
 ### Points ouverts
 
 - **Golfe :** pas de source officielle accessible. Choix à faire par Ali : accès licencié (Argaam, LSEG) ou communiqués diffusés par les fils.

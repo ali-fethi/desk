@@ -40,8 +40,12 @@ Quelques idées essentielles tout de suite ; puis un professeur capable d'aller 
 ## Garde-fous permanents
 
 - **Exactitude.** Un chiffre n'est affiché que s'il est cité mot pour mot dans la source, ou calculé par le Desk à partir de chiffres vérifiés (formule tracée). Une donnée saisie à la main reste marquée « non vérifiée », même enregistrée dans le Desk.
+- **L'actualité qui compte, pas les documents disponibles.** Le Desk découvre par la presse, la recherche web et les flux d'actualité, dans tous les domaines (M&A, marchés, macro, actions, private equity, tech et IA, stratégie, géopolitique économique, financement). Il choisit sur quatre critères : importance économique, implications financières, intérêt analytique, potentiel d'apprentissage ; jamais sur la seule fréquence médiatique. Aucun domaine n'est privilégié par défaut.
+- **Hiérarchie des sources.** Source officielle (émetteur, dépôt, conditions définitives, régulateur) : fait vérifié. Presse de référence (Reuters, Bloomberg, FT, WSJ, Les Échos, The National…) : information rapportée, attribuée, jamais présentée comme confirmée. Blogs et agrégateurs : détection seulement, jamais un fait publié. Les murs payants sont respectés.
+- **Un chiffre non sourcé** est écarté ou marqué « non vérifié », jamais transformé en hypothèse.
+- **Vrais pairs.** Les comparaisons se font avec des pairs du même secteur et de profil proche ; un indice large n'est qu'un repère.
 - **Pas de simulation de ce qu'on n'a pas.** Si une méthode demande des données de consensus ou de marché que le Desk n'a pas, on le dit au lieu de les inventer.
 - **Pas de recommandation automatique.** Le Desk nourrit la recherche et le jugement d'Ali, il ne dit pas d'acheter ou de vendre.
 - **Aucune gamification, aucune notation demandée à Ali.** Pas de bouton « j'ai appris quelque chose », pas de « intéressant / sans intérêt », pas de badges, pas de score de progression. La pertinence se mesure à ce qu'Ali fait réellement : ce qu'il ouvre, ce qu'il sauvegarde, les questions qu'il pose, les enquêtes qu'il demande. Le juge automatique n'est qu'un indice interne.
-- **Budget strict.** 100 $ par mois pour tout (veille, enquêtes, professeur), réservés avant chaque appel ; un jour ne dépense jamais plus de 15 % de ce qui restait le matin.
+- **Budget strict.** 100 $ par mois pour tout (veille, enquêtes, professeur), réservés avant chaque appel ; un jour ne dépense jamais plus de 6 % de ce qui restait le matin ; la recherche web est comptée à part.
 - **Claude Design possède l'interface, le Desk possède les données.** On relie les deux sans réécrire le rendu.

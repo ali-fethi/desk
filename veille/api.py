@@ -26,6 +26,8 @@ def _event(e, full=False):
     q = json.loads(e["quality"]) if isinstance(e.get("quality"), str) and e["quality"] else (e.get("quality") or {})
     out["judge"] = {"score": q.get("score"), "comment": q.get("commentaire")} if q.get("score") is not None else None
     out["zone"] = e.get("zone")
+    out["statut"] = e.get("statut") or "confirmé"
+    out["domain"] = e.get("domain")
     out["saved"] = bool(db.q("SELECT 1 FROM saved WHERE event_id=?", (e["id"],)))
     out["viewed"] = bool(db.q("SELECT 1 FROM views WHERE event_id=?", (e["id"],)))
     inv = db.q("SELECT status FROM investigations WHERE event_id=? ORDER BY started_at DESC LIMIT 1", (e["id"],))

@@ -41,7 +41,7 @@ def test_incoherent_comparisons_are_refused(q):
     assert r["refuse"] and any("postérieure" in m for m in r["motifs"])
 
 
-def test_unsupported_numbers_demote_a_fact_to_hypothesis(q):
+def test_unsupported_numbers_are_marked_unverified_never_hypothesis(q):
     k = enquete.compare_rates(q, "spread", rate("e:coupon"), rate("v_bund5", mat=5, sen="souverain"))["preuve"]
     res = enquete.verify(q, {"questions": [], "conclusion": "", "manque_decisif": [], "chiffres": [{"libelle": "Écart", "preuve": k}],
                              "representation": {"type": "none", "why": "", "params_json": "{}"},
@@ -49,7 +49,7 @@ def test_unsupported_numbers_demote_a_fact_to_hypothesis(q):
                                           {"question": 0, "texte": "Le spread de Stellantis est de 145 pb.", "nature": "fait", "preuves": ["v_bund5"]},
                                           {"question": 0, "texte": "Un prix sous le pair relèverait le coût.", "nature": "hypothese", "preuves": []}]})
     n = [c["nature"] for c in res["constats"]]
-    assert n == ["calcul", "hypothese", "hypothese"] and "145" in res["constats"][1]["alerte"]
+    assert n == ["calcul", "non_verifie", "hypothese"] and "145" in res["constats"][1]["alerte"]
     assert {"e:coupon", "v_bund5", k} <= set(res["preuves"])
 
 
@@ -92,3 +92,31 @@ def test_spreads_in_basis_points_compare_with_percent_rates(q):
     q.add("v_idx", label="OAS A", value=0.77, unit="%", available_at=q.as_of, kind="fait", currency="USD")
     r = enquete.compare_rates(q, "comparaison", rate("e:spread", dev="USD", mat=10, sen="senior"), rate("v_idx", dev="USD", mat=10, sen="senior"))
     assert r["ecart_pb"] == 18.0
+
+
+def test_secondary_sources_never_prove_and_reference_press_is_reported(q):
+    q.add("w_blog", label="blog", text="Le spread est de 140 pb.", kind="extrait", niveau="secondaire", source="tradingview.com")
+    q.add("w_ft", label="FT", text="The bonds priced at 99.5 to yield 5.1%.", kind="extrait", niveau="reference", source="Financial Times")
+    res = enquete.verify(q, {"questions": [], "conclusion": "", "manque_decisif": [], "chiffres": [], "representation": {"type": "none", "why": "", "params_json": "{}"},
+                             "constats": [{"question": 0, "texte": "Le spread est de 140 pb.", "nature": "fait", "preuves": ["w_blog"]},
+                                          {"question": 0, "texte": "Émise à 99,5, rendement 5,1 %.", "nature": "fait", "preuves": ["w_ft"]}]})
+    a, b = res["constats"]
+    assert a["nature"] == "non_verifie" and a["preuves"] == []
+    assert b["nature"] == "rapporte" and b["attribution"] == "Financial Times"
+
+
+def test_peers_must_share_sector_and_rating_band(q):
+    q.add("v_meta", label="Meta 2031", value=4.3, unit="%", available_at=q.as_of, kind="fait")
+    r = enquete.compare_rates(q, "comparaison", {**rate("e:coupon"), "secteur": "automobile", "notation": "BBB-"},
+                              {**rate("v_meta", mat=5), "secteur": "technologie", "notation": "AA-"})
+    assert r["refuse"] and any("secteurs" in m for m in r["motifs"]) and any("notations" in m for m in r["motifs"])
+
+
+def test_source_tiers():
+    from veille.web import tier_of, tier_of_item
+    assert tier_of("https://www.reuters.com/x")[0] == "reference"
+    assert tier_of("https://www.globenewswire.com/x")[0] == "officiel"
+    assert tier_of("https://ir.tesla.com/x", "Tesla")[0] == "officiel"
+    assert tier_of("https://www.teslarati.com/x", "Tesla")[0] == "secondaire"
+    assert tier_of_item({"url": "https://news.google.com/rss/x", "publisher": "Bloomberg (via Google Actualités)"}) == ("reference", "Bloomberg")
+    assert tier_of_item({"url": "https://news.google.com/rss/x", "publisher": "Some Blog (via Google Actualités)"})[0] == "secondaire"

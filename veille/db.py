@@ -59,7 +59,8 @@ def conn():
             _conn.executescript(SCHEMA)
             from veille.kb import SCHEMA as KB_SCHEMA
             _conn.executescript(KB_SCHEMA)
-            for table, col, typ in (("items", "zone", "TEXT"), ("events", "zone", "TEXT"), ("events", "links", "TEXT"), ("events", "quality", "TEXT")):
+            for table, col, typ in (("items", "zone", "TEXT"), ("events", "zone", "TEXT"), ("events", "links", "TEXT"), ("events", "quality", "TEXT"),
+                               ("events", "statut", "TEXT"), ("events", "story", "TEXT"), ("events", "domain", "TEXT")):
                 if col not in {r[1] for r in _conn.execute(f"PRAGMA table_info({table})")}:
                     _conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
             _conn.commit()

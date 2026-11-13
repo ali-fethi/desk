@@ -40,20 +40,18 @@ def run(max_analyses: int = MAX_ANALYSES_PER_RUN, with_gdelt=True) -> dict:
         stats["filter"] = filters.run()
         try:
             stats["triage"] = analyse.triage()
-            stats["link"] = analyse.link_press()
-            todo = db.q("SELECT * FROM items WHERE status='kept' AND kind != 'press' AND published_at >= datetime('now','-4 days')")
-            todo = [t for t in todo if json.loads(t["triage"] or "{}").get("importance", 0) >= PUBLISH_MIN_IMPORTANCE]
-            todo.sort(key=lambda t: t["published_at"], reverse=True)
-            todo.sort(key=lambda t: json.loads(t["triage"])["importance"], reverse=True)
+            # rédaction : histoires choisies par note éditoriale et équilibre des domaines, vérifiées, puis analysées
+            from veille import editorial
             stats["analyse"] = []
-            for it in todo[:max_analyses]:
+            for g in editorial.select(max_analyses):
                 try:
-                    stats["analyse"].append({"item": it["id"], "title": it["title"], **analyse.analyse(it)})
+                    stats["analyse"].append(editorial.publish(g))
                 except BudgetExceeded:
                     raise
                 except Exception as e:
-                    db.x("UPDATE items SET status='failed', reason=? WHERE id=?", (f"{type(e).__name__}: {str(e)[:200]}", it["id"]))
-                    stats["analyse"].append({"item": it["id"], "title": it["title"], "error": f"{type(e).__name__}: {str(e)[:200]}"})
+                    ids = [i["id"] for i in g["items"]]
+                    db.x(f"UPDATE items SET status='failed', reason=? WHERE id IN ({','.join('?' * len(ids))})", [f"{type(e).__name__}: {str(e)[:200]}"] + ids)
+                    stats["analyse"].append({"histoire": g["histoire"], "error": f"{type(e).__name__}: {str(e)[:200]}"})
         except BudgetExceeded as e:
             stats["budget_stop"] = str(e)
         # enquêtes automatiques : seuil d'importance, sans quota ; le plafond du jour décide

@@ -100,10 +100,10 @@ def test_month_cap_covers_everything(memdb):
 
 
 def test_day_cap_is_a_fraction_of_what_remained_this_morning(memdb):
-    _spend("enquete", 60, "2000-01-01T00:00:00Z")          # reste 40 $ ce matin → plafond du jour 6 $ (15 %)
+    _spend("enquete", 60, "2000-01-01T00:00:00Z")          # reste 40 $ ce matin → plafond du jour 3,30 $ (rythme indicatif, 6 % donnant 2,40 $)
     s = budget.status()
-    assert abs(s["day_cap_usd"] - 6.0) < 1e-9
-    _spend("enquete", 5.9)                                   # déjà 5,90 $ aujourd'hui
+    assert abs(s["day_cap_usd"] - budget.DAILY_PACE_USD) < 1e-9
+    _spend("enquete", 3.2)                                   # déjà 3,20 $ aujourd'hui
     with pytest.raises(budget.BudgetExceeded, match="jour"):
         llm.reserve("claude-opus-5-5", 20_000, 8000, "enquete", "x")   # ≈ 0,24 $ de plus
     cid = llm.reserve("claude-haiku-5-5", 100, 100, "enquete", "x")    # minuscule : passe
@@ -159,3 +159,17 @@ def test_calc_chaining_and_label_consistency():
                             {"label": "Part de la 2065 dans le total", "op": "part_pct", "inputs": [1, 0]}], figs)  # dénominateur faux
     assert [round(c["value"], 2) for c in out] == [3250, 46.15]
     assert len(refused) == 1 and "total" in refused[0]
+
+
+def test_web_search_fees_are_counted_and_web_is_a_separate_budget_line(memdb):
+    u = {"input_tokens": 10_000, "output_tokens": 100, "server_tool_use": {"web_search_requests": 2}}
+    assert abs(llm.cost("claude-haiku-5-5", u) - ((10_000 * 0.10 + 100 * 0.50) / 1e6 + 0.02)) < 1e-12
+    cid = llm.reserve("claude-haiku-5-5", 1000, 100, "web-recherche", "q")
+    llm.settle(cid, "claude-haiku-5-5", u)
+    s = budget.status()
+    assert s["by_category"]["web"] > 0.02 and s["web"]["calls"] == 1
+
+
+def test_day_cap_is_six_percent_of_what_remained(memdb):
+    _spend("enquete", 10, "2000-01-01T00:00:00Z")   # reste 90 $ → 6 % = 5,40 $
+    assert abs(budget.status()["day_cap_usd"] - 5.4) < 1e-9

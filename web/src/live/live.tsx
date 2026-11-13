@@ -204,11 +204,12 @@ export function Quality() {
       <section className="lv-budget">
         <h2>Budget de {b.month} : {fr(b.month_spent_usd, 2)} $ sur {fr(b.month_cap_usd, 0)} $</h2>
         <div className="lv-meter"><i style={{ width: `${Math.min(100, (b.month_spent_usd / b.month_cap_usd) * 100)}%` }} /></div>
-        <p>Plafond mensuel strict, tout compris (veille, enquêtes, professeur), appliqué par le Desk avant chaque appel. Aujourd'hui : {fr(b.day_spent_usd, 2)} $ sur {fr(b.day_cap_usd, 2)} $ permis (15 % de ce qui restait ce matin ; rythme indicatif {fr(b.daily_pace_usd, 2)} $ par jour).</p>
+        <p>Plafond mensuel strict, tout compris (veille, enquêtes, professeur), appliqué par le Desk avant chaque appel. Aujourd'hui : {fr(b.day_spent_usd, 2)} $ sur {fr(b.day_cap_usd, 2)} $ permis (6 % de ce qui restait ce matin ; rythme indicatif {fr(b.daily_pace_usd, 2)} $ par jour).</p>
         <ul>
           <li>Veille : {fr(b.by_category.veille || 0, 2)} $ (sous-plafond {fr(b.veille_cap_usd, 0)} $)</li>
           <li>Enquêtes : {fr(b.by_category.enquete || 0, 2)} $</li>
           <li>Professeur : {fr(b.by_category.professeur || 0, 2)} $</li>
+          <li>Recherche et lecture web : {fr(b.by_category.web || 0, 2)} $ ({b.web?.calls ?? 0} appels, frais de recherche compris)</li>
           <li>Récupération des données : {b.data.requests} requêtes, {fr(b.data.bytes / 1e6, 1)} Mo, dont {b.data.cache_hits} servies par le cache ; {fr(b.data.cost_usd, 2)} $ (sources publiques gratuites)</li>
         </ul>
       </section>

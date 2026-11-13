@@ -153,10 +153,12 @@
     return {
       caseTheme: e.category + (e.zone ? ", " + e.zone : ""), caseDate: (src.publisher || "") + ", " + deskWhen(e.source_published_at),
       caseTitle: e.card.headline, caseDek: e.card.dek,
-      evLabel: "Analyse du Desk, chiffres cités dans la source", evMark: this.state.evSaved ? "sauvegardé" : "",
+      evLabel: e.statut === "rapporté" ? "Information rapportée par " + [...new Set((e.sources || []).filter(x => x.role === "presse").map(x => x.publisher))].slice(0, 3).join(", ") + ", non confirmée officiellement"
+        : "Analyse du Desk, chiffres vérifiés à la source", evMark: this.state.evSaved ? "sauvegardé" : "",
+      evFigsTitle: verified.some(f => f.nature === "rapporte") ? "Les chiffres et leur source" : "Les chiffres, cités dans la source",
       evH2: p0 ? p0.title : "", evLede: p0 ? p0.text : "",
       evBlocks: rest.map(p => ({ title: p.title, text: p.text })),
-      evFigs: verified.map(f => ({ label: f.label, value: deskFig(f), title: "« " + f.quote + " »", nature: "" })),
+      evFigs: verified.map(f => ({ label: f.label, value: deskFig(f), title: "« " + f.quote + " »", nature: f.nature === "rapporte" ? "rapporté par " + f.source_publisher : "" })),
       evCalcs: calcs.map(f => ({ label: f.label, formula: String(f.calc.formula).replace(/\./g, ","), value: deskFig(f) })),
       evTop: verified.slice(0, 3).map(f => ({ label: deskShort(f.label), value: deskFig(f), title: f.label + " : « " + f.quote + " »", color: f.value < 0 ? "#C2361D" : "#D9561C" })),
       evHasFigs: verified.length > 0, evHasCalcs: calcs.length > 0,
@@ -178,22 +180,23 @@
     if (!e || e.error) return empty;
     const pill = (label, go, on) => ({ label, go, ...(on ? DESK_PILL_ON : DESK_PILL) });
     const keyQs = ((e.card.raisonnement || {}).questions_cles || []);
-    const NAT = { fait: "fait vérifié", calcul: "calcul du Desk", hypothese: "hypothèse" };
+    const NAT = { fait: "fait vérifié", calcul: "calcul du Desk", hypothese: "hypothèse", rapporte: "rapporté", non_verifie: "non vérifié" };
     const day = iso => iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
     const steps = (inv && inv.steps || []).map((x, i) => ({ text: x.label, nature: x.error ? "sans résultat" : "" }));
     if (inv && inv.status === "done" && inv.result) {
       const r = inv.result, P = r.preuves || {};
       const proofTitle = ids => (ids || []).map(id => { const p = P[id] || {}; return p.formula ? "Calcul du Desk : " + p.formula : (p.source || "") + (p.available_at ? ", disponible le " + day(p.available_at) : ""); }).filter(Boolean).join(" · ");
       const [first, ...more] = String(r.conclusion || "").split(/\n\s*\n/);
-      const srcs = {}; Object.values(P).forEach(p => { if (p.source && !p.formula) { const k = p.source + (p.label && p.kind === "extrait" ? " : " + p.label : ""); srcs[k] = srcs[k] || p.available_at; } });
+      const TIER = { officiel: "source officielle", reference: "presse de référence" };
+      const srcs = {}; Object.values(P).forEach(p => { if (p.source && !p.formula) { const k = p.source + (p.label && p.kind === "extrait" ? " : " + p.label : ""); srcs[k] = srcs[k] || [p.available_at, TIER[p.niveau] || ""]; } });
       return { ...empty, invShow: true,
         invLabel: "Enquête du Desk, avec ce qui était disponible le " + day(inv.as_of), invMark: (inv.trigger === "ali" ? "demandée" : "lancée par le Desk") + ", " + deskWhen(inv.ended_at),
         invH2: "Ce que l'enquête établit", invLede: deskPlain(first),
         invQs: r.questions.map((q, i) => ({ title: q.question.replace(/\s*\(question posée par Ali\)/, ""), items: [
             { text: q.reponse, nature: q.statut === "répondue" ? "réponse" : q.statut === "partielle" ? "réponse partielle" : "sans réponse", title: q.pourquoi },
-            ...r.constats.filter(c => c.question === i).map(c => ({ text: c.texte, nature: NAT[c.nature] + (c.alerte ? " (" + c.alerte + ")" : ""), title: proofTitle(c.preuves) }))] }))
+            ...r.constats.filter(c => c.question === i).map(c => ({ text: c.texte, nature: (c.nature === "rapporte" && c.attribution ? "rapporté par " + c.attribution : NAT[c.nature] || c.nature) + (c.alerte ? " (" + c.alerte + ")" : ""), title: proofTitle(c.preuves) }))] }))
           .concat(more.length ? [{ title: "En résumé", items: more.map(t => ({ text: deskPlain(t), nature: "", title: "" })) }] : []),
-        invHasSources: Object.keys(srcs).length > 0, invSources: Object.entries(srcs).map(([k, at]) => ({ text: k, nature: at ? "disponible le " + day(at) : "" })),
+        invHasSources: Object.keys(srcs).length > 0, invSources: Object.entries(srcs).map(([k, [at, tier]]) => ({ text: k, nature: [tier, at ? "disponible le " + day(at) : ""].filter(Boolean).join(", ") })),
         invHasTop: (r.figures || []).length > 0,
         invTop: (r.figures || []).slice(0, 3).map(f => ({ label: deskShort(f.label), value: deskFig(f), title: f.label + " : " + (f.calc ? "calcul du Desk, " + f.calc.formula : f.quote || ""), color: f.value < 0 ? "#C2361D" : "#D9561C" })),
         invHasMech: !!r.mechanism, invMechSrc: r.mechanism ? "/?embed=1#/embed/mech/" + e.id + "/inv" : "", invMechH: s.invMechH || "320px",

@@ -2,12 +2,13 @@
 
 Règles, vérifiées avant chaque appel de modèle (le coût maximal de l'appel est réservé d'abord) :
 1. plafond mensuel strict : dépensé + réservé + cet appel ≤ MONTH_CAP_USD ;
-2. plafond du jour : un jour ne dépense jamais plus de DAY_FRACTION du budget qui restait au début du jour
+2. plafond du jour : un jour ne dépense jamais plus de DAY_FRACTION (6 %) du budget qui restait au début du jour
    (au moins le rythme indicatif DAILY_PACE_USD, jamais plus que ce qui reste) ; une enquête importante peut
    dépasser le rythme indicatif, pas ce plafond ;
 3. sous-plafond de la veille automatique (VEILLE_CAP_USD), pour qu'elle ne mange pas les enquêtes ni le professeur.
 
-Trois postes mesurés séparément : appels de modèle (veille, enquête, professeur) et récupération des données
+Postes mesurés séparément : appels de modèle (veille, enquête, professeur), recherche et lecture web (« web », frais de
+recherche compris), et récupération des données
 (table fetches : requêtes, octets, coût ; 0 $ tant que les sources sont publiques et gratuites).
 Les jours et les mois sont comptés en UTC.
 """
@@ -21,7 +22,7 @@ from veille.config import VEILLE_CAP_USD
 
 MONTH_CAP_USD = float(os.environ.get("DESK_MONTH_CAP_USD", "100"))
 DAILY_PACE_USD = round(MONTH_CAP_USD / 30, 2)   # ≈ 3,30 $ : rythme indicatif
-DAY_FRACTION = 0.15                              # part maximale du restant du mois dépensable en un jour
+DAY_FRACTION = 0.06                              # part maximale du restant du mois dépensable en un jour
 
 VEILLE_PURPOSES = ("veille-tri", "veille-analyse")
 
@@ -37,6 +38,8 @@ def category(purpose: str) -> str:
         return "enquete"
     if purpose.startswith("professeur"):
         return "professeur"
+    if purpose.startswith("web"):
+        return "web"
     return "autre"
 
 
@@ -71,11 +74,13 @@ def status() -> dict:
     fx = db.q("SELECT COUNT(*) n, COALESCE(SUM(bytes),0) b, COALESCE(SUM(cost_usd),0) c, SUM(CASE WHEN cached THEN 1 ELSE 0 END) hits "
               "FROM fetches WHERE month=?", (m,))[0]
     veille = sum(v for k, v in by_cat.items() if k == "veille")
+    web = db.q("SELECT COUNT(*) n, COALESCE(SUM(cost_usd),0) c FROM llm_calls WHERE month=? AND status='done' AND purpose LIKE 'web%'", (m,))[0]
     return {"month": m, "day": d, "month_cap_usd": MONTH_CAP_USD, "month_spent_usd": round(month_total, 4),
             "month_remaining_usd": round(MONTH_CAP_USD - month_total, 4), "daily_pace_usd": DAILY_PACE_USD,
             "day_cap_usd": round(day_cap, 4), "day_spent_usd": round(today_total, 4), "veille_cap_usd": VEILLE_CAP_USD,
             "veille_spent_usd": round(veille, 4),
             "by_category": {k: round(v, 4) for k, v in sorted(by_cat.items())},
+            "web": {"calls": web["n"], "cost_usd": round(web["c"], 4)},
             "data": {"requests": fx["n"], "bytes": fx["b"], "cost_usd": round(fx["c"], 4), "cache_hits": fx["hits"] or 0}}
 
 

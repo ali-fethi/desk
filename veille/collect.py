@@ -78,19 +78,20 @@ def rss(since: datetime):
             continue
         R1, DC = "{http://purl.org/rss/1.0/}", "{http://purl.org/dc/elements/1.1/}"
         entries = [(it.findtext("title"), it.findtext("link"), it.findtext("pubDate") or it.findtext(f"{DC}date"),
-                    it.findtext("description")) for it in root.iter("item")]
-        entries += [(it.findtext(f"{R1}title"), it.findtext(f"{R1}link"), it.findtext(f"{DC}date"), it.findtext(f"{R1}description"))
+                    it.findtext("description"), it.findtext("source")) for it in root.iter("item")]
+        entries += [(it.findtext(f"{R1}title"), it.findtext(f"{R1}link"), it.findtext(f"{DC}date"), it.findtext(f"{R1}description"), None)
                     for it in root.iter(f"{R1}item")]  # RSS 1.0 (BRI)
         for e in root.iter(f"{A}entry"):
             link = e.find(f"{A}link")
             entries.append((e.findtext(f"{A}title"), link.get("href") if link is not None else "", e.findtext(f"{A}updated") or e.findtext(f"{A}published"),
-                            e.findtext(f"{A}summary")))
-        for title, link, pub, desc in entries:
+                            e.findtext(f"{A}summary"), None))
+        for title, link, pub, desc, origin in entries:
             dt = _date(pub)
             link = (link or "").strip()
             if dt is None or dt < since or not link:
                 continue
-            n += _store({"id": _id(sid, link), "source": sid, "publisher": publisher, "kind": kind, "zone": zone, "url": link,
+            # agrégateur : l'éditeur réel est celui de l'article (élément <source>), pas l'agrégateur
+            n += _store({"id": _id(sid, link), "source": sid, "publisher": f"{origin} (via {publisher})" if origin else publisher, "kind": kind, "zone": zone, "url": link,
                          "title": clean(title or ""), "summary": clean(desc or "")[:800], "published_at": iso(dt)})
     return n
 
