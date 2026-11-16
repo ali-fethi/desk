@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Body, HTTPException
 
 from veille import budget, db, enquete
+from veille import sante as _sante
 from veille.config import FRED_ALLOWED
 from veille.fetch import get
 
@@ -69,8 +70,9 @@ def tape(n: int = 12):
         pg = full.get("page") if isinstance(full.get("page"), dict) else None
         f = None
         if pg:
-            f = next((pg["figures"][i] for i in pg.get("chiffres_cles", []) if i < len(pg["figures"]) and not pg["figures"][i].get("calc")), None)
-        f = f or next((f for f in (full["figures"] or []) if not f.get("calc") and f.get("quote")), None)
+            f = next((pg["figures"][i] for i in pg.get("chiffres_cles", []) if i < len(pg["figures"]) and not pg["figures"][i].get("calc")
+                      and pg["figures"][i].get("unit") != "autre"), None)   # un chiffre sans unité connue ne se lit pas seul dans le bandeau
+        f = f or next((f for f in (full["figures"] or []) if not f.get("calc") and f.get("quote") and f.get("unit") != "autre"), None)
         if not f:
             continue
         titre = (pg or {}).get("titre") or e["title"]
@@ -161,6 +163,13 @@ def import_article(body: dict = Body(...)):
 def imports_list():
     from veille import importer
     return importer.imports()
+
+
+@router.get("/sante")
+def sante_():
+    """État de la veille : dernier passage réussi, dernière tentative, alerte si aucun passage n'a réussi depuis plus de 6 h."""
+    from veille import sante
+    return sante.health()
 
 
 @router.get("/budget")
@@ -260,7 +269,8 @@ def quality(days: int = 7):
         "budget": {**b, "by_purpose": by_purpose},
         "investigations": db.q("SELECT i.id, i.event_id, i.trigger, i.status, i.started_at, ROUND(i.cost_usd,3) cost_usd, e.title FROM investigations i "
                                "LEFT JOIN events e ON e.id=i.event_id ORDER BY i.started_at DESC LIMIT 12"),
-        "runs": [db.loads(r, "stats") for r in db.q("SELECT * FROM runs ORDER BY started_at DESC LIMIT 8")],
+        "runs": [{**db.loads(dict(r), "stats"), "kind": _sante.kind(r), "published": _sante.published(r)} for r in db.q("SELECT * FROM runs ORDER BY started_at DESC LIMIT 10")],
+        "sante": _sante.health(),
         "events": per,
         "by_zone": db.q("SELECT COALESCE(zone, '—') zone, COUNT(*) published FROM events WHERE status='published' AND published_at >= datetime('now', ?) "
                         "GROUP BY zone ORDER BY published DESC", (since,)),

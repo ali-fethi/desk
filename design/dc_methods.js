@@ -13,6 +13,8 @@
         const events = ev.events || [];
         this.setState({ desk: { tape, events, lead: null, threads: [] }, refP: REFS[0].p });
         deskJ("/api/veille/threads?limit=6").then(threads => this.setState(s => ({ desk: { ...s.desk, threads } }))).catch(() => {});
+        const sante = () => deskJ("/api/veille/sante").then(sante => this.setState(s => ({ desk: { ...s.desk, sante } }))).catch(() => {});
+        sante(); setInterval(sante, 5 * 60 * 1000);   // l'alerte de veille se met à jour sans recharger la page
         if (events[0]) deskJ("/api/veille/event/" + events[0].id).then(lead => this.setState(s => ({ desk: { ...s.desk, lead } }))).catch(() => {});
         this.deskRoute();
       })
@@ -132,6 +134,7 @@
       tape: (DK.tape.length ? [...DK.tape, ...DK.tape] : []).map(x => ({ k: x.k, v: deskU(x.value, x.unit, deskDec(x.raw)), c: x.value < 0 ? "#C2361D" : "#D9561C" })),
       showLearning: false, showBack: s.view !== "home",
       homeHasThreads: (DK.threads || []).length > 0,
+      ...deskSante(DK.sante),
       homeThreads: (DK.threads || []).map(t => ({ theme: "Histoire suivie" + (t.domain ? ", " + t.domain : ""), date: deskWhen(t.updated_at),
         title: t.title, dek: deskLead(t.comprehension), spark: false, go: () => { location.href = "/#/h/" + t.id; },
         status: t.n + (t.n > 1 ? " épisodes" : " épisode"), statusFg: "#A89A8E" })),

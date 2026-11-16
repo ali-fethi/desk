@@ -13,6 +13,16 @@ type Ev = { id: string; title: string; dek: string; category: string; zone?: str
 type Full = Ev & { card: { headline: string; dek: string; points: { title: string; text: string }[]; questions: string[] }; figures: Fig[]; mechanism: Mechanism | null }
 
 /** En-tête du design : logo, retour au fil, liens discrets, barre « Demander » (le professeur du Desk). */
+// État de la veille (/api/veille/sante), relu toutes les 5 min : l'alerte s'affiche sous l'en-tête de chaque page
+export function useSante() {
+  const [h, setH] = useState<any>(null)
+  useEffect(() => {
+    const load = () => get<any>('/api/veille/sante').then(setH).catch(() => {})
+    load(); const t = setInterval(load, 5 * 60 * 1000); return () => clearInterval(t)
+  }, [])
+  return h
+}
+
 export function DzHeader({ home, active }: { home: boolean; active?: string }) {
   const [q, setQ] = useState('')
   const ref = useRef<HTMLInputElement>(null)
@@ -21,7 +31,9 @@ export function DzHeader({ home, active }: { home: boolean; active?: string }) {
     window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true)
   }, [])
   const ask = () => { if (q.trim()) { askDesk(q.trim()); setQ('') } }
+  const sante = useSante()
   return (
+    <>
     <header className="dz-hdr">
       <div className="dz-hdr-in">
         <a className="dz-logo" href="/dc/">Desk</a>
@@ -38,6 +50,9 @@ export function DzHeader({ home, active }: { home: boolean; active?: string }) {
         </div>
       </div>
     </header>
+    {sante?.alert && <div className="dz-alert" role="status"><div><b>{({ 'en échec': 'La veille échoue', 'en cours': 'La veille reprend' } as any)[sante.alert.kind] || 'La veille ne tourne plus'}</b> {sante.alert.text}
+      {' '}<a href="#/veille">Détail</a></div></div>}
+    </>
   )
 }
 

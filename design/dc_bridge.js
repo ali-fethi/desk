@@ -7,7 +7,7 @@ const DESK_CH = ["cash", "equity", "bonds", "capital", "fed"];
 let DESK_F = {};  // faits du Desk par identifiant : valeur, unité, nature, vérification, source
 const deskV = id => (DESK_F[id] ? DESK_F[id].value : NaN);
 const deskFr = (v, d) => (v < 0 ? "−" : "") + Math.abs(v).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
-const deskU = (v, u, d) => deskFr(v, d) + (u === "%" ? " %" : u ? " " + u : "");
+const deskU = (v, u, d) => deskFr(v, d) + (u === "%" ? " %" : u && u !== "autre" ? " " + u : "");
 const deskNature = f => !f ? "" : f.verification === "manual" ? "Saisi à la main, non vérifié"
   : f.nature === "calculated" ? "Calculé par le Desk" + (f.formula ? " : " + f.formula : "")
   : "Vérifié dans la source" + (f.source && f.source.title ? " : " + f.source.title : "");
@@ -27,3 +27,18 @@ const deskRow = (i, label, status, go, on) => ({ num: i + 1, label, status, go, 
   arBg: on ? "#F06A2A" : "#F3EAE2", arFg: on ? "#FFFFFF" : "#1A1410" });
 // libellé court pour la rangée de chiffres d'origine (trois colonnes étroites) : le libellé complet reste au survol
 const deskShort = (s, n = 22) => { s = String(s || "").replace(/\s*\([^)]*\)\s*$/, ""); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; };
+
+// État de la veille (/api/veille/sante) : bannière d'alerte de l'accueil et ligne d'état du fil.
+function deskSante(H) {
+  if (!H) return { homeAlert: false, homeAlertTitle: "", homeAlertText: "", homeAlertMeta: "", filStatus: "" };
+  const ok = H.last_ok, A = H.alert;
+  const when = iso => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).replace(":", " h ");
+  const pub = n => n === 0 ? "rien de nouveau à publier" : n + (n > 1 ? " événements publiés" : " événement publié");
+  return {
+    homeAlert: !!A,
+    homeAlertTitle: A ? ({ "en échec": "La veille échoue", "en cours": "La veille reprend" }[A.kind] || "La veille ne tourne plus") : "",
+    homeAlertText: A ? A.text : "",
+    homeAlertMeta: ok ? "Dernier passage réussi le " + when(ok.at) + " : " + pub(ok.published) + "." : "Aucun passage réussi enregistré.",
+    filStatus: ok ? "veille " + deskWhen(ok.at) + ", " + pub(ok.published) : "",
+  };
+}

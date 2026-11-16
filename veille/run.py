@@ -1,6 +1,6 @@
 """Un passage de veille : collecte → filtre → tri → remontée aux sources → analyse → publication.
 
-Usage : python -m veille.run [--no-gdelt] [--max N]
+Usage : python -m veille.run [--no-gdelt] [--max N] [--if-due]
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import traceback
 
 from dotenv import load_dotenv
 
-from veille.config import MAX_ANALYSES_PER_RUN, PUBLISH_MIN_IMPORTANCE, ROOT, RUN_EVERY_HOURS
+from veille.config import MAX_ANALYSES_PER_RUN, PUBLISH_MIN_IMPORTANCE, ROOT  # noqa: F401
 
 load_dotenv(ROOT / ".env")
 
@@ -32,6 +32,12 @@ def run(max_analyses: int = MAX_ANALYSES_PER_RUN, with_gdelt=True) -> dict:
     # un passage resté sans fin depuis plus de 2 h est déclaré abandonné (processus tué ou machine en veille)
     db.x("UPDATE runs SET ended_at=?, error='abandonné : aucune fin enregistrée après 2 h' WHERE ended_at IS NULL AND started_at < strftime('%Y-%m-%dT%H:%M:%SZ','now','-2 hours')", (db.now(),))
     rid = db.new_id("run")
+    from veille import sante
+    up, why = sante.online()
+    if not up:   # réveil technique (DarkWake) ou réseau absent : on le note, et on réessaie au bout de sante.RETRY_MIN minutes
+        db.upsert("runs", {"id": rid, "started_at": db.now(), "ended_at": db.now(), "stats": {"skipped": "hors ligne"}, "error": f"hors ligne : {why}"})
+        _running.release()
+        return {"id": rid, "skipped": "hors ligne", "error": why}
     stats = {}
     db.upsert("runs", {"id": rid, "started_at": db.now()})
     err = None
@@ -75,17 +81,12 @@ def run(max_analyses: int = MAX_ANALYSES_PER_RUN, with_gdelt=True) -> dict:
 
 
 def scheduler():
-    """Boucle du serveur : un passage toutes les RUN_EVERY_HOURS heures, le premier une minute après le démarrage."""
+    """Boucle du serveur : vérifie toutes les 10 min si un passage est dû (sante.due), le premier contrôle une minute après le démarrage."""
     def loop():
         time.sleep(60)
         while True:
-            last = db.q("SELECT started_at FROM runs ORDER BY started_at DESC LIMIT 1")
-            due = True
-            if last:
-                from datetime import datetime, timezone
-                age = (datetime.now(timezone.utc) - datetime.fromisoformat(last[0]["started_at"].replace("Z", "+00:00"))).total_seconds()
-                due = age >= RUN_EVERY_HOURS * 3600
-            if due:
+            from veille import sante
+            if sante.due()[0]:   # dernier passage réussi trop ancien, ou nouvel essai après un échec
                 try:
                     run()
                 except Exception:
@@ -101,5 +102,12 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-gdelt", action="store_true")
     ap.add_argument("--max", type=int, default=MAX_ANALYSES_PER_RUN)
+    ap.add_argument("--if-due", action="store_true", help="ne lance le passage que s'il est dû (agent launchd, appelé toutes les 15 min)")
     a = ap.parse_args()
+    if a.if_due:
+        from veille import sante
+        ok, why = sante.due()
+        if not ok:
+            print(f"{db.now()} pas de passage : {why}")
+            sys.exit(0)
     print(json.dumps(run(a.max, not a.no_gdelt), ensure_ascii=False, indent=1, default=str))

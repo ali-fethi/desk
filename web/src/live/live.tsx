@@ -194,7 +194,7 @@ export function Quality() {
         <p className="lv-hint">Aucune note ne t'est demandée : la pertinence se lit dans ce que tu ouvres, sauvegardes, demandes et approfondis. La note du juge automatique (sur 10) n'est qu'un indice interne.</p>
         <table className="lv-qtable"><thead><tr><th>Événement</th><th>Zone</th><th>Ouvert</th><th>Sauvegardé</th><th>Questions</th><th>Enquête</th><th>Indice du juge</th></tr></thead>
           <tbody>{q.events.map((e: any) => <tr key={e.id}>
-            <td><a href={`/dc/#/e/${e.id}`}>{e.title}</a></td><td>{e.zone || '—'}</td>
+            <td><a href={`/#/e/${e.id}`}>{e.title}</a></td><td>{e.zone || '—'}</td>
             <td>{e.opened || ''}</td><td>{e.saved ? 'oui' : ''}</td><td>{e.questions || ''}</td>
             <td>{({ done: 'faite', running: 'en cours', error: 'échouée', budget: 'arrêtée (budget)' } as any)[e.enquete] || ''}</td>
             <td className="judge" title={e.judge?.comment || ''}>{e.judge ? `${e.judge.score}/10` : '—'}</td>
@@ -217,7 +217,11 @@ export function Quality() {
       <section className="lv-funnel"><h2>Entonnoir</h2><p>{Object.entries(q.funnel).map(([k, v]) => `${k} ${v}`).join(' · ')}</p></section>
       {q.missed_list.length > 0 && <section><h2>Signalés comme manqués</h2><ul>{q.missed_list.map((m: any) => <li key={m.at}>{m.note || m.url} <span>{m.diagnosis}</span></li>)}</ul></section>}
       {q.held.length > 0 && <section><h2>Retenus mais non publiés</h2><ul>{q.held.map((h: any) => <li key={h.id}>{h.title} <span>{h.reason}</span></li>)}</ul></section>}
-      <section><h2>Derniers passages</h2><ul>{q.runs.map((r: any) => <li key={r.id}>{when(r.started_at)} : {r.error ? `erreur ${r.error.slice(0, 120)}` : `${r.stats?.collect ? Object.entries(r.stats.collect).filter(([k]) => k !== 'seconds').map(([k, v]) => `${k} ${v}`).join(', ') : ''} ; analysés ${r.stats?.analyse?.length ?? 0}${r.stats?.budget_stop ? ` ; arrêt budget` : ''}`}</li>)}</ul></section>
+      <section><h2>Derniers passages</h2>
+        {q.sante && <p className="lv-hint">{q.sante.alert ? q.sante.alert.text : q.sante.last_ok ? `Dernier passage réussi ${when(q.sante.last_ok.at)}${q.sante.note ? ' ; ' + q.sante.note.charAt(0).toLowerCase() + q.sante.note.slice(1) : '.'}` : ''} Un passage est lancé quand le dernier passage réussi date de plus de {fr(q.sante.every_hours, 0)} h, avec un nouvel essai 15 min après un échec ; l'alerte apparaît au-delà de {q.sante.alert_hours} h sans passage réussi.</p>}
+        <ul>{q.runs.map((r: any) => <li key={r.id}><b className={`lv-run k-${(r.kind || '').replace(' ', '-')}`}>{r.kind}</b> {when(r.started_at)}
+          {r.kind === 'réussi' ? ` : ${r.published === 0 ? 'rien de nouveau à publier' : `${r.published} publié${r.published > 1 ? 's' : ''}`}${r.stats?.collect ? ` (${Object.entries(r.stats.collect).filter(([k]) => k !== 'seconds').map(([k, v]) => `${k} ${v}`).join(', ')})` : ''}${r.stats?.budget_stop ? ' ; arrêt sur le plafond du jour' : ''}`
+            : r.error ? ` : ${r.error.split('\n')[0].slice(0, 140)}` : ''}</li>)}</ul></section>
     </main>
   )
 }

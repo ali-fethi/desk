@@ -431,3 +431,13 @@
 .st-change { font: 400 16.5px/1.55 var(--dz-serif); margin: 0 0 6px; }
 .st-why { font: 400 15px/1.55 var(--dz-serif); color: var(--dz-ink-2); margin: 0 0 6px; }
 .st-interp { font: 400 15px/1.5 var(--dz-serif); background: var(--dz-accent-wash); border-radius: 8px; padding: 8px 12px; margin: 6px 0 0; }
+
+/* alerte de veille (sante.health) sous l'en-tête, et type de chaque passage dans Qualité */
+.dz-alert { background: #FFF1EA; border-bottom: 1px solid #F2C9B5; color: var(--dz-ink); font: 400 13.5px/1.5 var(--dz-sans); }
+.dz-alert > div { max-width: 1240px; margin: 0 auto; padding: 10px 32px; border-left: 3px solid #C2361D; }
+.dz-alert b { font-weight: 500; margin-right: 4px; }
+.dz-alert a { color: var(--dz-ink); text-decoration: underline; }
+.dz .lv-run { display: inline-block; min-width: 82px; font: 500 12px var(--dz-sans); color: var(--dz-muted); }
+.dz .lv-run.k-réussi { color: #2F6B3A; }
+.dz .lv-run.k-échoué, .dz .lv-run.k-abandonné { color: #C2361D; }
+@media (max-width: 760px) { .dz-alert > div { padding: 10px 16px; } }

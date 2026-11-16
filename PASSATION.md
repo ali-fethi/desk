@@ -249,6 +249,22 @@ Le Desk ne commente plus un document : il mène une enquête. **Événement → 
   - sur mobile : métadonnées du fil qui passent à la ligne, étiquettes des parties masquées, plus de barre de défilement sous le visuel.
 - **Boussole du produit :** en tête de PRINCIPES.md.
 
+### Veille interrompue le week-end du 14-15 novembre : diagnostic et correctifs (16 novembre)
+
+- **Cause : le Mac était fermé** (veille « Clamshell Sleep » dans `pmset -g log`). Il n'a été pleinement éveillé que 7 min le samedi et 1 h 50 le dimanche. Ni le budget (9 $ dépensés dans le mois) ni l'agent launchd (chargé) n'étaient en cause.
+- **Ce qui a aggravé la panne :**
+  - les passages commencés juste avant la fermeture restaient figés, puis échouaient au réveil (DNS absent pendant les réveils techniques « DarkWake ») ;
+  - le passage suivant attendait 3 h après le début du passage raté ;
+  - le passage du dimanche 12 h 59 tournait dans le serveur, que l'application a arrêté pendant la veille du Mac.
+- **Correctifs :**
+  - `veille/sante.py` porte la règle commune au serveur et à launchd : un passage est dû si le dernier passage *réussi* a plus de 3 h, avec un nouvel essai 15 min après un échec. Avant de commencer, un test réseau note « hors ligne » au lieu d'échouer au milieu. Un passage sans fin depuis plus de 2 h est compté comme abandonné.
+  - Agent `~/Library/LaunchAgents/local.desk.veille.plist` : toutes les 15 min, `caffeinate -i python -m veille.run --if-due`, lancé aussi au chargement.
+  - Alerte (`/api/veille/sante`) :
+    - bannière en tête de l'accueil et bandeau sous l'en-tête des autres pages au-delà de 6 h sans passage réussi ;
+    - quatre cas sont distingués : non exécuté (rien lancé, machine en veille ou agent arrêté), en échec (tentatives et dernière erreur), en cours (reprise), et réussi sans publication (pas d'alerte, seulement l'état du fil) ;
+    - le détail par passage est dans Qualité.
+- **Limite :** tant que la collecte tourne sur le Mac, une machine fermée ne fait pas de veille. `caffeinate` n'empêche pas la veille capot fermé. Le choix d'un hébergement (collecte, analyse, publication) reste à faire.
+
 ### Points ouverts
 
 - **Golfe :** pas de source officielle accessible. Choix à faire par Ali : accès licencié (Argaam, LSEG) ou communiqués diffusés par les fils.

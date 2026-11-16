@@ -342,6 +342,16 @@ def build():
     t = (t[:lead_start] + '<div style="flex:2 1 660px;min-width:0;display:flex;flex-direction:column;gap:20px">\n          ' + lead_html
          + "\n          " + fil_html + "\n        </div>\n\n        " + t[side:fil_start] + t[fil_end:])
 
+    # alerte de veille (sante.health) : en tête de la colonne principale quand aucun passage n'a réussi depuis plus de 6 h ;
+    # l'en-tête du fil dit l'heure du dernier passage réussi et ce qu'il a publié (« rien de nouveau » n'est pas une panne)
+    wrap = '<div style="flex:2 1 660px;min-width:0;display:flex;flex-direction:column;gap:20px">'
+    t = sub(t, wrap, wrap + '\n          <sc-if value="{{ homeAlert }}" hint-placeholder-val="{{ false }}"><div role="status" style="background:#FFF1EA;border:1px solid #F2C9B5;'
+            'border-left:3px solid #C2361D;border-radius:10px;padding:14px 18px;font-size:14px;line-height:1.5;color:#1A1410">'
+            '<div style="font-weight:500;margin-bottom:2px">{{ homeAlertTitle }}</div><div style="color:#4A3F37">{{ homeAlertText }}</div>'
+            '<div style="font-size:12px;color:#8C8077;margin-top:6px">{{ homeAlertMeta }}</div></div></sc-if>')
+    t = sub(t, '<span style="font-size:13.5px;font-weight:500">Le fil</span>',
+            '<span style="font-size:13.5px;font-weight:500">Le fil</span><span style="font-size:12px;color:#8C8077">{{ filStatus }}</span>')
+
     # ------------------------------------------------------------ script : pont de données (état du composant)
     t = sub(t, "class Component extends DCLogic {", (ROOT / "dc_bridge.js").read_text(encoding="utf-8") + "\nclass Component extends DCLogic {\n"
             + (ROOT / "dc_methods.js").read_text(encoding="utf-8"))
