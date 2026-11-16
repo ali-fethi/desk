@@ -92,3 +92,25 @@ def test_acquired_intangibles_counted_once(mem, monkeypatch):
         mem.execute("INSERT INTO quotes (id, entity, day, price, currency, session, source) VALUES (?,?,?,?,?,?,?)", (f"{ent}:d", ent, "2026-11-12", 1.0, "USD", "2026-11-12", "x"))
     assert round(cours.valuation("cisco", "2026-11-12T20:00:00Z", search=False)["ebitda"], 3) == round(15.0 + 0.7 + 0.916, 3)
     assert round(cours.valuation("nvidia", "2026-11-12T20:00:00Z", search=False)["ebitda"], 3) == round(15.0 + 2.843, 3)
+
+
+def test_valuation_mechanisms_validate():
+    ok = catalog.validate({"type": "scenarios", "why": "", "scenarios": [
+        {"nom": "Continuité", "ecart_croissance_pts": 0, "marge_pts": 0, "prime_pts": 0, "probabilite": 60},
+        {"nom": "Transition", "ecart_croissance_pts": -3, "marge_pts": -3, "prime_pts": 0, "probabilite": 40}]}, [])[0]
+    assert ok and ok["params"]["scenarios"][1]["dg"] == -3
+    # sans scénario de continuité, l'écart pondéré n'aurait pas de référence : refusé
+    assert catalog.validate({"type": "scenarios", "why": "", "scenarios": [
+        {"nom": "A", "ecart_croissance_pts": -1, "marge_pts": 0, "prime_pts": 0, "probabilite": 50},
+        {"nom": "B", "ecart_croissance_pts": -2, "marge_pts": 0, "prime_pts": 0, "probabilite": 50}]}, [])[0] is None
+    assert catalog.validate({"type": "precedent_compare", "why": "", "precedent": "2008-01-07", "lignes": [{"critere": "x", "precedent": "a", "cas": "b", "pourquoi": "c"}]}, [])[0] is None
+
+
+def test_abnormal_return_window(monkeypatch):
+    from veille import reaction
+    px = {("Acme", "2026-11-11"): 100.0, ("Acme", "2026-11-12"): 95.0, ("Acme", "2026-11-13"): 93.1,
+          ("Idx", "2026-11-11"): 1000.0, ("Idx", "2026-11-12"): 996.0, ("Idx", "2026-11-13"): 992.0}
+    monkeypatch.setattr(reaction.cours, "close", lambda n, at: {"session": at[:10], "price": px[(n, at[:10])], "source": "s"})
+    r = reaction.window("Acme", "2026-11-11", "2026-11-13", ("Idx", "indice"), shares=1e9)
+    assert round(r["cumul"]["societe"], 4) == -0.069 and round(r["bhar_marche"], 4) == round(0.931 / 0.992 - 1, 4)
+    assert round(r["valeur_anormale_marche"] / 1e9, 2) == round(100 * r["bhar_marche"], 2)

@@ -21,6 +21,10 @@ CATALOG = {
     "controle": "Offre publique ou montée au capital : la participation de l'acquéreur face aux seuils du droit français (majorité, deux tiers en assemblée extraordinaire, 90 % du retrait obligatoire), et ce que change la part des titres restants apportés. Paramètres : detention_fig (% du capital), prix_fig (facultatif).",
     "transaction": "Transaction (acquisition, fusion, prise de participation) : le multiple payé selon le prix, et ce que les synergies changent. Paramètres : prix_fig (montant payé : valeur d'entreprise, ou valeur des titres si base = « titres »), base (« ve » ou « titres »), agregat_fig (EBITDA, chiffre d'affaires ou résultat de la cible, sur la même période), synergies_fig (facultatif, synergies annuelles annoncées), dette_nette_fig (facultatif, dette nette de la cible, pour passer de la valeur des titres à la valeur d'entreprise).",
     "resultats": "Résultats : décomposition de la variation du résultat entre l'effet croissance (chiffre d'affaires à marge constante) et l'effet marge, avec une marge supposée à faire varier. Paramètres : ca_fig, ca_prec_fig (chiffre d'affaires de la période et de la période comparable), res_fig, res_prec_fig (résultat d'exploitation ou autre résultat, mêmes périodes).",
+    "lecture_inverse": "Lecture inverse du multiple (société cotée dont le Desk calcule la valorisation) : la croissance de l'EBITDA compatible avec la valeur d'entreprise du jour, flux intermédiaires compris (DCF résolu), avec durée, multiple de sortie, marge, taux et conversion en trésorerie réglables. Aucun paramètre.",
+    "scenarios": "Scénarios pondérés (société cotée dont le Desk calcule la valorisation) : deux ou trois histoires valorisées par le même DCF ; l'exécution passe par la croissance et la marge, l'incertitude par une prime ajoutée au taux, le multiple de sortie est commun (aucun risque compté deux fois). L'écart pondéré découle des réglages, jamais une valeur attribuable à une personne. Paramètres : scenarios [{nom, description, ecart_croissance_pts, marge_pts (écart de marge d'EBITDA en fin de période), prime_pts, probabilite, invalide_si}].",
+    "comparables": "Comparables décomposés : le multiple VE/EBITDA de la société face à une à trois sociétés cotées comparables (valorisations calculées par le Desk), avec croissance et marge d'EBITDA de chacune, pour voir quelle part de l'écart s'explique par la croissance, la marge, le risque ou le modèle économique. Paramètres : pairs [noms exacts de sociétés cotées].",
+    "precedent_compare": "Précédent comparé : un tableau critère par critère entre un précédent de « precedents_verifies » et le cas, chaque ligne dépliable pour dire ce qu'elle change. Paramètres : precedent (sa date exacte dans precedents_verifies), lignes [{critere, precedent, cas, pourquoi}] (deux à quatre).",
     "ipo": "Introduction en Bourse : capitalisation implicite selon le prix dans la fourchette (et au-delà), produit levé, multiple d'un revenu publié. Paramètres : prix_bas_fig, prix_haut_fig, actions_apres_fig (actions en circulation après l'opération), actions_offertes_fig (facultatif), revenu_fig (facultatif, ex. revenu annualisé).",
 }
 TYPES = list(CATALOG)
@@ -63,6 +67,10 @@ PARAMS_SCHEMA = {
         "res_prec_fig": {"type": "integer"},
         "scenarios": {"type": "array", "items": {"type": "object", "properties": {"label": {"type": "string"}, "pct": {"type": "number"}},
                                                  "required": ["label", "pct"], "additionalProperties": False}},
+        "pairs": {"type": "array", "items": {"type": "string"}}, "precedent": {"type": "string"},
+        "lignes": {"type": "array", "items": {"type": "object", "properties": {"critere": {"type": "string"}, "precedent": {"type": "string"},
+                                                                          "cas": {"type": "string"}, "pourquoi": {"type": "string"}},
+                                             "required": ["critere", "precedent", "cas", "pourquoi"], "additionalProperties": False}},
         "why": {"type": "string"},
     },
     "required": ["type", "why"],
@@ -166,6 +174,27 @@ def validate(m: dict | None, figs: list[dict]) -> tuple[dict | None, str]:
                 raise ValueError("devises différentes")
             if min(figs[out["ca_fig"]]["value"], figs[out["ca_prec_fig"]]["value"]) <= 0:
                 raise ValueError("chiffre d'affaires nul")
+        elif t == "lecture_inverse":
+            out = {}
+        elif t == "scenarios" and m.get("scenarios") and isinstance(m["scenarios"][0], dict) and "nom" in m["scenarios"][0]:
+            sc = []
+            for x in m["scenarios"][:3]:
+                sc.append({"nom": str(x["nom"])[:40], "description": str(x.get("description", ""))[:220], "invalide_si": str(x.get("invalide_si", ""))[:200],
+                           "dg": max(-15.0, min(10.0, float(x.get("ecart_croissance_pts", 0)))), "dm": max(-20.0, min(10.0, float(x.get("marge_pts", 0)))),
+                           "prime": max(0.0, min(6.0, float(x.get("prime_pts", 0)))), "w": max(0.0, min(100.0, float(x.get("probabilite", 0))))})
+            if len(sc) < 2 or not any(x["dg"] == 0 and x["dm"] == 0 and x["prime"] == 0 for x in sc):
+                raise ValueError("scénarios : au moins deux, dont une continuité (aucun écart)")
+            out = {"scenarios": sc}
+        elif t == "comparables":
+            pairs = [str(x)[:60] for x in (m.get("pairs") or []) if str(x).strip()][:3]
+            if not pairs:
+                raise ValueError("comparables : au moins une société")
+            out = {"pairs": pairs}
+        elif t == "precedent_compare":
+            lignes = [{k: str(x[k])[:240] for k in ("critere", "precedent", "cas", "pourquoi")} for x in (m.get("lignes") or [])][:4]
+            if len(lignes) < 2 or not m.get("precedent"):
+                raise ValueError("précédent comparé : un précédent vérifié et au moins deux lignes")
+            out = {"precedent": str(m["precedent"])[:10], "lignes": lignes}
         else:
             return None, f"type inconnu {t}"
     except (ValueError, TypeError, KeyError) as e:

@@ -110,11 +110,11 @@ def build():
             '<sc-if value="{{ showBack }}" hint-placeholder-val="{{ false }}">\n        <button sc-camel-on-click="{{ goHome }}"')
     lex_start = t.index('      <button sc-camel-on-click="{{ goLexique }}"')
     lex_end = t.index("      </button>", lex_start) + len("      </button>")
-    t = t[:lex_start] + '<sc-if value="{{ showLearning }}" hint-placeholder-val="{{ false }}">\n' + t[lex_start:lex_end] + "\n      </sc-if>" + t[lex_end:]
+    t = t[:lex_start] + t[lex_end:]   # lexique : retiré du gabarit (décision d'Ali, 16 nov. : plus d'anneau ni de révision)
     side = t.index('<div style="flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:20px">')
     first = t.index("<section", side)
     wsec = t.rindex("<section", side, t.index('<span style="font-size:13.5px;font-weight:500">Le fil</span>', side))
-    t = t[:first] + '<sc-if value="{{ showLearning }}" hint-placeholder-val="{{ false }}">\n          ' + t[first:wsec] + "</sc-if>\n\n          " + t[wsec:]
+    t = t[:first] + t[wsec:]   # anneau « Notions comprises », pastilles de notions et cartes de révision : retirés définitivement de l'accueil
 
     # ------------------------------------------------------------ accueil : l'événement phare de la veille
     t = sub(t, '<span style="width:6px;height:6px;border-radius:50%;background:#F06A2A;"></span>Dossier en cours</span>',

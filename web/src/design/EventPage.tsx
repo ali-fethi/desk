@@ -4,7 +4,7 @@
 // professeur, qui reçoit ce que le lecteur regarde et manipule. Rien d'interne n'est affiché ; sources et calculs restent accessibles.
 import { useEffect, useRef, useState } from 'react'
 import { get, send } from '../api'
-import { MechanismView, figTxt, type Fig } from '../live/mechanisms'
+import { MechanismView, ValoContext, figTxt, type Fig } from '../live/mechanisms'
 import { Explorer } from './Explorer'
 import '../live/live.css'
 import './design.css'
@@ -149,7 +149,10 @@ export function EventPage({ id }: { id: string }) {
   const [err, setErr] = useState('')
   const state = useRef<Record<string, any>>({})
   useEffect(() => {
-    get<any>(`/api/veille/event/${id}`).then(r => { setE(r); document.title = `${r.page?.titre || r.title} — Desk` }).catch(x => setErr(String(x)))
+    get<any>(`/api/veille/event/${id}`).then(r => {
+      if (r.article && !location.search.includes('page=1')) { location.replace(r.article); return }   // article interactif conçu dans Claude Design
+      setE(r); document.title = `${r.page?.titre || r.title} — Desk`
+    }).catch(x => setErr(String(x)))
     send('POST', `/api/veille/event/${id}/view`, {}).catch(() => {})
     window.scrollTo(0, 0)
   }, [id])
@@ -163,6 +166,7 @@ export function EventPage({ id }: { id: string }) {
   const onState = (k: string) => (s: any) => { state.current = { ...state.current, [k]: s } }
   const simple = page.profondeur === 'simple'
   return (
+    <ValoContext.Provider value={e.valorisation}>
     <main className="ep">
       <header className="ep-head">
         <div className="ep-meta"><span className="ep-chip">{(page as any).rubrique || e.category}{((page as any).zone || e.zone) ? `, ${(page as any).zone || e.zone}` : ''}</span><span>{day(e.source_published_at)}</span>
@@ -197,5 +201,6 @@ export function EventPage({ id }: { id: string }) {
       </div>
       <ProfPanel eventId={id} page={page} state={state} />
     </main>
+    </ValoContext.Provider>
   )
 }

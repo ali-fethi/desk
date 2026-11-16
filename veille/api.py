@@ -99,6 +99,8 @@ def event(eid: str):
         e["valorisation"] = cours.valuation(rows[0]["company"], at, search=False) if rows[0].get("company") and at else None
     except Exception:
         e["valorisation"] = None
+    from veille.article import ARTICLES
+    e["article"] = f"/dc/article-{ARTICLES[eid]['page']}.html" if eid in ARTICLES else None
     try:   # page vivante : ce qui a suivi, calculé à la lecture (l'analyse datée n'est jamais réécrite)
         from veille import suite
         e["suite"] = suite.build(eid)
@@ -175,6 +177,16 @@ def import_article(body: dict = Body(...)):
 def imports_list():
     from veille import importer
     return importer.imports()
+
+
+@router.get("/article/{eid}")
+def article_(eid: str):
+    """Données d'un article interactif (gabarit Claude Design) : valorisation, réaction du marché, chiffres du trimestre."""
+    from veille import article
+    d = article.data(eid)
+    if not d:
+        raise HTTPException(404, "pas d'article interactif pour cet événement")
+    return d
 
 
 @router.get("/sante")

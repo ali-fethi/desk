@@ -96,6 +96,10 @@ dans ce cas. Aucun bloc ne répète le chapeau.
 « regles_applicables » : des règles de droit, exactes ; utilise-les telles quelles (seuils, conditions, références), sans les
 présenter comme inconnues, et sans confondre la part non détenue par un acquéreur avec le flottant.
 « rubrique » et « zone » : ceux de l'événement lui-même (la zone de l'acteur, pas celle du journal qui le rapporte).
+Mécanismes de valorisation (lecture_inverse, scenarios, comparables, precedent_compare) : choisis-les seulement quand l'événement pose
+une question de valeur (que suppose le prix, que vaut l'entreprise selon les histoires possibles, l'écart avec les comparables tient-il,
+le précédent ressemble-t-il vraiment) ; jamais par habitude. lecture_inverse et scenarios exigent « valorisation_du_desk_disponible » ;
+precedent_compare exige un précédent de « precedents_verifies ». Les probabilités et écarts des scénarios sont tes hypothèses : dis-le.
 « chiffres_cles » : deux à quatre identifiants, les chiffres qui portent l'idée centrale et l'analyse (prix et multiple payés,
 valorisation au cours du jour, croissance, marge, montant en jeu), pas ceux que le visuel montre déjà, jamais un détail anecdotique
 (âge d'un dirigeant, date, numéro d'article).
@@ -139,6 +143,16 @@ def _precedents(ev) -> list:
         return []
 
 
+def _has_valo(ev) -> bool:
+    """Les mécanismes lecture_inverse et scenarios n'ont de sens que si le Desk calcule la valorisation de la société."""
+    try:
+        from veille import cours
+        v = cours.valuation(ev.get("company") or "", _valo_at(ev), search=False) if ev.get("company") else None
+        return bool(v and v.get("ev") and v.get("ebitda", 0) > 0 and v.get("conversion"))
+    except Exception:
+        return False
+
+
 def _context(ev, srcs) -> str:
     from veille.analyse import long_excerpt
     c = ev["card"]
@@ -170,7 +184,8 @@ def _context(ev, srcs) -> str:
                "enquete": {k: inv.get(k) for k in ("questions", "conclusion", "manque_decisif")} if inv else None,
                "regles_applicables": [REGLES[k] for k in REGLES if k == "controle" and (ev.get("domain") in ("fusions-acquisitions",) or ev["category"] in ("fusions et acquisitions", "opérations sur le capital"))],
                "histoire_suivie": th,
-               "precedents_verifies": _precedents(ev)}
+               "precedents_verifies": _precedents(ev),
+               "valorisation_du_desk_disponible": _has_valo(ev)}
     return json.dumps(payload, ensure_ascii=False) + "\n\n" + "\n\n".join(blocks)
 
 
@@ -194,7 +209,50 @@ def _bad(text, figs) -> list[str]:
     return _unsourced_numbers({"headline": text, "dek": "", "points": [], "caveat": ""}, figs)
 
 
-def _resolve_visual(v: dict, idx: dict, figs: list, series_ok: set) -> dict | None:
+def _valo_at(ev: dict) -> str:
+    """Date d'information de la valorisation : celle de la source « Données du Desk » de l'événement."""
+    d = next((x for x in ev.get("sources") or [] if x.get("role") == "donnees"), None)
+    return (d or {}).get("published_at") or ev["source_published_at"]
+
+
+def _enrich(mech: dict, ev: dict) -> dict | None:
+    """Mécanismes de valorisation : ils n'existent que si les données existent (valorisation du Desk, comparables calculés, précédent
+    vérifié). Sinon le visuel est retiré plutôt que montré vide ou alimenté par des chiffres inventés."""
+    from veille import cours
+    t, at = mech["type"], _valo_at(ev)
+    if t in ("lecture_inverse", "scenarios"):
+        v = cours.valuation(ev.get("company") or "", at, search=False) if ev.get("company") else None
+        return mech if v and v.get("ev") and v.get("ebitda", 0) > 0 and v.get("conversion") else None
+    if t == "comparables":
+        own = cours.valuation(ev.get("company") or "", at, search=False) if ev.get("company") else None
+        if not own or not own.get("ev_ebitda"):
+            return None
+        row = lambda n, v: {"nom": n, "ve_ebitda": v.get("ev_ebitda"), "croissance": v.get("ebitda_growth"),
+                            "marge": (v["ebitda"] / v["revenue"]) if v.get("revenue") and v.get("ebitda") else None,
+                            "conversion": v.get("conversion"), "seance": v["quote"]["session"], "source": v["source"]}
+        data = [row(own["name"], own)]
+        for n in mech["params"]["pairs"]:
+            try:
+                pv = cours.valuation(n, at)
+            except Exception:
+                pv = None
+            if pv and pv.get("ev_ebitda"):
+                data.append(row(pv["name"], pv))
+        if len(data) < 2:
+            return None
+        mech["params"]["donnees"] = data
+        return mech
+    if t == "precedent_compare":
+        prec = json.loads(db.q("SELECT precedents FROM events WHERE id=?", (ev["id"],))[0]["precedents"] or "[]")
+        p = next((x for x in prec if x["date"][:7] == mech["params"]["precedent"][:7]), None)
+        if not p:
+            return None
+        mech["params"]["verifie"] = {k: p[k] for k in ("date", "fait", "source", "url", "differences")}
+        return mech
+    return mech
+
+
+def _resolve_visual(v: dict, idx: dict, figs: list, series_ok: set, ev: dict | None = None) -> dict | None:
     """Visuel validé et prêt à rendre (identifiants de chiffres → indices), ou None."""
     try:
         p = json.loads(v.get("params_json") or "{}")
@@ -219,6 +277,8 @@ def _resolve_visual(v: dict, idx: dict, figs: list, series_ok: set) -> dict | No
         if "items" in m:
             m["items"] = [{**i, "fig": idx.get(i.get("fig"), -1)} for i in m["items"]]
         mech, why = validate({**m, "why": v.get("legende", "")}, figs)
+        if mech and ev is not None:
+            mech = _enrich(mech, ev)
         return {**base, "mechanism": mech} if mech else None
     if t == "chronologie":
         et = [e for e in p.get("etapes", []) if re.fullmatch(r"\d{4}-\d{2}(-\d{2})?", str(e.get("date", "")))][:10]
@@ -288,10 +348,10 @@ def compose(event_id: str, model: str = ANALYSIS_MODEL, effort: str = "high") ->
     series_ok = set((ev["card"].get("donnees") or {}).get("series", []))
     from veille.donnees import SERIES
     series_ok |= set(SERIES)
-    vc = _resolve_visual(page["visuel_central"], idx, kept, series_ok)
+    vc = _resolve_visual(page["visuel_central"], idx, kept, series_ok, ev)
     for b in page["blocs"]:
         if b["type"] == "visuel" and isinstance(b.get("items"), dict):
-            b["visuel"] = _resolve_visual(b["items"], idx, kept, series_ok)
+            b["visuel"] = _resolve_visual(b["items"], idx, kept, series_ok, ev)
     page["blocs"] = [b for b in page["blocs"] if b["type"] != "visuel" or b.get("visuel")]
     out = {"version": 1, "idee_centrale": page["idee_centrale"], "profondeur": page["profondeur"], "rubrique": page.get("rubrique"), "zone": page.get("zone"),
            "chiffres_cles": [idx[i] for i in page.get("chiffres_cles", []) if i in idx][:4], "titre": page["titre"], "chapeau": page["chapeau"],

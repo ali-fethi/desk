@@ -1,0 +1,325 @@
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FBF4EE;-webkit-font-smoothing:antialiased}
+html{scroll-behavior:smooth}
+a{color:#1A1410}a:hover{color:#D9561C}
+textarea:focus,input:focus{outline:none}
+button:focus-visible,input:focus-visible{outline:2px solid #D9561C;outline-offset:2px}
+::selection{background:#FFE4D2}
+input[type=range]{accent-color:#F06A2A;height:18px;margin:0}
+@keyframes rise{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</helmet>
+<div style="min-height:100vh;background:#FBF4EE;color:#1A1410;font-family:'Geist', system-ui, sans-serif;font-size:14px">
+
+  <header style="position:sticky;top:0;z-index:20;background:rgba(251,244,238,0.9);backdrop-filter:blur(10px);border-bottom:1px solid #EADFD4">
+    <div style="max-width:1360px;margin:0 auto;padding:10px 32px;display:flex;align-items:center;gap:24px">
+      <a href="Desk v11.dc.html" style="text-decoration:none;font:400 24px 'Newsreader', serif;letter-spacing:-0.02em;color:#1A1410">Desk</a>
+      <a href="Desk v11.dc.html" style="text-decoration:none;white-space:nowrap;font:400 13.5px 'Geist', sans-serif;color:#8C8077">← Le fil</a>
+      <div style="flex:1"></div>
+      <div style="position:relative;flex:0 1 600px;min-width:0">
+        <div style="display:flex;gap:8px;align-items:center;background:#FFFFFF;border:1px solid #E3D6CA;border-radius:999px;padding:4px 4px 4px 16px">
+          <input value="{{ chatInput }}" onChange="{{ setChatInput }}" onKeyDown="{{ chatKey }}" placeholder="{{ chatPlaceholder }}" style="flex:1;min-width:0;border:0;background:transparent;font:400 14px 'Geist', sans-serif;color:#1A1410;padding:7px 0"></input>
+          <button onClick="{{ sendChat }}" style="cursor:pointer;border:0;background:#F06A2A;color:#FFFFFF;border-radius:999px;padding:7px 14px;font:500 13px 'Geist', sans-serif" style-hover="background:#D9561C">Demander</button>
+        </div>
+        <sc-if value="{{ hasMessages }}" hint-placeholder-val="{{ false }}">
+          <div style="position:absolute;right:0;top:calc(100% + 8px);width:min(580px, calc(100vw - 32px));background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;box-shadow:0 24px 50px -20px rgba(21,23,28,0.3);animation:rise .2s ease-out">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px 0">
+              <span style="font-size:12.5px;font-weight:500;color:#8C8077">Le professeur voit : {{ ctxShort }}</span>
+              <button onClick="{{ closeChat }}" aria-label="Fermer" style="cursor:pointer;border:0;background:transparent;font-size:18px;line-height:1;color:#A89A8E;padding:0">×</button>
+            </div>
+            <div style="max-height:min(60vh, 460px);overflow-y:auto;padding:10px 16px 16px;display:flex;flex-direction:column;gap:12px">
+              <sc-for list="{{ messages }}" as="m" hint-placeholder-count="1">
+                <div style="align-self:{{ m.align }};max-width:90%;background:{{ m.bg }};border-radius:10px;padding:{{ m.pad }};font-family:{{ m.ff }};font-size:{{ m.fs }};line-height:1.55;white-space:pre-wrap">{{ m.text }}</div>
+              </sc-for>
+              <sc-if value="{{ chatBusy }}" hint-placeholder-val="{{ false }}">
+                <div style="font-size:13px;color:#A89A8E">Le professeur rédige sa réponse…</div>
+              </sc-if>
+            </div>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+    <div style="border-top:1px solid #F3EAE1;background:rgba(255,255,255,0.55)">
+      <div style="max-width:1360px;margin:0 auto;padding:8px 32px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;font-size:13px">
+        <span style="color:#8C8077;white-space:nowrap">Ta lecture</span>
+        <span style="white-space:nowrap"><span style="color:#B4440F;font-weight:600;font-variant-numeric:tabular-nums">{{ expTxt }}</span> exposés à Huang</span>
+        <div style="flex:1 1 200px;min-width:160px;position:relative;height:8px;border-radius:4px;background:#F1E8DF;overflow:hidden">
+          <div style="position:absolute;right:0;top:0;bottom:0;width:{{ expW }};background:#F06A2A;transition:width .25s"></div>
+          <div style="position:absolute;right:{{ mktPos }};top:0;bottom:0;width:2px;background:#1A1410"></div>
+        </div>
+        <span style="white-space:nowrap;color:#5C524A">Marché le 13 nov. : <span style="color:#B4440F;font-weight:600">−80 Md$</span></span>
+      </div>
+    </div>
+  </header>
+
+  <div style="position:relative;overflow:hidden">
+    <div style="position:absolute;top:-340px;left:-240px;width:1000px;height:700px;background:radial-gradient(closest-side,rgba(255,138,76,0.12),rgba(255,138,76,0.03) 55%,rgba(255,138,76,0));pointer-events:none"></div>
+    <main style="position:relative;max-width:1360px;margin:0 auto;padding:36px 32px 100px;display:flex;flex-direction:column;gap:28px">
+
+      <section style="display:flex;flex-direction:column;gap:18px">
+        <div style="display:flex;gap:8px 12px;align-items:center;font-size:12.5px;color:#8C8077;flex-wrap:wrap"><span style="background:#FFEBDD;color:#B4440F;border-radius:999px;padding:3px 10px;white-space:nowrap">Gouvernance et valorisation</span><span style="white-space:nowrap">16 novembre 2026</span></div>
+        <h1 style="font:400 clamp(40px, 5.6vw, 88px)/0.98 'Newsreader', serif;letter-spacing:-0.04em;margin:0">Sans Jensen Huang, que vaut Nvidia ?</h1>
+        <p style="font:400 clamp(18px, 1.6vw, 23px)/1.5 'Newsreader', serif;color:#5C524A;margin:0;max-width:1100px;text-wrap:pretty">Le fondateur a quitté toutes ses fonctions le 12 novembre et l'action a reculé de 2 %. Pour savoir si c'est peu ou beaucoup, il faut lire ce que le prix suppose, puis le confronter à des scénarios que tu règles toi-même.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:12.5px;color:#5C524A">
+          <span style="display:flex;gap:6px;align-items:center;white-space:nowrap"><span style="font-weight:500;border-bottom:1.5px solid #1A1410;color:#1A1410">162,85 $</span>vérifié ou confirmé</span>
+          <span style="display:flex;gap:6px;align-items:center;white-space:nowrap"><span style="border-bottom:1.5px dashed #A89A8E;font-style:italic">Altimeter</span>rapporté, non confirmé</span>
+          <span style="display:flex;gap:6px;align-items:center;white-space:nowrap"><span style="color:#B4440F;font-weight:600">202 Md$</span>calculé à partir des faits</span>
+          <span style="display:flex;gap:6px;align-items:center;white-space:nowrap"><span style="background:#FFE4D2;color:#7A2E0B;border-radius:4px;padding:1px 6px;font-weight:500">5 ans</span>ton hypothèse, réglable</span>
+          <span style="display:flex;gap:6px;align-items:center;white-space:nowrap"><span style="border-bottom:1px dotted #B4440F">EBITDA</span>clique pour la définition</span>
+        </div>
+      </section>
+
+      <section style="display:grid;grid-template-columns:repeat(auto-fit, minmax(230px, 1fr));gap:12px">
+        <div style="background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px"><span style="font-weight:600">12 nov.</span><span style="color:#5C524A;border:1px solid #1A1410;border-radius:999px;padding:1px 8px;white-space:nowrap">Confirmé par Nvidia</span></div>
+          <p style="margin:0;font:400 15.5px/1.5 'Newsreader', serif;text-wrap:pretty">Huang démissionne de ses fonctions de président, directeur général et administrateur. Colette Kress, directrice financière, assure l'intérim. Harvey Jones est nommé <button onClick="{{ tg.pne }}" style="cursor:help;border:0;background:transparent;padding:0;font:inherit;color:inherit;border-bottom:1px dotted #B4440F">président non exécutif</button> du conseil. Une enquête indépendante du conseil est en cours, sans date de fin.</p>
+          <sc-if value="{{ op.pne }}" hint-placeholder-val="{{ false }}"><div style="background:#FFF6EF;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.5;animation:rise .2s">{{ def.pne }}</div></sc-if>
+        </div>
+        <div style="background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px"><span style="font-weight:600">13 nov.</span><span style="color:#5C524A;border:1px solid #1A1410;border-radius:999px;padding:1px 8px;white-space:nowrap">Vérifié</span></div>
+          <p style="margin:0;font:400 15.5px/1.5 'Newsreader', serif;text-wrap:pretty">L'action recule de <span style="font-weight:500;border-bottom:1.5px solid #1A1410">2,01 %</span> et clôture à <span style="font-weight:500;border-bottom:1.5px solid #1A1410">162,85 $</span>, soit une <button onClick="{{ tg.cap }}" style="cursor:help;border:0;background:transparent;padding:0;font:inherit;color:inherit;border-bottom:1px dotted #B4440F">capitalisation</button> d'environ <span style="font-weight:500;border-bottom:1.5px solid #1A1410">3 925 Md$</span>.</p>
+          <sc-if value="{{ op.cap }}" hint-placeholder-val="{{ false }}"><div style="background:#FFF6EF;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.5;animation:rise .2s">{{ def.cap }}</div></sc-if>
+          <div style="font-size:12.5px;color:#5C524A;margin-top:auto">Valeur effacée : <span style="color:#B4440F;font-weight:600">≈ 80 Md$</span></div>
+        </div>
+        <div style="background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px"><span style="font-weight:600">Valorisation</span><span style="color:#5C524A;border:1px solid #1A1410;border-radius:999px;padding:1px 8px;white-space:nowrap">Vérifié</span></div>
+          <p style="margin:0;font:400 15.5px/1.5 'Newsreader', serif;text-wrap:pretty"><span style="font-weight:500;border-bottom:1.5px solid #1A1410">19,4×</span> l'<button onClick="{{ tg.ebitda }}" style="cursor:help;border:0;background:transparent;padding:0;font:inherit;color:inherit;border-bottom:1px dotted #B4440F">EBITDA</button> sur <button onClick="{{ tg.ttm }}" style="cursor:help;border:0;background:transparent;padding:0;font:inherit;color:inherit;border-bottom:1px dotted #B4440F">douze mois glissants</button>, un EBITDA en hausse de <span style="font-weight:500;border-bottom:1.5px solid #1A1410">52 %</span> sur un an.</p>
+          <sc-if value="{{ op.ebitda }}" hint-placeholder-val="{{ false }}"><div style="background:#FFF6EF;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.5;animation:rise .2s">{{ def.ebitda }}</div></sc-if>
+          <sc-if value="{{ op.ttm }}" hint-placeholder-val="{{ false }}"><div style="background:#FFF6EF;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.5;animation:rise .2s">{{ def.ttm }}</div></sc-if>
+          <div style="font-size:12.5px;color:#5C524A;margin-top:auto">EBITDA implicite : 3 925 ÷ 19,4 = <span style="color:#B4440F;font-weight:600">202 Md$</span></div>
+        </div>
+        <div style="background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px"><span style="font-weight:600">Trimestre clos le 26 juil.</span><span style="color:#5C524A;border:1px solid #1A1410;border-radius:999px;padding:1px 8px;white-space:nowrap">Vérifié</span></div>
+          <p style="margin:0;font:400 15.5px/1.5 'Newsreader', serif;text-wrap:pretty"><span style="font-weight:500;border-bottom:1.5px solid #1A1410">96,2 Md$</span> de chiffre d'affaires, <span style="font-weight:500;border-bottom:1.5px solid #1A1410">66,2 %</span> de <button onClick="{{ tg.marge }}" style="cursor:help;border:0;background:transparent;padding:0;font:inherit;color:inherit;border-bottom:1px dotted #B4440F">marge opérationnelle</button>.</p>
+          <sc-if value="{{ op.marge }}" hint-placeholder-val="{{ false }}"><div style="background:#FFF6EF;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.5;animation:rise .2s">{{ def.marge }}</div></sc-if>
+        </div>
+        <div style="background:rgba(255,255,255,0.55);border:1px dashed #D6C9BD;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px"><span style="font-weight:600">15 nov.</span><span style="color:#8C8077;border:1px dashed #A89A8E;border-radius:999px;padding:1px 8px;white-space:nowrap">Rapporté par CNBC</span></div>
+          <p style="margin:0;font:400 15.5px/1.5 'Newsreader', serif;color:#5C524A;text-wrap:pretty">Les actionnaires <span style="border-bottom:1.5px dashed #A89A8E;font-style:italic">Altimeter et Atreides</span> demandent au conseil d'envisager un retour de Huang. Une pétition publique s'y ajoute, sans valeur juridique.</p>
+          <div style="font-size:12.5px;color:#8C8077;margin-top:auto">Non confirmé à ce stade</div>
+        </div>
+      </section>
+
+      <section style="background:#1A1410;color:#FFFFFF;border-radius:10px;padding:28px 32px;display:flex;flex-wrap:wrap;gap:20px 48px;align-items:center;background-image:radial-gradient(600px 220px at 100% 0%,rgba(240,106,42,0.22),rgba(240,106,42,0))">
+        <div style="flex:1 1 440px;min-width:0">
+          <div style="font-size:12.5px;color:#C4B5A8">La question d'analyste</div>
+          <h2 style="font:400 clamp(28px, 3vw, 44px)/1.08 'Newsreader', serif;letter-spacing:-0.03em;margin:8px 0 0">Quelle part des 3 925 Md$ dépend de Huang ?</h2>
+          <p style="font:400 16px/1.55 'Newsreader', serif;color:#E2D6CB;margin:12px 0 0;text-wrap:pretty">Un analyste ne répond pas d'un chiffre. Il lit le multiple à l'envers, vérifie si une comparaison peut isoler une « prime Huang », puis pondère des scénarios. La réponse ci-contre bouge avec tes hypothèses plus bas.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px">
+            <a href="#s1" style="text-decoration:none;color:#FFFFFF;border:1px solid #4A3D33;border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap">1 · Ce que 19,4× suppose</a>
+            <a href="#s2" style="text-decoration:none;color:#FFFFFF;border:1px solid #4A3D33;border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap">2 · Les comparables ne suffisent pas</a>
+            <a href="#s3" style="text-decoration:none;color:#FFFFFF;border:1px solid #4A3D33;border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap">3 · Trois scénarios</a>
+            <a href="#s4" style="text-decoration:none;color:#FFFFFF;border:1px solid #4A3D33;border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap">4 · Le précédent Schultz</a>
+          </div>
+        </div>
+        <div style="flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
+            <span style="font:400 clamp(48px, 5vw, 72px)/1 'Newsreader', serif;letter-spacing:-0.03em;color:#FFB07A;font-variant-numeric:tabular-nums">{{ expTxt }}</span>
+            <span style="font-size:15px;color:#E2D6CB">soit {{ expPct }} de la capitalisation</span>
+          </div>
+          <p style="margin:0;font:400 16px/1.5 'Newsreader', serif;color:#FFFFFF;text-wrap:pretty">{{ verdict }}</p>
+        </div>
+      </section>
+
+      <section id="s1" style="scroll-margin-top:120px;background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;overflow:hidden">
+        <div style="padding:26px 32px 0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:baseline">
+          <h2 style="font:400 clamp(26px, 2.4vw, 36px)/1.1 'Newsreader', serif;letter-spacing:-0.025em;margin:0"><span style="color:#B5A79A">1</span> Ce que 19,4× suppose sur l'avenir</h2>
+          <span style="font-size:13px;color:#8C8077">Réflexe : partir du prix et demander ce qu'il exige</span>
+        </div>
+        <div style="padding:20px 32px 28px;display:flex;flex-wrap:wrap;gap:28px 48px">
+          <div style="flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:18px">
+            <p style="margin:0;font:400 17px/1.55 'Newsreader', serif;text-wrap:pretty">Un <button onClick="{{ tg.mult }}" style="cursor:help;border:0;background:transparent;padding:0;font:inherit;color:inherit;border-bottom:1px dotted #B4440F">multiple</button> condense trois paris : combien l'EBITDA va croître, avec quelles marges, et pendant combien de temps. On le lit à l'envers : quelle croissance faut-il pour que payer 19,4× aujourd'hui reste raisonnable ?</p>
+            <sc-if value="{{ op.mult }}" hint-placeholder-val="{{ false }}"><div style="background:#FFF6EF;border-radius:8px;padding:8px 12px;font-size:13.5px;line-height:1.5;animation:rise .2s">{{ def.mult }}</div></sc-if>
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <sc-for list="{{ s1Sliders }}" as="sl" hint-placeholder-count="4">
+                <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center">
+                  <button onClick="{{ sl.tg }}" style="cursor:help;justify-self:start;border:0;background:transparent;padding:0;font:500 13.5px 'Geist', sans-serif;color:#1A1410;border-bottom:1px dotted #B4440F;text-align:left">{{ sl.label }}</button>
+                  <span style="background:#FFE4D2;color:#7A2E0B;border-radius:4px;padding:1px 7px;font:600 13px 'Geist', sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap">{{ sl.disp }}</span>
+                  <input type="range" min="{{ sl.min }}" max="{{ sl.max }}" step="{{ sl.step }}" value="{{ sl.val }}" onChange="{{ sl.on }}" style="grid-column:1 / -1;width:100%"></input>
+                  <sc-if value="{{ sl.open }}" hint-placeholder-val="{{ false }}"><div style="grid-column:1 / -1;background:#FFF6EF;border-radius:8px;padding:8px 12px;font-size:13px;line-height:1.5;animation:rise .2s">{{ sl.def }}</div></sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="flex:1 1 460px;min-width:0;display:flex;flex-direction:column;gap:14px">
+            <div style="background:#FFF8F3;border:1px solid #F3E2D4;border-radius:10px;padding:18px 20px">
+              <p style="margin:0;font:400 20px/1.45 'Newsreader', serif;text-wrap:pretty">Pour justifier 19,4×, l'EBITDA doit croître de <span style="color:#B4440F;font-weight:500">{{ gETxt }} par an</span> pendant <span style="background:#FFE4D2;color:#7A2E0B;border-radius:4px;padding:0 5px">{{ nTxt }}</span>, puis être valorisé <span style="background:#FFE4D2;color:#7A2E0B;border-radius:4px;padding:0 5px">{{ exitTxt }}</span>.</p>
+              <p style="margin:10px 0 0;font:400 15.5px/1.5 'Newsreader', serif;color:#5C524A;text-wrap:pretty">{{ s1Compare }}</p>
+              <p style="margin:8px 0 0;font:400 15.5px/1.5 'Newsreader', serif;color:#5C524A;text-wrap:pretty">{{ s1Rev }}</p>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:#8C8077"><span>EBITDA exigé, en Md$</span><span>{{ s1Formula }}</span></div>
+              <svg viewBox="0 0 560 200" style="width:100%;height:auto;display:block;margin-top:8px;overflow:visible">
+                <line x1="0" x2="560" y1="176" y2="176" style="stroke:#EADFD4;stroke-width:1"></line>
+                <sc-for list="{{ bars }}" as="b" hint-placeholder-count="6">
+                  <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="3" style="fill:{{ b.fill }};transition:all .25s"></rect>
+                  <text x="{{ b.cx }}" y="194" style="fill:#8C8077;font-size:11px;text-anchor:middle;font-family:'Geist', sans-serif">{{ b.lab }}</text>
+                  <text x="{{ b.cx }}" y="{{ b.ty }}" style="fill:{{ b.tfill }};font-size:12px;font-weight:600;text-anchor:middle;font-family:'Geist', sans-serif">{{ b.val }}</text>
+                </sc-for>
+              </svg>
+            </div>
+            <div style="font-size:12.5px;line-height:1.5;color:#8C8077">Calcul simplifié : on traite la capitalisation comme la valeur de l'entreprise et on ignore la trésorerie versée entre-temps. On suppose que la marge d'EBITDA suit la marge opérationnelle.</div>
+            <button onClick="{{ askS1 }}" style="cursor:pointer;align-self:flex-start;border:1px solid #E3D6CA;background:#FFFFFF;color:#1A1410;border-radius:999px;padding:7px 14px;font:500 13px 'Geist', sans-serif" style-hover="border-color:#1A1410">Ces hypothèses sont-elles réalistes, professeur ?</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="s2" style="scroll-margin-top:120px;background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;overflow:hidden">
+        <div style="padding:26px 32px 0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:baseline">
+          <h2 style="font:400 clamp(26px, 2.4vw, 36px)/1.1 'Newsreader', serif;letter-spacing:-0.025em;margin:0"><span style="color:#B5A79A">2</span> Pourquoi AMD ou Broadcom ne révèlent pas une « prime Huang »</h2>
+          <span style="font-size:13px;color:#8C8077">Réflexe : ne comparer que ce qui est comparable</span>
+        </div>
+        <div style="padding:20px 32px 28px;display:flex;flex-direction:column;gap:18px">
+          <p style="margin:0;font:400 17px/1.55 'Newsreader', serif;max-width:900px;text-wrap:pretty">L'idée tentante : Nvidia se paie plus cher que ses voisins, donc l'écart serait la valeur de son patron. Explique l'écart facteur par facteur et regarde ce qu'il reste.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <sc-for list="{{ factors }}" as="f" hint-placeholder-count="4">
+              <button onClick="{{ f.on }}" style="cursor:pointer;border:1px solid {{ f.line }};background:{{ f.bg }};color:{{ f.fg }};border-radius:999px;padding:7px 14px;display:flex;gap:8px;align-items:center;font:500 13.5px 'Geist', sans-serif;white-space:nowrap" style-hover="border-color:#1A1410"><span style="font-size:11px">{{ f.icon }}</span>{{ f.name }}</button>
+            </sc-for>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:#8C8077;margin-bottom:8px"><span>Écart de multiple entre Nvidia et un voisin</span><span>Schéma sans chiffres : les données d'AMD et Broadcom ne sont pas dans ce dossier</span></div>
+            <div style="display:flex;height:56px;border-radius:8px;overflow:hidden;gap:2px">
+              <sc-for list="{{ blocks }}" as="b" hint-placeholder-count="2">
+                <div style="flex:{{ b.flex }} 1 0;min-width:0;background:{{ b.bg }};color:{{ b.fg }};display:flex;align-items:center;justify-content:center;padding:0 10px;font:500 13px 'Geist', sans-serif;text-align:center;line-height:1.2;transition:flex .35s cubic-bezier(.3,.8,.3,1)">{{ b.label }}</div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:12px">
+            <sc-for list="{{ factorNotes }}" as="n" hint-placeholder-count="0">
+              <div style="background:#FFF8F3;border:1px solid #F3E2D4;border-radius:10px;padding:14px 16px;animation:rise .2s">
+                <div style="font-size:12.5px;font-weight:600;color:#B4440F">{{ n.name }}</div>
+                <div style="font:400 15px/1.5 'Newsreader', serif;margin-top:4px;text-wrap:pretty">{{ n.text }}</div>
+              </div>
+            </sc-for>
+          </div>
+          <p style="margin:0;font:400 17px/1.55 'Newsreader', serif;color:{{ s2Fg }};max-width:900px;text-wrap:pretty">{{ s2Conclusion }}</p>
+        </div>
+      </section>
+
+      <section id="s3" style="scroll-margin-top:120px;background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;overflow:hidden">
+        <div style="padding:26px 32px 0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:baseline">
+          <h2 style="font:400 clamp(26px, 2.4vw, 36px)/1.1 'Newsreader', serif;letter-spacing:-0.025em;margin:0"><span style="color:#B5A79A">3</span> Trois scénarios, trois valeurs</h2>
+          <span style="font-size:13px;color:#8C8077">Réflexe : chiffrer chaque histoire, puis la <button onClick="{{ tg.pond }}" style="cursor:help;border:0;background:transparent;padding:0;font:inherit;color:inherit;border-bottom:1px dotted #B4440F">pondérer</button></span>
+        </div>
+        <sc-if value="{{ op.pond }}" hint-placeholder-val="{{ false }}"><div style="margin:12px 32px 0;background:#FFF6EF;border-radius:8px;padding:8px 12px;font-size:13.5px;line-height:1.5;animation:rise .2s">{{ def.pond }}</div></sc-if>
+        <div style="padding:16px 32px 0">
+          <div style="font:400 15.5px/1.5 'Newsreader', serif;color:#5C524A;max-width:900px">Chaque valeur = EBITDA <span style="color:#B4440F;font-weight:500">202 Md$</span> × effet sur la croissance × (marge ÷ <span style="font-weight:500;border-bottom:1.5px solid #1A1410">66,2 %</span>) × multiple. Continuité réglée par défaut sur le prix actuel.</div>
+        </div>
+        <div style="padding:18px 32px 0;display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:14px">
+          <sc-for list="{{ scen }}" as="c" hint-placeholder-count="3">
+            <div style="border:1px solid {{ c.line }};border-radius:10px;padding:18px 18px 16px;display:flex;flex-direction:column;gap:14px;background:{{ c.bg }};transition:border-color .2s">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+                <div>
+                  <div style="display:flex;gap:8px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:{{ c.dot }}"></span><span style="font:400 22px/1.1 'Newsreader', serif;letter-spacing:-0.015em">{{ c.name }}</span></div>
+                  <div style="font:400 14.5px/1.45 'Newsreader', serif;color:#5C524A;margin-top:6px;text-wrap:pretty">{{ c.desc }}</div>
+                </div>
+                <span style="flex:none;background:#FFE4D2;color:#7A2E0B;border-radius:4px;padding:2px 7px;font:600 12.5px 'Geist', sans-serif;font-variant-numeric:tabular-nums">{{ c.wTxt }}</span>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <sc-for list="{{ c.sliders }}" as="sl" hint-placeholder-count="4">
+                  <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center">
+                    <span style="font-size:12.5px;color:#5C524A">{{ sl.label }}</span>
+                    <span style="font:600 12.5px 'Geist', sans-serif;color:#7A2E0B;font-variant-numeric:tabular-nums">{{ sl.disp }}</span>
+                    <input type="range" min="{{ sl.min }}" max="{{ sl.max }}" step="{{ sl.step }}" value="{{ sl.val }}" onChange="{{ sl.on }}" style="grid-column:1 / -1;width:100%"></input>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="border-top:1px solid #F3EAE1;padding-top:12px">
+                <div style="font:400 12px 'Geist Mono', monospace;color:#8C8077">{{ c.formula }}</div>
+                <div style="display:flex;align-items:baseline;gap:10px;margin-top:6px;flex-wrap:wrap">
+                  <span style="font:400 32px/1 'Newsreader', serif;color:#B4440F;font-variant-numeric:tabular-nums">{{ c.vTxt }}</span>
+                  <span style="font-size:13px;font-weight:500;color:{{ c.dFg }};font-variant-numeric:tabular-nums">{{ c.dTxt }}</span>
+                </div>
+              </div>
+              <div style="font-size:13px;line-height:1.5;color:#5C524A"><span style="font-weight:600;color:#1A1410">Invalidé si </span>{{ c.invalid }}</div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="padding:22px 32px 28px;display:flex;flex-wrap:wrap;gap:20px 48px;align-items:center">
+          <div style="flex:2 1 520px;min-width:0">
+            <div style="display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:#8C8077"><span>Les valeurs sur une même échelle, en Md$</span><span>taille du point = poids</span></div>
+            <svg viewBox="0 0 640 110" style="width:100%;height:auto;display:block;margin-top:6px;overflow:visible">
+              <line x1="0" x2="640" y1="64" y2="64" style="stroke:#EADFD4;stroke-width:2"></line>
+              <sc-for list="{{ ticks }}" as="t" hint-placeholder-count="5">
+                <line x1="{{ t.x }}" x2="{{ t.x }}" y1="60" y2="68" style="stroke:#D6C9BD;stroke-width:1"></line>
+                <text x="{{ t.x }}" y="88" style="fill:#8C8077;font-size:11px;text-anchor:middle;font-family:'Geist', sans-serif">{{ t.lab }}</text>
+              </sc-for>
+              <line x1="{{ preX }}" x2="{{ preX }}" y1="22" y2="64" style="stroke:#A89A8E;stroke-width:1;stroke-dasharray:3 3"></line>
+              <text x="{{ preX }}" y="14" style="fill:#8C8077;font-size:11px;text-anchor:start;font-family:'Geist', sans-serif">avant le 13 nov.</text>
+              <line x1="{{ nowX }}" x2="{{ nowX }}" y1="36" y2="64" style="stroke:#1A1410;stroke-width:1.5"></line>
+              <text x="{{ nowX }}" y="30" style="fill:#1A1410;font-size:11px;text-anchor:end;font-family:'Geist', sans-serif">aujourd'hui 3 925</text>
+              <sc-for list="{{ dots }}" as="d" hint-placeholder-count="3">
+                <circle cx="{{ d.x }}" cy="64" r="{{ d.r }}" style="fill:{{ d.fill }};fill-opacity:0.85;stroke:#FFFFFF;stroke-width:2;transition:all .25s"></circle>
+              </sc-for>
+              <rect x="{{ wX }}" y="55" width="12" height="12" transform="{{ wRot }}" style="fill:#F06A2A;stroke:#FFFFFF;stroke-width:2;transition:all .25s"></rect>
+              <text x="{{ wLabX }}" y="106" style="fill:#B4440F;font-size:12px;font-weight:600;text-anchor:middle;font-family:'Geist', sans-serif">pondéré {{ wTxt }}</text>
+            </svg>
+          </div>
+          <div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:10px">
+            <p style="margin:0;font:400 18px/1.45 'Newsreader', serif;text-wrap:pretty">{{ verdict }}</p>
+            <button onClick="{{ askS3 }}" style="cursor:pointer;align-self:flex-start;border:1px solid #E3D6CA;background:#FFFFFF;color:#1A1410;border-radius:999px;padding:7px 14px;font:500 13px 'Geist', sans-serif" style-hover="border-color:#1A1410">Que penses-tu de mes scénarios, professeur ?</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="s4" style="scroll-margin-top:120px;background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;overflow:hidden">
+        <div style="padding:26px 32px 0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:baseline">
+          <h2 style="font:400 clamp(26px, 2.4vw, 36px)/1.1 'Newsreader', serif;letter-spacing:-0.025em;margin:0"><span style="color:#B5A79A">4</span> Le précédent Schultz ne se transpose pas</h2>
+          <span style="font-size:13px;color:#8C8077">Réflexe : vérifier que le précédent ressemble vraiment</span>
+        </div>
+        <div style="padding:20px 32px 28px;display:flex;flex-direction:column;gap:16px">
+          <p style="margin:0;font:400 17px/1.55 'Newsreader', serif;max-width:900px;text-wrap:pretty">La demande d'un retour de Huang, <span style="border-bottom:1.5px dashed #A89A8E;font-style:italic">rapportée par CNBC</span>, renvoie à Howard Schultz, revenu diriger Starbucks en janvier 2008. Clique une ligne pour voir ce qu'elle change.</p>
+          <div style="border:1px solid #EADFD4;border-radius:10px;overflow:hidden">
+            <div style="display:grid;grid-template-columns:minmax(120px,0.7fr) minmax(0,1fr) minmax(0,1fr);gap:0;background:#FFF8F3;font-size:12.5px;font-weight:600;color:#8C8077">
+              <span style="padding:10px 16px"></span><span style="padding:10px 16px">Schultz, Starbucks 2008</span><span style="padding:10px 16px">Huang, Nvidia 2026</span>
+            </div>
+            <sc-for list="{{ prec }}" as="p" hint-placeholder-count="3">
+              <button onClick="{{ p.on }}" style="cursor:pointer;width:100%;border:0;border-top:1px solid #F3EAE1;background:{{ p.bg }};padding:0;display:grid;grid-template-columns:minmax(120px,0.7fr) minmax(0,1fr) minmax(0,1fr);text-align:left;font:inherit;color:inherit" style-hover="background:#FFF8F3">
+                <span style="padding:12px 16px;font-size:13px;font-weight:500">{{ p.k }}</span>
+                <span style="padding:12px 16px;font:400 15px/1.45 'Newsreader', serif">{{ p.a }}</span>
+                <span style="padding:12px 16px;font:400 15px/1.45 'Newsreader', serif">{{ p.b }}</span>
+              </button>
+              <sc-if value="{{ p.open }}" hint-placeholder-val="{{ false }}">
+                <div style="padding:0 16px 14px;background:#FFF8F3;font-size:13.5px;line-height:1.5;color:#5C524A;animation:rise .2s">{{ p.why }}</div>
+              </sc-if>
+            </sc-for>
+          </div>
+          <p style="margin:0;font:400 17px/1.55 'Newsreader', serif;max-width:900px;text-wrap:pretty">Schultz est revenu réparer une activité qui se dégradait, depuis un siège qu'il n'avait pas quitté. Nvidia publie des marges et une croissance au plus haut, et Huang n'a plus aucun mandat. Un retour reste possible, mais il relèverait d'un autre mécanisme que celui de 2008.</p>
+        </div>
+      </section>
+
+      <section style="border:1px dashed #D6C9BD;border-radius:10px;padding:24px 32px 28px;display:flex;flex-direction:column;gap:16px;background:rgba(255,255,255,0.4)">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:baseline">
+          <h2 style="font:400 26px/1.15 'Newsreader', serif;letter-spacing:-0.02em;margin:0">Le même principe sur d'autres articles</h2>
+          <span style="font-size:13px;color:#8C8077">Note de conception</span>
+        </div>
+        <p style="margin:0;font-size:14px;line-height:1.55;color:#5C524A;max-width:900px">Logique commune : faits sourcés, puis ce que le prix suppose, puis des hypothèses réglables qui font bouger chiffres et conclusion ensemble, puis ce qui invaliderait la lecture. Seule l'interaction change.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:12px">
+          <div style="background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:8px">
+            <div style="font:400 20px 'Newsreader', serif">Acquisition</div>
+            <div style="font-size:13.5px;line-height:1.5"><span style="font-weight:600">Question :</span> le prix payé est-il couvert par les synergies ?</div>
+            <div style="font-size:13.5px;line-height:1.5"><span style="font-weight:600">On règle :</span> montant des synergies, délai pour les obtenir, probabilité qu'elles se réalisent.</div>
+            <div style="font-size:13.5px;line-height:1.5;color:#5C524A">La prime payée au-dessus du cours se compare à la valeur actuelle des synergies. Si elle la dépasse, l'acheteur transfère de la valeur au vendeur.</div>
+          </div>
+          <div style="background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:8px">
+            <div style="font:400 20px 'Newsreader', serif">Introduction en Bourse</div>
+            <div style="font-size:13.5px;line-height:1.5"><span style="font-weight:600">Question :</span> que suppose le prix d'introduction ?</div>
+            <div style="font-size:13.5px;line-height:1.5"><span style="font-weight:600">On règle :</span> croissance, marge cible, multiple des sociétés cotées comparables.</div>
+            <div style="font-size:13.5px;line-height:1.5;color:#5C524A">Même lecture à l'envers que pour 19,4× : la valorisation implicite devient une croissance exigée qu'on juge plausible ou non.</div>
+          </div>
+          <div style="background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:8px">
+            <div style="font:400 20px 'Newsreader', serif">Résultats trimestriels</div>
+            <div style="font-size:13.5px;line-height:1.5"><span style="font-weight:600">Question :</span> le trimestre bat-il ce que le marché attendait, et pour de bonnes raisons ?</div>
+            <div style="font-size:13.5px;line-height:1.5"><span style="font-weight:600">On règle :</span> part du bénéfice non récurrente, écart avec le consensus.</div>
+            <div style="font-size:13.5px;line-height:1.5;color:#5C524A">L'action réagit à l'écart avec l'attendu, pas au chiffre brut. Retirer l'exceptionnel montre la qualité des résultats.</div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>

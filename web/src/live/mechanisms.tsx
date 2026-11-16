@@ -4,6 +4,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { get } from '../api'
 import { Explorer } from '../design/Explorer'
 import { fr } from '../proto/kit'
+import { createContext, useContext } from 'react'
+// @ts-ignore  modèles partagés avec l'article de Claude Design (JS pur)
+import { dcf, impliedGrowth, growthWithoutFlows, revenueGrowth, scenarioValue, weighted } from './models.js'
+
+// Valorisation calculée par le Desk pour l'événement (veille.cours.valuation), fournie par la page
+export const ValoContext = createContext<any>(null)
 import { analytics, price, type Bond } from '../desk3/bond'
 
 export type Fig = { id: string; label: string; value: number; unit: string; period?: string; quote: string; raw?: string
@@ -377,6 +383,111 @@ function Resultats({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any
   )
 }
 
+const md = (v: number) => `${fr(v, Math.abs(v) >= 100 ? 0 : 1)}\u00a0Md$`
+const pct = (v: number, d = 1) => `${fr(v * 100, d)}\u00a0%`
+function base(v: any) {
+  const m0 = Math.round(v.ebitda / v.revenue * 1000) / 1000
+  return { e0: v.ebitda / 1e9, ev0: v.ev / 1e9, netDebt: (v.ev - v.mcap) / 1e9, conv: v.conversion, m0, mult: v.ev / v.ebitda, cap: v.mcap / 1e9 }
+}
+
+// Lecture inverse du multiple, flux intermédiaires compris (même modèle que l'article Nvidia)
+function LectureInverse({ onState }: { onState: (s: any) => void }) {
+  const v = useContext(ValoContext)
+  if (!(v && v.ev && v.ebitda && v.revenue && v.conversion)) return <p className="lv-note">Valorisation du Desk indisponible pour cette société.</p>
+  return <LectureInverseBody B={base(v)} onState={onState} />
+}
+function LectureInverseBody({ B, onState }: { B: any; onState: (s: any) => void }) {
+  const [n, setN] = useState(5), [exit, setExit] = useState(12), [r, setR] = useState(10)
+  const [mN, setMN] = useState(+(B.m0 * 100).toFixed(1)), [conv, setConv] = useState(Math.round(B.conv * 100))
+  const M = { e0: B.e0, ev0: B.ev0, n, r: r / 100, exit, conv: conv / 100 }
+  const g = impliedGrowth(M), d = dcf({ ...M, g }), gNo = growthWithoutFlows({ mult: B.mult, n, r: r / 100, exit })
+  const gRev = revenueGrowth({ g, n, m0: B.m0, mN: mN / 100 })
+  useEffect(() => onState({ duree: n, sortie: exit, taux: r, marge_finale: mN, conversion: conv, croissance_compatible: g }), [n, exit, r, mN, conv])
+  return (
+    <div className="lv-mech">
+      <div className="lv-big"><span>Croissance annuelle de l'EBITDA compatible avec la valeur d'entreprise ({md(B.ev0)}), sous ces hypothèses</span><b>{pct(g)}</b>
+        <small>pendant {n} ans, puis une sortie à {fr(exit, 1)}× ; flux actualisés {fr(d.pvFlows, 0)} + sortie {fr(d.pvExit, 0)} = VE {fr(d.ev, 0)} Md$</small></div>
+      <Slider label="Durée de forte croissance" value={n} min={2} max={10} step={1} neutral={5} onChange={setN} fmt={x => `${x} ans`} />
+      <Slider label="Multiple de sortie" value={exit} min={6} max={30} step={0.5} neutral={12} onChange={setExit} fmt={x => `${fr(x, 1)}×`} />
+      <Slider label="Taux d'actualisation" value={r} min={6} max={16} step={0.5} neutral={10} onChange={setR} fmt={x => `${fr(x, 1)} %`} />
+      <Slider label="Conversion en trésorerie" value={conv} min={30} max={90} step={1} neutral={Math.round(B.conv * 100)} onChange={setConv} fmt={x => `${x} % de l'EBITDA`} />
+      <Slider label="Marge d'EBITDA en fin de période" value={mN} min={20} max={85} step={0.1} neutral={+(B.m0 * 100).toFixed(1)} onChange={setMN} fmt={x => `${fr(x, 1)} %`} />
+      <div className="mk-grid">
+        <div><span>Sans les flux intermédiaires</span><b>{pct(gNo)}</b><small>toute la valeur mise dans la sortie : surestime la croissance nécessaire</small></div>
+        <div><span>Croissance du chiffre d'affaires compatible</span><b>{pct(gRev)}</b><small>marge d'EBITDA {pct(B.m0)} aujourd'hui, {fr(mN, 1)} % en fin de période</small></div>
+      </div>
+      <p className="lv-note">Ce que le calcul mesure : la croissance qui égalise la valeur actuelle des flux disponibles et de la sortie avec la valeur d'entreprise. Ce n'est pas la croissance « exigée par le marché » : le marché fixe le prix, pas ces hypothèses. Il ignore les rachats d'actions et suppose la conversion en trésorerie des douze derniers mois.</p>
+    </div>
+  )
+}
+
+// Scénarios pondérés : même DCF, chaque risque compté une fois ; l'écart découle des réglages
+function Scenarios({ p, onState }: { p: any; onState: (s: any) => void }) {
+  const v = useContext(ValoContext)
+  if (!(v && v.ev && v.ebitda && v.revenue && v.conversion)) return <p className="lv-note">Valorisation du Desk indisponible pour cette société.</p>
+  return <ScenariosBody B={base(v)} p={p} onState={onState} />
+}
+function ScenariosBody({ B, p, onState }: { B: any; p: any; onState: (s: any) => void }) {
+  const [sc, setSc] = useState<any[]>(p.scenarios)
+  const M = { e0: B.e0, ev0: B.ev0, n: 5, r: 0.10, exit: 12, conv: B.conv, m0: B.m0 }
+  const g = impliedGrowth(M), base2 = { ...M, g, netDebt: B.netDebt }
+  const vals = sc.map(x => scenarioValue(base2, { dg: x.dg / 100, m: B.m0 + x.dm / 100, prime: x.prime / 100 }).equity)
+  const ws = sc.map(x => x.w), wv = weighted(vals, ws), cont = vals[sc.findIndex(x => x.dg === 0 && x.dm === 0 && x.prime === 0)] ?? vals[0]
+  useEffect(() => onState({ scenarios: sc.map((x, i) => ({ ...x, valeur: vals[i] })), valeur_ponderee: wv }), [sc])
+  const set = (i: number, k: string) => (val: number) => setSc(sc.map((x, j) => j === i ? { ...x, [k]: val } : x))
+  const wsum = ws.reduce((a, b) => a + b, 0) || 1
+  return (
+    <div className="lv-mech">
+      <div className="mk-scen">{sc.map((x, i) => <div key={x.nom}><b>{x.nom}</b><p>{x.description}</p>
+        <Slider label="Croissance vs continuité, par an" value={x.dg} min={-15} max={10} step={0.5} neutral={p.scenarios[i].dg} onChange={set(i, 'dg')} fmt={y => `${y > 0 ? '+' : ''}${fr(y, 1)} pt`} />
+        <Slider label="Marge d'EBITDA finale vs aujourd'hui" value={x.dm} min={-20} max={10} step={0.5} neutral={p.scenarios[i].dm} onChange={set(i, 'dm')} fmt={y => `${y > 0 ? '+' : ''}${fr(y, 1)} pt`} />
+        <Slider label="Prime ajoutée au taux" value={x.prime} min={0} max={6} step={0.25} neutral={p.scenarios[i].prime} onChange={set(i, 'prime')} fmt={y => `+${fr(y, 2)} pt`} />
+        <Slider label="Probabilité" value={x.w} min={0} max={100} step={5} neutral={p.scenarios[i].w} onChange={set(i, 'w')} fmt={y => `${fr(100 * y / wsum, 0)} %`} />
+        <div className="val"><b>{md(vals[i])}</b><span>{Math.abs(vals[i] - B.cap) < 1 ? '= capitalisation actuelle' : `${vals[i] > B.cap ? '+' : '−'}${md(Math.abs(vals[i] - B.cap))}`}</span></div>
+        {x.invalide_si && <small><b>Invalidé si</b> {x.invalide_si}</small>}</div>)}</div>
+      <div className="mk-grid"><div><span>Valeur pondérée, selon tes réglages</span><b>{md(wv)}</b><small>écart avec la continuité : {md(cont - wv)}, qui découle des probabilités et hypothèses choisies, pas d'une valeur mesurée</small></div></div>
+      <p className="lv-note">Chaque valeur = flux disponibles actualisés sur 5 ans + sortie à 12× (taux 10 %), plus la trésorerie nette. La croissance et la marge portent l'exécution, la prime ajoutée au taux l'incertitude ; le multiple de sortie est commun, pour ne pas compter deux fois le même risque. Réglages par défaut : hypothèses de la rédaction.</p>
+    </div>
+  )
+}
+
+// Comparables décomposés : le multiple face aux pairs, avec ce qui peut l'expliquer
+// nom SEC en capitales (« ADVANCED MICRO DEVICES INC ») → « Advanced Micro Devices »
+const nomLisible = (n: string) => (n === n.toUpperCase() ? n.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : n).replace(/,?\s+(Inc|Corp|Corporation|Ltd|Plc)\.?$/i, '')
+
+function Comparables({ p }: { p: any }) {
+  const D = (p.donnees || []).map((x: any) => ({ ...x, nom: nomLisible(x.nom) })), self = D[0]
+  return (
+    <div className="lv-mech">
+      <table className="mk-comp"><thead><tr><th>Société</th><th>VE/EBITDA</th><th>Croissance de l'EBITDA sur un an</th><th>Marge d'EBITDA</th><th>Conversion en trésorerie</th></tr></thead>
+        <tbody>{D.map((x: any, i: number) => <tr key={x.nom} className={i === 0 ? 'self' : ''}><td>{x.nom}</td><td>{x.ve_ebitda ? `${fr(x.ve_ebitda, 1)}×` : '—'}</td>
+          <td>{x.croissance != null ? pct(x.croissance, 0) : '—'}</td><td>{x.marge != null ? pct(x.marge) : '—'}</td><td>{x.conversion != null ? pct(x.conversion, 0) : '—'}</td></tr>)}</tbody></table>
+      {self && D.slice(1).map((x: any) => {
+        const cmpG = self.croissance != null && x.croissance != null ? (self.croissance > x.croissance ? 'plus forte' : 'plus faible') : 'non comparable'
+        const cmpM = self.marge != null && x.marge != null ? (self.marge > x.marge ? 'plus élevée' : 'plus faible') : 'non comparable'
+        return <p key={x.nom} className="lv-note">{self.ve_ebitda > x.ve_ebitda
+          ? <>Face à {x.nom}, {self.nom} se paie {fr(self.ve_ebitda / x.ve_ebitda, 1)} fois plus cher, avec une croissance {cmpG} et une marge {cmpM} : avant d'attribuer l'écart à autre chose (dirigeant, risque), ces facteurs doivent l'expliquer.</>
+          : <>{self.nom} se paie moins cher que {x.nom} ({fr(self.ve_ebitda, 1)}× contre {fr(x.ve_ebitda, 1)}×), avec une croissance {cmpG} et une marge {cmpM} : l'écart ne révèle aucune prime ; il dit plutôt ce que le marché attend de {x.nom} au-delà de ses chiffres actuels.</>}</p>
+      })}
+      <p className="lv-note">Multiples calculés par le Desk au cours du jour sur les comptes déposés (séance du {self?.seance}). Une comparaison n'isole jamais un facteur seul : elle dit ce qui reste à expliquer.</p>
+    </div>
+  )
+}
+
+// Précédent comparé : critère par critère, un précédent vérifié face au cas
+function PrecedentCompare({ p }: { p: any }) {
+  const [open, setOpen] = useState<number | null>(0)
+  const V = p.verifie || {}
+  return (
+    <div className="lv-mech">
+      <p className="lv-note">Précédent vérifié ({V.date}, source : {V.source}) : {V.fait}</p>
+      <div className="mk-prec">{p.lignes.map((l: any, i: number) => <button key={l.critere} onClick={() => setOpen(open === i ? null : i)} className={open === i ? 'on' : ''}>
+        <span>{l.critere}</span><span>{l.precedent}</span><span>{l.cas}</span>{open === i && <small>{l.pourquoi}</small>}</button>)}</div>
+      {V.differences && <p className="lv-note"><b>Ce qui limite l'analogie.</b> {V.differences}</p>}
+    </div>
+  )
+}
+
 export function MechanismView({ m, figs, onState }: { m: Mechanism; figs: Fig[]; onState: (s: any) => void }) {
   const p = m.params
   switch (m.type) {
@@ -393,6 +504,10 @@ export function MechanismView({ m, figs, onState }: { m: Mechanism; figs: Fig[];
     case 'controle': return <Controle figs={figs} p={p} onState={onState} />
     case 'ipo': return <Ipo figs={figs} p={p} onState={onState} />
     case 'transaction': return <Transaction figs={figs} p={p} onState={onState} />
+    case 'lecture_inverse': return <LectureInverse onState={onState} />
+    case 'scenarios': return <Scenarios p={p} onState={onState} />
+    case 'comparables': return <Comparables p={p} />
+    case 'precedent_compare': return <PrecedentCompare p={p} />
     case 'resultats': return <Resultats figs={figs} p={p} onState={onState} />
   }
   return null

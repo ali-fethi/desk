@@ -113,7 +113,7 @@ def ltm(eid: str, at: str, concepts: list[str]) -> dict | None:
     if 350 <= _dur(ytd) <= 380:
         return {"concept": c, "value": ytd["value"], "detail": f"exercice clos le {end}", "end": end, "annuel": True}
     fy = max((r for r in rows if 350 <= _dur(r) <= 380 and r["period_end"] < end), key=lambda r: r["period_end"], default=None)
-    if not fy:
+    if not fy or (date.fromisoformat(end) - date.fromisoformat(fy["period_end"])).days > 370:   # jamais un exercice ancien avec un cumul récent
         return None
     prev_end = (date.fromisoformat(end) - timedelta(days=364)).isoformat()
     prev = next((r for r in rows if abs((date.fromisoformat(r["period_end"]) - date.fromisoformat(prev_end)).days) <= 8
@@ -151,7 +151,8 @@ GAAP = {
     "us": {"rev": ["us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax", "us-gaap:Revenues", "us-gaap:SalesRevenueNet"],
            "ebit": ["us-gaap:OperatingIncomeLoss"],
            "da": ["us-gaap:DepreciationDepletionAndAmortization", "us-gaap:DepreciationAndAmortization", "us-gaap:DepreciationAmortizationAndAccretionNet"],
-           "dep": ["us-gaap:Depreciation"], "amort": ["us-gaap:AmortizationOfIntangibleAssets"],
+           "dep": ["us-gaap:Depreciation", "us-gaap:OtherDepreciationAndAmortization", "us-gaap:DepreciationNonproduction"],
+           "amort": ["us-gaap:AmortizationOfIntangibleAssets"],
            "sbc": ["us-gaap:ShareBasedCompensation", "us-gaap:AllocatedShareBasedCompensationExpense"],
            "eps": ["us-gaap:EarningsPerShareDiluted"], "shares": ["dei:EntityCommonStockSharesOutstanding"],
            "diluted": ["us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding"],
@@ -159,6 +160,8 @@ GAAP = {
            "debt_st": ["us-gaap:ShortTermBorrowings", "us-gaap:CommercialPaper"], "leases": [],
            "cash": ["us-gaap:CashAndCashEquivalentsAtCarryingValue"],
            "inv": ["us-gaap:DebtSecuritiesCurrent", "us-gaap:MarketableSecuritiesCurrent", "us-gaap:ShortTermInvestments", "us-gaap:AvailableForSaleSecuritiesDebtSecuritiesCurrent"],
+           "cfo": ["us-gaap:NetCashProvidedByUsedInOperatingActivities"],
+           "capex": ["us-gaap:PaymentsToAcquirePropertyPlantAndEquipment", "us-gaap:PaymentsToAcquireProductiveAssets"],
            "src": "SEC XBRL"},
     "ifrs": {"rev": ["ifrs-full:Revenue", "ifrs-full:RevenueFromContractsWithCustomers"], "ebit": ["ifrs-full:ProfitLossFromOperatingActivities"],
              "da": ["ifrs-full:DepreciationAndAmortisationExpense", "ifrs-full:AdjustmentsForDepreciationAndAmortisationExpense",
@@ -171,7 +174,9 @@ GAAP = {
              "debt_st": ["ifrs-full:CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings", "ifrs-full:ShorttermBorrowings",
                          "ifrs-full:CurrentPortionOfLongtermBorrowings", "ifrs-full:CurrentBorrowings"],
              "leases": ["ifrs-full:NoncurrentLeaseLiabilities", "ifrs-full:CurrentLeaseLiabilities"],
-             "cash": ["ifrs-full:CashAndCashEquivalents"], "inv": ["ifrs-full:CurrentInvestments"], "src": "ESEF"},
+             "cash": ["ifrs-full:CashAndCashEquivalents"], "inv": ["ifrs-full:CurrentInvestments"],
+             "cfo": ["ifrs-full:CashFlowsFromUsedInOperatingActivities"],
+             "capex": ["ifrs-full:PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"], "src": "ESEF"},
 }
 FR = {"LongTermDebt": "dette financière", "LongTermDebtNoncurrent": "dette à long terme", "DebtInstrumentCarryingAmount": "dette financière",
       "ShortTermBorrowings": "emprunts à court terme", "CommercialPaper": "billets de trésorerie", "CashAndCashEquivalentsAtCarryingValue": "trésorerie",
@@ -286,11 +291,20 @@ def valuation(company: str, at: str, search: bool = True) -> dict | None:
         return out
     horizon = "douze mois glissants" if ebit and not ebit.get("annuel") else "dernier exercice"
     if rev:
+        out["revenue"] = rev["value"]
         C.append({"cle": "ca", "label": f"Chiffre d'affaires, {horizon}", "valeur": _money(rev["value"], cur), "detail": rev["detail"]})
     if ebit:
         da = ltm(eid, at, G["da"])
         da_v, da_txt = (da["value"], f"amortissements {_money(da['value'], cur)}") if da and da["end"] == ebit["end"] else (None, "")
+        used = [da["concept"]] if da_v is not None else []   # concepts réellement additionnés : l'exercice précédent se refait avec les mêmes
         amort = ltm(eid, at, G["amort"]) if G["amort"] else None
+        if da_v is None and G["dep"]:   # pas de total à jour : dépréciation + amortissement des incorporels, déclarés séparément (AMD, Broadcom)
+            dep_c = ltm(eid, at, G["dep"])
+            if dep_c and dep_c["end"] == ebit["end"]:
+                da_v = dep_c["value"] + (amort["value"] if amort and amort["end"] == ebit["end"] else 0)
+                used = [dep_c["concept"]] + ([amort["concept"]] if amort and amort["end"] == ebit["end"] else [])
+                da_txt = f"dépréciation {_money(dep_c['value'], cur)}" + (f" + amortissement des incorporels acquis {_money(amort['value'], cur)}" if amort and amort["end"] == ebit["end"] else "")
+                amort = None
         if da_v is not None and amort and amort["end"] == ebit["end"] and amort["value"] > 0:
             # l'amortissement des incorporels acquis est-il déjà dans le total ? On compare sur un même exercice : total ≈ dépréciation +
             # incorporels (Nvidia) → déjà inclus ; pas de dépréciation déclarée à part et total faible face aux incorporels (Cisco) → à ajouter
@@ -302,6 +316,7 @@ def valuation(company: str, at: str, search: bool = True) -> dict | None:
                       (same and fy_da["value"] > fy_dep["value"] * 1.05) or (not fy_dep and da_v >= 2 * amort["value"])
             if not already:
                 da_v += amort["value"]
+                used.append(amort["concept"])
                 da_txt += f" + amortissement des incorporels acquis {_money(amort['value'], cur)}"
                 K.append({"statut": "ok", "texte": "La société déclare séparément l'amortissement des incorporels acquis : il est ajouté aux amortissements pour l'EBITDA."})
         if da_v is not None:
@@ -315,13 +330,26 @@ def valuation(company: str, at: str, search: bool = True) -> dict | None:
                 out["ajustements"].append(f"EBITDA hors rémunération en actions : {_money(out['ebitda_adj'], cur)} (+ {_money(sbc['value'], cur)} de charge non "
                                           "monétaire réintégrée, comme dans les présentations « ajustées » des sociétés ; elle reste un coût réel pour l'actionnaire).")
             prev = previous_fy(eid, at, G["ebit"], ebit["end"])
-            prev_da = previous_fy(eid, at, G["da"], ebit["end"])
-            if prev and prev_da and prev["value"] + prev_da["value"] > 0 and ebitda > 0:
+            parts_prev = [previous_fy(eid, at, [c], ebit["end"]) for c in used]
+            same = prev and all(x and x["end"] == prev["end"] for x in parts_prev)
+            prev_da = {"value": sum(x["value"] for x in parts_prev)} if same else None
+            # le dernier exercice clos n'est comparable qu'à un EBITDA annuel : en douze mois glissants, l'écart mêle deux horizons
+            if prev and prev_da and prev["value"] + prev_da["value"] > 0 and ebitda > 0 and (date.fromisoformat(ebit["end"]) - date.fromisoformat(prev["end"])).days <= 370:
                 ch = (ebitda / (prev["value"] + prev_da["value"]) - 1) * 100
+                out["ebitda_growth"] = ch / 100
                 if abs(ch) > 50:
                     K.append({"statut": "à vérifier", "texte": f"EBITDA en variation de {ch:+.0f} % sur l'exercice précédent : le multiple dépend d'une base qui a fortement bougé."})
                 else:
                     K.append({"statut": "ok", "texte": f"EBITDA cohérent avec l'exercice précédent ({ch:+.0f} %)."})
+    # conversion en trésorerie : flux disponible (flux d'exploitation − investissements) ÷ EBITDA, sur la même période
+    if out.get("ebitda"):
+        cfo, capex = ltm(eid, at, G["cfo"]), ltm(eid, at, G["capex"])
+        if cfo and capex and cfo["end"] == capex["end"] == ebit["end"]:
+            out["fcf"] = cfo["value"] - capex["value"]
+            out["conversion"] = out["fcf"] / out["ebitda"]
+            C.append({"cle": "fcf", "label": f"Flux disponible, {horizon}", "valeur": _money(out["fcf"], cur),
+                      "detail": f"flux d'exploitation {_money(cfo['value'], cur)} − investissements {_money(capex['value'], cur)}, soit "
+                                f"{out['conversion'] * 100:.0f} % de l'EBITDA".replace(".", ",")})
     f1 = lambda v: f"{v:,.{2 if abs(v) < 1 else 1}f}".replace(",", " ").replace(".", ",")   # 0,24 x mais 24,1 x
     if out.get("ev") and out.get("ebitda") and out["ebitda"] > 0:
         out["ev_ebitda"] = out["ev"] / out["ebitda"]

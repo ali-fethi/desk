@@ -312,6 +312,40 @@ Le Desk ne commente plus un document : il mène une enquête. **Événement → 
   - une décomposition dit ce qu'elle révèle ;
   - les marges sont nommées.
 
+### Article interactif Nvidia (Claude Design) et mécanismes de valorisation (16 novembre, soir)
+
+- **Source :**
+  - le gabarit de Claude Design est repris tel quel dans `design/src/Desk Article Nvidia.template.html` ;
+  - les captures et le LISEZ-MOI sont dans `design/src/nvidia/` ;
+  - l'export ne contenait pas la logique : elle est écrite dans `design/article_logic.js`.
+- **`design/build_article.py`** produit `web/public/dc/article-nvidia.html`, avec les ressources de l'accueil (moteur, React, polices locales). Chaque modification du gabarit y est listée et vérifiée :
+  - données du Desk au lieu des chiffres écrits en dur ;
+  - libellés de l'écart pondéré et de la réaction du marché ;
+  - fiche « Réaction du marché » ajoutée ;
+  - chevauchements corrigés ;
+  - `style-hover` rendu en CSS (le moteur l'ignore) ;
+  - attributs camelCase encodés comme dans l'export de l'accueil.
+- **Limite du moteur :** une valeur interpolée dans un `<text>` SVG est enveloppée d'un `<span>` HTML, invisible. Ces valeurs sont donc passées comme fragments React (`T()` dans la logique).
+- **Corrections de méthode** (`web/src/live/models.js`, partagé par l'article et les mécanismes) :
+  - EBITDA réel (comptes SEC), et passage de la valeur d'entreprise à la capitalisation par la trésorerie nette ;
+  - lecture inverse par DCF résolu, flux intermédiaires compris : 16,0 % au lieu de 21,1 % ;
+  - scénarios valorisés par le même DCF : exécution par la croissance et la marge, incertitude par une prime de taux, multiple de sortie commun ;
+  - l'écart pondéré est étiqueté comme découlant des réglages.
+- **`veille/reaction.py` :**
+  - rendement anormal ajusté du marché sur la fenêtre 11→13 nov. : −5,5 % contre le S&P 500, soit environ −232 Md$, et −4,8 % contre le fonds SMH ;
+  - limites dites (bêta non estimé, autres nouvelles, contamination de la référence).
+- **`veille/article.py` et `/api/veille/article/{id}` :**
+  - l'événement Nvidia redirige vers l'article (`?page=1` garde la page standard).
+- **`cours.valuation`, ajouts :**
+  - conversion en trésorerie (flux disponible ÷ EBITDA) ;
+  - amortissements reconstitués à partir de leurs composantes quand le total manque (AMD, Broadcom) ;
+  - garde-fou des douze mois glissants ;
+  - exercice précédent recalculé avec les mêmes concepts.
+- **Catalogue, quatre mécanismes :** `lecture_inverse`, `scenarios`, `comparables`, `precedent_compare`.
+  - Le rédacteur les choisit seulement quand l'événement pose une question de valeur.
+  - `redaction._enrich` les retire si les données manquent (valorisation, comparables calculés, précédent vérifié).
+- **Accueil :** anneau « Notions comprises », pastilles de notions, cartes de révision et lexique retirés du gabarit, et non plus masqués.
+
 ### Points ouverts
 
 - **Golfe :** pas de source officielle accessible. Choix à faire par Ali : accès licencié (Argaam, LSEG) ou communiqués diffusés par les fils.
