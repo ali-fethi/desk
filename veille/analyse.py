@@ -26,7 +26,7 @@ _M = Path(__file__).resolve().parent.parent / "refs" / "METHODES.md"
 # les accolades sont doublées : le texte passe par str.format
 METHODES = (_M.read_text(encoding="utf-8") if _M.exists() else "(synthèse des méthodes absente)").replace("{", "{{").replace("}", "}}")
 
-from veille.lecture import CATEGORIES, GRILLES, HIERARCHIE  # noqa: E402  (rubriques sans « autre », hiérarchie des angles)
+from veille.lecture import CATEGORIES, GRILLES, HIERARCHIE, INFORMER_ENSEIGNER  # noqa: E402  (rubriques sans « autre », hiérarchie des angles)
 
 # =====================================================================================================
 # Tri
@@ -274,6 +274,8 @@ ANALYSIS_SYSTEM = """Tu es l'analyste du Desk, un environnement financier person
 Tu reçois un développement financier et le texte intégral de sa source primaire. Produis une carte d'événement EN FRANÇAIS.
 
 """ + HIERARCHIE.replace("{", "{{").replace("}", "}}") + """
+
+""" + INFORMER_ENSEIGNER.replace("{", "{{").replace("}", "}}") + """
 
 """ + GRILLES.replace("{", "{{").replace("}", "}}") + """
 

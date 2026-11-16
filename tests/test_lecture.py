@@ -52,7 +52,7 @@ def test_selection_prefers_company_stories(monkeypatch):
     monkeypatch.setattr(editorial, "merge", lambda p: p)
     monkeypatch.setattr(editorial.db, "q", lambda *a, **k: [])
     chosen = [g["histoire"] for g in editorial.select(4)]
-    assert chosen[0] == "Acme rachète Beta" and len(chosen) == 3      # le sujet d'entreprise d'abord ; au plus deux sujets de contexte
+    assert chosen[0] == "Acme rachète Beta" and len(chosen) == 4      # le sujet d'entreprise d'abord ; la macro importante passe, sans quota
 
 
 def test_page_knows_what_it_read(mem):
@@ -61,3 +61,34 @@ def test_page_knows_what_it_read(mem):
     mem.execute("INSERT INTO sources (id, text) VALUES ('s1', ?)", (text,))
     mem.execute("INSERT INTO events (id, sources) VALUES ('e1', ?)", (json.dumps([{"id": "s1", "role": "donnees"}]),))
     assert suite._known("e1") == {"DGS2": ("2026-11-10", 4.73)}
+
+
+def _fact(c, ent, concept, a, b, v, avail="2026-09-05T00:00:00Z", i=[0]):
+    i[0] += 1
+    c.execute("INSERT INTO kb_values (id, entity, concept, label, value, unit, period_start, period_end, available_at) VALUES (?,?,?,?,?,?,?,?,?)",
+              (f"f{i[0]}", ent, concept, concept, v, "USD", a, b, avail))
+
+
+def test_latest_concept_wins_over_stale_one(mem):
+    _fact(mem, "acme", "us-gaap:Revenues", "2017-07-30", "2018-07-28", 49.0, "2018-09-06T00:00:00Z")
+    _fact(mem, "acme", "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax", "2025-07-27", "2026-07-25", 63.0)
+    r = cours.ltm("acme", "2026-11-12T00:00:00Z", cours.GAAP["us"]["rev"])
+    assert r["value"] == 63.0 and r["end"] == "2026-07-25"
+
+
+def test_acquired_intangibles_counted_once(mem, monkeypatch):
+    # Cisco : la dépréciation seule sous DepreciationDepletionAndAmortization, les incorporels à part → ajoutés
+    for ent, da, dep, am in (("cisco", 0.7, None, 0.916), ("nvidia", 2.843, 2.4, 0.44)):
+        _fact(mem, ent, "us-gaap:OperatingIncomeLoss", "2025-07-27", "2026-07-25", 15.0)
+        _fact(mem, ent, "us-gaap:DepreciationDepletionAndAmortization", "2025-07-27", "2026-07-25", da)
+        _fact(mem, ent, "us-gaap:AmortizationOfIntangibleAssets", "2025-07-27", "2026-07-25", am)
+        if dep:
+            _fact(mem, ent, "us-gaap:Depreciation", "2025-07-27", "2026-07-25", dep)
+        _fact(mem, ent, "dei:EntityCommonStockSharesOutstanding", None, "2026-08-27", 10.0)
+    monkeypatch.setattr(cours.kb, "resolve", lambda n: {"id": n, "name": n, "cik": "1"})
+    monkeypatch.setattr(cours.kb, "sec_facts", lambda *a: None)
+    mem.execute(cours.SCHEMA_SQL)
+    for ent in ("cisco", "nvidia"):
+        mem.execute("INSERT INTO quotes (id, entity, day, price, currency, session, source) VALUES (?,?,?,?,?,?,?)", (f"{ent}:d", ent, "2026-11-12", 1.0, "USD", "2026-11-12", "x"))
+    assert round(cours.valuation("cisco", "2026-11-12T20:00:00Z", search=False)["ebitda"], 3) == round(15.0 + 0.7 + 0.916, 3)
+    assert round(cours.valuation("nvidia", "2026-11-12T20:00:00Z", search=False)["ebitda"], 3) == round(15.0 + 2.843, 3)

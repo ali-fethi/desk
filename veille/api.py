@@ -92,6 +92,13 @@ def event(eid: str):
     e["page"] = json.loads(rows[0]["page"]) if rows[0].get("page") else None   # page composée par le rédacteur en chef
     from veille import histoires
     e["histoire"] = histoires.of_event(eid)
+    try:   # valorisation au cours du jour lu par la page : composantes, ajustements, contrôles (aucune nouvelle recherche à la lecture)
+        from veille import cours
+        dsrc = next((x for x in e["sources"] if x.get("role") == "donnees"), None)
+        at = (dsrc or {}).get("published_at") or rows[0]["source_published_at"]
+        e["valorisation"] = cours.valuation(rows[0]["company"], at, search=False) if rows[0].get("company") and at else None
+    except Exception:
+        e["valorisation"] = None
     try:   # page vivante : ce qui a suivi, calculé à la lecture (l'analyse datée n'est jamais réécrite)
         from veille import suite
         e["suite"] = suite.build(eid)

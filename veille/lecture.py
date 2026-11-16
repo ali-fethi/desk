@@ -17,8 +17,7 @@ ANGLE = {"fusions et acquisitions": "coeur", "opérations sur le capital": "coeu
          "politique économique": "contexte", "énergie et matières premières": "contexte", "réglementation": "neutre"}
 # Ajustement de la note éditoriale à la sélection (sur 10) ; le contexte reste présent quand il compte (note élevée)
 ANGLE_BONUS = {"coeur": 0.8, "complement": 0.6, "financement": 0.2, "neutre": 0.0, "contexte": -0.4}
-CONTEXT_MAX_PER_RUN = 2          # au plus deux sujets macro ou marchés par passage…
-CONTEXT_MUST_SCORE = 8.5         # …sauf s'ils comptent vraiment
+# pas de quota : une actualité macro importante n'est jamais censurée, la préférence pour l'entreprise passe par le bonus
 
 # Ancienne rubrique « autre » : reclassement d'après le domaine
 FROM_DOMAIN = {"fusions-acquisitions": "fusions et acquisitions", "actions et résultats": "résultats et prévisions",
@@ -36,6 +35,22 @@ HIERARCHIE = """Hiérarchie des angles (la lecture d'un banquier d'affaires, enr
    demande). Un sujet macro reçoit une vraie analyse macro (trajectoire, données, transmission), jamais un DCF artificiel ni un angle
    d'entreprise forcé. Les taux, spreads et réactions de marché ne sont pas la lecture par défaut d'un sujet d'entreprise : ils n'y entrent
    que s'ils changent la décision ou la valeur."""
+
+INFORMER_ENSEIGNER = """Règle centrale : chaque page informe et enseigne à parts égales, dans le même mouvement.
+- Comprendre l'actualité : ce qui s'est passé, pourquoi, ce que ça change, ce qui pourrait suivre.
+- Apprendre la finance à travers elle : les notions de banque d'affaires, d'equity research et de finance appliquées aux chiffres et aux
+  décisions réelles du cas, avec leurs limites (ex. une acquisition devient l'occasion de comprendre comment un banquier analyse les
+  synergies, le prix payé et la création de valeur, avec les données du deal).
+- Jamais une partie « actualité » suivie d'un cours séparé : la notion s'explique au moment où le fait en a besoin, sur ses chiffres.
+  Le 50/50 est une priorité, pas un quota de texte ou de sections.
+- Un multiple s'accompagne de ce qu'il dit : cher ou bon marché, par rapport à quoi (l'exercice précédent, des sociétés ou des
+  transactions comparables quand elles sont fournies, la croissance), et pourquoi ; sans comparaison disponible, dire ce qu'il suppose
+  (ex. 24 x l'EBITDA suppose une croissance durable des résultats) et ce qui manque pour juger.
+- Une décomposition s'accompagne de ce qu'elle révèle du modèle économique (d'où vient la croissance, où se fait la marge, ce qui est
+  récurrent).
+- Une marge se nomme toujours (brute, opérationnelle, nette ; publiée ou ajustée, GAAP ou non-GAAP). Quand deux indicateurs vont en sens
+  contraire (marge brute en baisse, marge opérationnelle en hausse), expliquer pourquoi (charges qui progressent moins vite que le chiffre
+  d'affaires, amortissements, éléments non récurrents, périmètre GAAP contre ajusté)."""
 
 GRILLES = """Ce qu'il faut comprendre, selon la nature de l'événement (à adapter, jamais un gabarit) :
 - Transaction (acquisition, fusion, offre, cession, prise de participation) : la logique stratégique (pourquoi cet actif, pourquoi

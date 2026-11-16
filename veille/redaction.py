@@ -26,7 +26,7 @@ from veille.catalog import CATALOG, REGLES, validate
 from veille.config import ANALYSIS_MODEL
 from veille.llm import call
 
-from veille.lecture import GRILLES, HIERARCHIE  # noqa: E402
+from veille.lecture import GRILLES, HIERARCHIE, INFORMER_ENSEIGNER  # noqa: E402
 
 PRINCIPES = """Principes de rédaction (ils expliquent la qualité des pages de référence ; ils ne sont pas un gabarit) :
 1. Une idée centrale, en une phrase : pas le fait, mais ce qu'il signifie ou ce qu'il a de moins évident. Tout le reste la sert.
@@ -37,7 +37,7 @@ PRINCIPES = """Principes de rédaction (ils expliquent la qualité des pages de 
    choc de taux), chronologie quand l'enchaînement est l'information, chiffres clés quand rien ne se manipule utilement. La légende dit ce
    qu'il faut y voir ; « a_explorer » propose ce qu'on peut y manipuler et ce qu'on y observera (une phrase, pas une question de quiz).
 4. Puis les blocs que l'événement justifie, et eux seuls : souvent deux à quatre, parfois un seul. Un concept financier s'explique par le
-   cas (définition en une phrase, puis « ici »). Une lecture discutable se présente avec ses appuis et son statut. Les acteurs, quand les
+   cas, à l'endroit où le fait en a besoin (définition en une phrase, puis « ici » sur les chiffres du cas) : jamais un cours détaché. Une lecture discutable se présente avec ses appuis et son statut. Les acteurs, quand les
    gains et pertes diffèrent. Les inconnues, une seule fois, quand elles empêchent de conclure — avec ce qu'elles changeraient.
 5. Corps court, profondeur à la demande : « approfondir » contient le développement, la nuance technique, le raisonnement complet.
 6. Aucune répétition entre le chapeau et les blocs ; aucune contradiction avec les chiffres, leurs unités et leurs dates.
@@ -47,7 +47,7 @@ PRINCIPES = """Principes de rédaction (ils expliquent la qualité des pages de 
 8. Un événement simple reçoit une page simple (profondeur « simple ») : titre, chapeau, un visuel ou les chiffres, au plus un bloc.
 9. Chaque affirmation garde son statut ; si les éléments ne permettent pas de conclure, la page le dit clairement à l'endroit utile.
 10. Les chiffres se lisent sans effort : unité claire, arrondi lisible (trois chiffres significatifs pour un montant), libellé explicite.
-""" + HIERARCHIE + "\n\n" + GRILLES
+""" + INFORMER_ENSEIGNER + "\n\n" + HIERARCHIE + "\n\n" + GRILLES
 
 SYSTEM = """Tu es le rédacteur en chef d'une publication d'intelligence financière de premier plan, et un excellent professeur. Ton lecteur a
 une formation de banquier d'affaires et veut aller beaucoup plus loin. Tu reçois tout ce que la rédaction sait d'un événement : la carte de
@@ -414,5 +414,5 @@ def short_labels(page: dict) -> dict:
     for x in r["data"]["libelles"]:
         if 0 <= x["n"] < len(page["figures"]) and x["court"].strip():
             c = x["court"].strip()
-            page["figures"][x["n"]]["court"] = c if len(c) <= 52 else c[:52].rsplit(" ", 1)[0]   # jamais coupé au milieu d'un mot
+            page["figures"][x["n"]]["court"] = c   # jamais tronqué : la mise en page passe à la ligne
     return page

@@ -14,6 +14,16 @@ Chaque arbitrage se juge à cette aune :
 - **Une seule base factuelle.** L'accueil, l'événement, l'histoire, l'atelier, l'enquête et le professeur lisent les mêmes faits et la même page rédigée. Un fait nouveau met à jour la compréhension actuelle sans réécrire ce qui était su à une date antérieure.
 - **Une expérience éditoriale et visuelle cohérente**, sur ordinateur comme sur mobile. Pas d'indicateur inutile au repos, pas de libellé tronqué, pas de source en double.
 
+## Règle centrale : informer et enseigner à parts égales (16 nov. 2026)
+
+- Chaque article informe et enseigne à parts égales, dans le même mouvement.
+- **Comprendre l'actualité :** ce qui s'est passé, pourquoi, ce que ça change, ce qui pourrait suivre.
+- **Apprendre la finance à travers elle :** les notions d'IB, d'ER et de finance appliquées aux chiffres et aux décisions réelles, avec leurs limites. Une acquisition devient l'occasion de comprendre comment un banquier analyse les synergies, le prix payé et la création de valeur, avec les données du deal.
+- **Jamais une partie news suivie d'un cours séparé.** Le 50/50 traduit une priorité, pas un quota de texte ou de sections.
+- **Un multiple s'accompagne de ce qu'il dit :** cher ou bon marché, par rapport à quoi, pourquoi.
+- **Une décomposition s'accompagne de ce qu'elle révèle du modèle économique.**
+- **Une marge se nomme toujours** (brute, opérationnelle, publiée ou ajustée) ; deux indicateurs qui divergent s'expliquent.
+
 ## La lecture du Desk (16 nov. 2026)
 
 - **Banque d'affaires, le cœur :** stratégie, fusions-acquisitions, valorisation, allocation du capital, structure financière, synergies, transactions, création et destruction de valeur.

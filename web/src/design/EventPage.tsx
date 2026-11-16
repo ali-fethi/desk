@@ -72,6 +72,24 @@ function Suite({ s }: { s: any }) {
   )
 }
 
+// Valorisation calculée par le Desk : chaque multiple avec ses composantes, ses ajustements et ses contrôles
+function Valorisation({ v }: { v: any }) {
+  if (!v || !(v.composantes || []).length) return null
+  const d = (x: string) => new Date(x).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
+  return (
+    <section className="ep-railbox ep-valo"><h3>Valorisation au {d(v.quote.session)}</h3>
+      {v.multiples.length > 0 && <dl className="m">{v.multiples.map((m: any) => <div key={m.label}><dt>{m.label}</dt><dd>{m.valeur}</dd></div>)}</dl>}
+      <details><summary>Comment se calcule-t-elle</summary>
+        <dl>{v.composantes.map((c: any) => <div key={c.cle}><dt>{c.label}</dt><dd>{c.valeur}<small>{c.detail}</small></dd></div>)}</dl>
+        {v.ajustements.map((a: string) => <p key={a} className="adj">{a}</p>)}
+        {v.multiples.map((m: any) => <p key={m.label} className="adj">{m.label} = {m.formule}.</p>)}
+      </details>
+      {v.controles.map((k: any) => <p key={k.texte} className={`ctl s-${k.statut === 'ok' ? 'ok' : k.statut === 'limite' ? 'lim' : 'chk'}`}><b>{k.statut === 'ok' ? 'Contrôle' : k.statut === 'limite' ? 'Limite' : 'À vérifier'}.</b> {k.texte}</p>)}
+      <small className="src">Comptes {v.source}, cours trouvé par recherche web ({v.quote.source}).</small>
+    </section>
+  )
+}
+
 function BlockView({ b, page, eventDay, onState }: { b: Block; page: Page; eventDay: string; onState: (k: string, s: any) => void }) {
   const it = b.items
   return (
@@ -165,6 +183,7 @@ export function EventPage({ id }: { id: string }) {
       <div className={`ep-body${simple ? ' simple' : ''}`}>
         <div className="ep-main">{page.blocs.map((b, i) => <BlockView key={i} b={b} page={page} eventDay={eventDay} onState={(k, s) => onState(k)(s)} />)}</div>
         <aside className="ep-rail">
+          <Valorisation v={e.valorisation} />
           {th && <section className="ep-railbox"><h3>Son histoire</h3><a className="ep-thread" href={`#/h/${th.thread.id}`}><b>{th.thread.title}</b>
             <span>{th.entry.kind === 'ouverture' ? 'Cet événement ouvre l’histoire' : `Épisode${th.entry.tournant ? ', un tournant' : ''}`}{th.episodes_apres ? `, ${th.episodes_apres} épisode${th.episodes_apres > 1 ? 's' : ''} depuis` : ''}</span></a></section>}
           <section className="ep-railbox"><h3>Sources</h3><ul className="ep-src">{page.sources.map((s, i) => <li key={i}>

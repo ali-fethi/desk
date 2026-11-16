@@ -99,9 +99,9 @@ def _covered(g) -> bool:
 
 
 def select(n: int) -> list[dict]:
-    """Choix éditorial : note pondérée, ajustée par l'angle (lecture de banquier d'affaires : sujets d'entreprise d'abord, macro et marchés
-    en contexte, au plus CONTEXT_MAX_PER_RUN par passage sauf note ≥ CONTEXT_MUST_SCORE), puis équilibre des domaines."""
-    from veille.lecture import ANGLE, ANGLE_BONUS, CONTEXT_MAX_PER_RUN, CONTEXT_MUST_SCORE
+    """Choix éditorial : note pondérée, ajustée par l'angle (lecture de banquier d'affaires : préférence pour les sujets d'entreprise ; une
+    actualité macro importante passe toujours, sans quota), puis équilibre des domaines."""
+    from veille.lecture import ANGLE, ANGLE_BONUS
     recent = db.q("SELECT domain FROM events WHERE status='published' AND published_at >= datetime('now','-1 day')")
     count: dict[str, int] = {}
     for e in recent:
@@ -111,13 +111,10 @@ def select(n: int) -> list[dict]:
     pool = merge(sorted(pool, key=lambda g: g["score"], reverse=True)[:60])
     chosen = []
     while pool and len(chosen) < n:
-        ctx = sum(1 for c in chosen if ANGLE.get(c.get("category") or "", "neutre") == "contexte")
         for g in pool:
             angle = ANGLE.get(g.get("category") or "", "neutre")
             g["angle"] = angle
             g["adjusted"] = round(g["score"] + ANGLE_BONUS[angle] - DOMAIN_PENALTY * count.get(g["domaine"], 0), 2)
-            if angle == "contexte" and ctx >= CONTEXT_MAX_PER_RUN and g["score"] < CONTEXT_MUST_SCORE:
-                g["adjusted"] = -1.0          # assez de contexte dans ce passage
         pool.sort(key=lambda g: (g["adjusted"], g["score"]), reverse=True)
         g = pool.pop(0)
         if g["adjusted"] < KEEP_SCORE - 1:
@@ -313,6 +310,16 @@ def reanalyse(event_id: str) -> dict:
     return publish(g, lead_id=lead["id"])
 
 
+def _primary_used(primary: dict | None) -> dict | None:
+    """Événement publié depuis moins de 30 jours qui a déjà ce document pour source primaire (ou pour élément de tête)."""
+    if not primary:
+        return None
+    for e in db.q("SELECT id, item_id, published_at, sources FROM events WHERE status='published' AND published_at >= datetime('now','-30 days')"):
+        if e["item_id"] == primary["id"] or any(x.get("role") == "primaire" and x.get("url") == primary["url"] for x in json.loads(e["sources"] or "[]")):
+            return e
+    return None
+
+
 def publish(g, lead_id: str | None = None) -> dict:
     """Vérifie puis analyse une histoire choisie ; marque ses éléments."""
     ids = [i["id"] for i in g["items"]]
@@ -322,9 +329,23 @@ def publish(g, lead_id: str | None = None) -> dict:
              ["connue seulement par des sources secondaires : ni source primaire ni titre de référence"] + ids)
         return {"histoire": g["histoire"], "status": "non vérifiable", "domaine": g["domaine"]}
     score = lambda i: json.loads(i.get("triage") or "{}").get("importance", 0)
+    used = None if lead_id else _primary_used(v.get("primary"))
+    if used:   # le document primaire sert déjà un événement récent : pas de nouvel événement daté du dépôt (doublon Anthropic du 16 nov.)
+        newer = [i for i in g["items"] if i["kind"] == "press" and i["published_at"] > used["published_at"]]
+        older = [i["id"] for i in g["items"] if i not in newer]
+        if older:
+            db.x(f"UPDATE items SET status='corroborates', event_id=? WHERE id IN ({','.join('?' * len(older))})", [used["item_id"]] + older)
+        if not newer:
+            return {"histoire": g["histoire"], "status": "déjà couvert", "event": used["id"], "domaine": g["domaine"]}
+        p = v["primary"]   # la presse postérieure ouvre un épisode à sa propre date ; le dépôt reste une source jointe
+        v["primary"] = None
+        v["primary_web"] = {"role": "primaire", "niveau": "officiel", "publisher": p["publisher"], "url": p["url"], "title": p["title"],
+                            "published_at": p["published_at"], "text": analyse.read_source(p)["text"]}
+        g = {**g, "items": newer}
+        ids = [i["id"] for i in newer]
     lead = (next(i for i in g["items"] if i["id"] == lead_id) if lead_id else None) or v["primary"] or \
         max((i for i in g["items"] if i["kind"] == "press"), key=lambda i: (web.tier_of_item(i)[0] == "reference", score(i)))
-    if lead_id and v["primary"] and v["primary"]["id"] != lead_id:   # même identifiant d'événement : la source primaire passe en source jointe
+    if lead_id and v.get("primary") and v["primary"]["id"] != lead_id:   # même identifiant d'événement : la source primaire passe en source jointe
         p = v["primary"]
         v["primary_web"] = {"role": "primaire", "niveau": "officiel", "publisher": p["publisher"], "url": p["url"], "title": p["title"],
                             "published_at": p["published_at"], "text": analyse.read_source(p)["text"]}

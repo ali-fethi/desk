@@ -89,11 +89,13 @@ def close(company: str, at: str) -> dict | None:
 
 # ---------------------------------------------------------------- agrégats déposés
 def _rows(eid, at, concepts):
+    """Le concept le plus récemment déposé parmi les candidats (une société change de concept : Revenues → RevenueFromContract…)."""
+    best, best_rows = None, []
     for c in concepts:
         rows = kb.values(eid, at, concepts=[c], limit_periods=20)
-        if rows:
-            return c, rows
-    return None, []
+        if rows and (not best_rows or max(r["period_end"] for r in rows) > max(r["period_end"] for r in best_rows)):
+            best, best_rows = c, rows
+    return best, best_rows
 
 
 def _dur(r):
@@ -101,7 +103,7 @@ def _dur(r):
 
 
 def ltm(eid: str, at: str, concepts: list[str]) -> dict | None:
-    """Agrégat de flux sur les douze derniers mois, à partir des dépôts disponibles à la date."""
+    """Agrégat de flux sur les douze derniers mois, à partir des dépôts disponibles à la date (exercice, ou exercice + cumul − cumul)."""
     c, rows = _rows(eid, at, concepts)
     rows = [r for r in rows if r["period_start"]]
     if not rows:
@@ -109,127 +111,266 @@ def ltm(eid: str, at: str, concepts: list[str]) -> dict | None:
     end = max(r["period_end"] for r in rows)
     ytd = max((r for r in rows if r["period_end"] == end), key=_dur)
     if 350 <= _dur(ytd) <= 380:
-        return {"concept": c, "value": ytd["value"], "detail": f"exercice clos le {end}", "end": end}
+        return {"concept": c, "value": ytd["value"], "detail": f"exercice clos le {end}", "end": end, "annuel": True}
     fy = max((r for r in rows if 350 <= _dur(r) <= 380 and r["period_end"] < end), key=lambda r: r["period_end"], default=None)
     if not fy:
         return None
     prev_end = (date.fromisoformat(end) - timedelta(days=364)).isoformat()
     prev = next((r for r in rows if abs((date.fromisoformat(r["period_end"]) - date.fromisoformat(prev_end)).days) <= 8
                  and abs(_dur(r) - _dur(ytd)) <= 8), None)
-    if not prev:
-        return None
-    v = fy["value"] + ytd["value"] - prev["value"]
-    return {"concept": c, "value": v, "end": end,
+    if not prev:   # pas de cumul comparable : le dernier exercice, dit comme tel
+        return {"concept": c, "value": fy["value"], "detail": f"exercice clos le {fy['period_end']}", "end": fy["period_end"], "annuel": True}
+    return {"concept": c, "value": fy["value"] + ytd["value"] - prev["value"], "end": end, "annuel": False,
             "detail": f"exercice clos le {fy['period_end']} + cumul au {end} − cumul au {prev['period_end']}"}
 
 
+def previous_fy(eid: str, at: str, concepts: list[str], before: str) -> dict | None:
+    """Exercice précédent (pour le contrôle de cohérence avec l'historique)."""
+    c, rows = _rows(eid, at, concepts)
+    rows = [r for r in rows if r["period_start"] and 350 <= _dur(r) <= 380 and r["period_end"] < before]
+    r = max(rows, key=lambda r: r["period_end"], default=None)
+    return {"concept": c, "value": r["value"], "end": r["period_end"]} if r else None
+
+
 def instant(eid: str, at: str, concepts: list[str], on: str | None = None) -> dict | None:
+    best = None
     for c in concepts:
         rows = [r for r in kb.values(eid, at, concepts=[c], limit_periods=4) if not r["period_start"]]
         if on:
             rows = [r for r in rows if r["period_end"] == on]
         if rows:
             r = max(rows, key=lambda r: r["period_end"])
-            return {"concept": c, "value": r["value"], "end": r["period_end"]}
-    return None
+            if not best or r["period_end"] > best["end"]:
+                best = {"concept": c, "value": r["value"], "end": r["period_end"]}
+    return best
 
 
-REV = ["us-gaap:Revenues", "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax", "us-gaap:SalesRevenueNet"]
-EBIT = ["us-gaap:OperatingIncomeLoss"]
-DA = ["us-gaap:DepreciationDepletionAndAmortization", "us-gaap:DepreciationAndAmortization", "us-gaap:DepreciationAmortizationAndAccretionNet"]
-EPS = ["us-gaap:EarningsPerShareDiluted"]
-SHARES = ["dei:EntityCommonStockSharesOutstanding"]
-DEBT = ["us-gaap:LongTermDebt", "us-gaap:LongTermDebtNoncurrent", "us-gaap:DebtInstrumentCarryingAmount"]
-DEBT_ST = ["us-gaap:ShortTermBorrowings", "us-gaap:CommercialPaper"]
-CASH = ["us-gaap:CashAndCashEquivalentsAtCarryingValue"]
-INV = ["us-gaap:DebtSecuritiesCurrent", "us-gaap:MarketableSecuritiesCurrent", "us-gaap:ShortTermInvestments", "us-gaap:AvailableForSaleSecuritiesDebtSecuritiesCurrent"]
+# Concepts par référentiel. US GAAP (SEC) : agrégats trimestriels, d'où des douze mois glissants. IFRS (ESEF, sociétés européennes) :
+# rapports annuels (et parfois semestriels) ; la dette locative IFRS 16 entre dans la dette nette, puisque l'EBITDA IFRS exclut les loyers.
+GAAP = {
+    "us": {"rev": ["us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax", "us-gaap:Revenues", "us-gaap:SalesRevenueNet"],
+           "ebit": ["us-gaap:OperatingIncomeLoss"],
+           "da": ["us-gaap:DepreciationDepletionAndAmortization", "us-gaap:DepreciationAndAmortization", "us-gaap:DepreciationAmortizationAndAccretionNet"],
+           "dep": ["us-gaap:Depreciation"], "amort": ["us-gaap:AmortizationOfIntangibleAssets"],
+           "sbc": ["us-gaap:ShareBasedCompensation", "us-gaap:AllocatedShareBasedCompensationExpense"],
+           "eps": ["us-gaap:EarningsPerShareDiluted"], "shares": ["dei:EntityCommonStockSharesOutstanding"],
+           "diluted": ["us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding"],
+           "debt": ["us-gaap:LongTermDebt", "us-gaap:LongTermDebtNoncurrent", "us-gaap:DebtInstrumentCarryingAmount"],
+           "debt_st": ["us-gaap:ShortTermBorrowings", "us-gaap:CommercialPaper"], "leases": [],
+           "cash": ["us-gaap:CashAndCashEquivalentsAtCarryingValue"],
+           "inv": ["us-gaap:DebtSecuritiesCurrent", "us-gaap:MarketableSecuritiesCurrent", "us-gaap:ShortTermInvestments", "us-gaap:AvailableForSaleSecuritiesDebtSecuritiesCurrent"],
+           "src": "SEC XBRL"},
+    "ifrs": {"rev": ["ifrs-full:Revenue", "ifrs-full:RevenueFromContractsWithCustomers"], "ebit": ["ifrs-full:ProfitLossFromOperatingActivities"],
+             "da": ["ifrs-full:DepreciationAndAmortisationExpense", "ifrs-full:AdjustmentsForDepreciationAndAmortisationExpense",
+                    "ifrs-full:DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss",
+                    "ifrs-full:AdjustmentsForDepreciationAndAmortisationExpenseAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss"],
+             "dep": [], "amort": [], "sbc": ["ifrs-full:AdjustmentsForSharebasedPayments", "ifrs-full:ExpenseFromSharebasedPaymentTransactionsWithEmployees"],
+             "eps": ["ifrs-full:DilutedEarningsLossPerShare"], "shares": ["ifrs-full:NumberOfSharesOutstanding"],
+             "diluted": ["ifrs-full:AdjustedWeightedAverageShares", "ifrs-full:WeightedAverageShares"],
+             "debt": ["ifrs-full:LongtermBorrowings", "ifrs-full:NoncurrentPortionOfNoncurrentBorrowings", "ifrs-full:NoncurrentBorrowings"],
+             "debt_st": ["ifrs-full:CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings", "ifrs-full:ShorttermBorrowings",
+                         "ifrs-full:CurrentPortionOfLongtermBorrowings", "ifrs-full:CurrentBorrowings"],
+             "leases": ["ifrs-full:NoncurrentLeaseLiabilities", "ifrs-full:CurrentLeaseLiabilities"],
+             "cash": ["ifrs-full:CashAndCashEquivalents"], "inv": ["ifrs-full:CurrentInvestments"], "src": "ESEF"},
+}
+FR = {"LongTermDebt": "dette financière", "LongTermDebtNoncurrent": "dette à long terme", "DebtInstrumentCarryingAmount": "dette financière",
+      "ShortTermBorrowings": "emprunts à court terme", "CommercialPaper": "billets de trésorerie", "CashAndCashEquivalentsAtCarryingValue": "trésorerie",
+      "DebtSecuritiesCurrent": "placements de trésorerie", "MarketableSecuritiesCurrent": "placements de trésorerie", "ShortTermInvestments": "placements à court terme",
+      "AvailableForSaleSecuritiesDebtSecuritiesCurrent": "placements de trésorerie", "LongtermBorrowings": "dette financière à long terme",
+      "NoncurrentPortionOfNoncurrentBorrowings": "dette financière à long terme", "NoncurrentBorrowings": "dette financière à long terme",
+      "CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings": "dette financière à court terme", "ShorttermBorrowings": "emprunts à court terme",
+      "CurrentPortionOfLongtermBorrowings": "part à moins d'un an de la dette à long terme", "CurrentBorrowings": "emprunts à court terme",
+      "NoncurrentLeaseLiabilities": "dette locative à long terme (IFRS 16)", "CurrentLeaseLiabilities": "dette locative à court terme (IFRS 16)",
+      "CashAndCashEquivalents": "trésorerie", "CurrentInvestments": "placements à court terme"}
 
 
-def multiples(company: str, at: str) -> dict | None:
-    """Cours du jour, capitalisation, valeur d'entreprise et multiples LTM, avec leurs entrées (sociétés SEC)."""
+def _fr(concept: str) -> str:
+    return FR.get(concept.split(":")[-1], concept.split(":")[-1])
+
+
+def _money(v: float, cur: str) -> str:
+    sym = {"USD": "$", "EUR": "€", "GBP": "£"}.get(cur, cur)
+    a = abs(v)
+    if a >= 1e9:
+        t = f"{v / 1e9:,.{0 if a >= 1e11 else 1}f} Md{sym}"
+    else:
+        t = f"{v / 1e6:,.0f} M{sym}"
+    return t.replace(",", " ").replace(".", ",")
+
+
+def valuation(company: str, at: str, search: bool = True) -> dict | None:
+    """Cours du jour, capitalisation, VE, agrégats et multiples, avec toutes leurs composantes et des contrôles de cohérence.
+    search=False : n'utilise que les cours déjà trouvés (lecture d'une page, sans nouvelle recherche)."""
     e = kb.resolve(company)
-    if not e.get("cik"):
+    std = "us" if e.get("cik") else "ifrs" if e.get("lei") else None
+    if not std:
         return None
     try:
-        kb.sec_facts(e["cik"], e["id"])
+        if std == "us":
+            kb.sec_facts(e["cik"], e["id"])
+        else:
+            kb.esef_facts(e["lei"], e["id"])
     except Exception:
+        pass
+    if search:
+        q = close(company, at)
+    else:
+        q = (db.q("SELECT * FROM quotes WHERE entity=? AND day=? AND price IS NOT NULL", (e["id"], at[:10])) or [None])[0]
+    if not q:
         return None
-    q = close(company, at)
-    if not q or q.get("currency") not in ("USD", ""):
-        return {"quote": q} if q else None
-    eid, p = e["id"], q["price"]
-    sh = instant(eid, at, SHARES)
-    out = {"quote": q, "name": e.get("name"), "ticker": e.get("ticker")}
+    G, eid, p, cur = GAAP[std], e["id"], q["price"], (q.get("currency") or ("USD" if std == "us" else "EUR"))
+    out = {"name": e.get("name") or company, "ticker": e.get("ticker"), "std": std, "source": G["src"], "quote": q, "currency": cur,
+           "composantes": [], "multiples": [], "controles": [], "ajustements": []}
+    C, K = out["composantes"], out["controles"]
+    C.append({"cle": "cours", "label": "Cours de clôture", "valeur": f"{p:,.2f} {cur}".replace(",", " ").replace(".", ","),
+              "detail": f"séance du {q['session']}, source : {q['source']}"})
+    sh = instant(eid, at, G["shares"])
+    dil = ltm(eid, at, G["diluted"])
+    if not sh and dil:
+        sh = {"concept": dil["concept"], "value": dil["value"], "end": dil["end"], "moyenne": True}
     if not sh:
+        K.append({"statut": "à vérifier", "texte": "Nombre d'actions introuvable dans les dépôts : capitalisation non calculée."})
         return out
     mcap = p * sh["value"]
-    out["shares"], out["mcap"] = sh, mcap
-    cash = instant(eid, at, CASH)
-    if cash:
-        debt = instant(eid, at, DEBT, on=cash["end"]) or {"value": 0.0, "concept": "aucune dette déclarée"}
-        st = instant(eid, at, DEBT_ST, on=cash["end"])
-        inv = instant(eid, at, INV, on=cash["end"])
-        net = debt["value"] + (st["value"] if st else 0) - cash["value"] - (inv["value"] if inv else 0)
+    C.append({"cle": "actions", "label": "Actions retenues", "valeur": f"{sh['value'] / 1e6:,.0f} M".replace(",", " "),
+              "detail": ("moyenne pondérée diluée de l'exercice (le nombre exact d'actions en circulation n'est pas déposé)" if sh.get("moyenne")
+                         else f"actions en circulation au {sh['end']}")})
+    C.append({"cle": "capitalisation", "label": "Capitalisation", "valeur": _money(mcap, cur), "detail": "cours × actions"})
+    out["mcap"] = mcap
+    if dil and not sh.get("moyenne") and abs(dil["value"] / sh["value"] - 1) > 0.10:
+        K.append({"statut": "à vérifier", "texte": f"Actions en circulation ({sh['value'] / 1e6:,.0f} M) et moyenne diluée ({dil['value'] / 1e6:,.0f} M) "
+                                                    "diffèrent de plus de 10 % : rachats, émission ou instruments dilutifs à examiner.".replace(",", " ")})
+    # dette nette (même date de bilan que la trésorerie)
+    cash = instant(eid, at, G["cash"])
+    special = db.q("SELECT 1 FROM kb_values WHERE entity=? AND (concept LIKE '%SalesFinancing%' OR concept LIKE '%FinancialServicesSegment%') LIMIT 1", (eid,))
+    if special:
+        K.append({"statut": "limite", "texte": "Le groupe consolide une activité de financement (crédit aux clients) : sa dette n'est pas une dette "
+                                               "d'entreprise ordinaire. La valeur d'entreprise et les multiples de VE ne sont pas calculés."})
+    elif cash:
+        parts, plus = [], 0.0
+        debt = instant(eid, at, G["debt"], on=cash["end"])
+        st = [instant(eid, at, [c], on=cash["end"]) for c in G["debt_st"]]
+        st = [x for x in st if x]
+        if st and st[0]["concept"].endswith("CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings"):
+            st = st[:1]            # agrégat : ne pas additionner ses composantes
+        leases = [x for x in (instant(eid, at, [c], on=cash["end"]) for c in G["leases"]) if x]
+        inv = instant(eid, at, G["inv"], on=cash["end"])
+        for x in [debt] + st + leases:
+            if x:
+                plus += x["value"]
+                parts.append(f"{_fr(x['concept'])} {_money(x['value'], cur)}")
+        minus = cash["value"] + (inv["value"] if inv else 0)
+        net = plus - minus
+        detail = (" + ".join(parts) or "aucune dette déclarée") + f" − trésorerie {_money(cash['value'], cur)}" + (f" − {_fr(inv['concept'])} {_money(inv['value'], cur)}" if inv else "")
+        C.append({"cle": "dette_nette", "label": "Dette nette" if net >= 0 else "Trésorerie nette", "valeur": _money(abs(net), cur),
+                  "detail": f"bilan du {cash['end']} : {detail}"})
         out["ev"] = mcap + net
-        out["net_debt"] = {"value": net, "end": cash["end"], "detail": " + ".join(x for x in [debt["concept"], st and st["concept"]] if x)
-                           + " − " + " − ".join(x for x in [cash["concept"], inv and inv["concept"]] if x)}
-    rev, ebit, da, eps = ltm(eid, at, REV), ltm(eid, at, EBIT), ltm(eid, at, DA), ltm(eid, at, EPS)
-    out.update(rev=rev, ebit=ebit, da=da, eps=eps)
-    if ebit and da and ebit["end"] == da["end"]:
-        out["ebitda"] = {"value": ebit["value"] + da["value"], "end": ebit["end"], "detail": f"résultat d'exploitation + amortissements, {ebit['detail']}"}
-    if "ev" in out and out.get("ebitda") and out["ebitda"]["value"] > 0:
-        out["ev_ebitda"] = out["ev"] / out["ebitda"]["value"]
-    if "ev" in out and rev and rev["value"] > 0:
+        C.append({"cle": "ve", "label": "Valeur d'entreprise", "valeur": _money(out["ev"], cur), "detail": "capitalisation + dette nette"})
+        if leases:
+            out["ajustements"].append("La dette locative (IFRS 16) est comptée dans la dette nette, comme l'EBITDA IFRS exclut les loyers.")
+        prev_cash = instant(eid, (date.fromisoformat(cash["end"]) - timedelta(days=1)).isoformat() + "T23:59:59Z", G["cash"])
+        if prev_cash and abs(cash["value"] - prev_cash["value"]) > 0.25 * mcap:
+            K.append({"statut": "à vérifier", "texte": "La trésorerie a varié de plus d'un quart de la capitalisation depuis le bilan précédent."})
+    # agrégats
+    rev, ebit, eps = ltm(eid, at, G["rev"]), ltm(eid, at, G["ebit"]), ltm(eid, at, G["eps"])
+    if ebit and rev and ebit["end"] < rev["end"]:   # dernier rapport : résultat d'exploitation non déclaré sous le concept standard
+        K.append({"statut": "limite", "texte": f"Le résultat d'exploitation du dernier exercice ({rev['end']}) n'est pas déclaré sous le concept standard "
+                                               "(la société utilise sa propre définition, ex. résultat opérationnel courant) : pas d'EBITDA calculé."})
+        ebit = None
+    if eps and rev and eps["end"] < rev["end"]:
+        eps = None
+    ref_end = rev["end"] if rev else ebit["end"] if ebit else None
+    stale = ref_end and (date.fromisoformat(at[:10]) - date.fromisoformat(ref_end)).days > 460
+    if stale:
+        K.append({"statut": "limite", "texte": f"Dernières comptes disponibles au {ref_end} : trop anciens pour un multiple sur le résultat ; seule la capitalisation est donnée."})
+        return out
+    horizon = "douze mois glissants" if ebit and not ebit.get("annuel") else "dernier exercice"
+    if rev:
+        C.append({"cle": "ca", "label": f"Chiffre d'affaires, {horizon}", "valeur": _money(rev["value"], cur), "detail": rev["detail"]})
+    if ebit:
+        da = ltm(eid, at, G["da"])
+        da_v, da_txt = (da["value"], f"amortissements {_money(da['value'], cur)}") if da and da["end"] == ebit["end"] else (None, "")
+        amort = ltm(eid, at, G["amort"]) if G["amort"] else None
+        if da_v is not None and amort and amort["end"] == ebit["end"] and amort["value"] > 0:
+            # l'amortissement des incorporels acquis est-il déjà dans le total ? On compare sur un même exercice : total ≈ dépréciation +
+            # incorporels (Nvidia) → déjà inclus ; pas de dépréciation déclarée à part et total faible face aux incorporels (Cisco) → à ajouter
+            fy_da = previous_fy(eid, at, G["da"], "9999")
+            fy_dep = previous_fy(eid, at, G["dep"], "9999") if G["dep"] else None
+            fy_am = previous_fy(eid, at, G["amort"], "9999")
+            same = fy_da and fy_dep and fy_am and fy_da["end"] == fy_dep["end"] == fy_am["end"]
+            already = (same and abs(fy_da["value"] - (fy_dep["value"] + fy_am["value"])) <= 0.15 * fy_da["value"]) or \
+                      (same and fy_da["value"] > fy_dep["value"] * 1.05) or (not fy_dep and da_v >= 2 * amort["value"])
+            if not already:
+                da_v += amort["value"]
+                da_txt += f" + amortissement des incorporels acquis {_money(amort['value'], cur)}"
+                K.append({"statut": "ok", "texte": "La société déclare séparément l'amortissement des incorporels acquis : il est ajouté aux amortissements pour l'EBITDA."})
+        if da_v is not None:
+            ebitda = ebit["value"] + da_v
+            out["ebitda"] = ebitda
+            C.append({"cle": "ebitda", "label": f"EBITDA publié, {horizon}", "valeur": _money(ebitda, cur),
+                      "detail": f"résultat d'exploitation {_money(ebit['value'], cur)} + {da_txt} ({ebit['detail']})"})
+            sbc = ltm(eid, at, G["sbc"])
+            if sbc and sbc["end"] == ebit["end"] and sbc["value"] > 0.02 * ebitda:
+                out["ebitda_adj"] = ebitda + sbc["value"]
+                out["ajustements"].append(f"EBITDA hors rémunération en actions : {_money(out['ebitda_adj'], cur)} (+ {_money(sbc['value'], cur)} de charge non "
+                                          "monétaire réintégrée, comme dans les présentations « ajustées » des sociétés ; elle reste un coût réel pour l'actionnaire).")
+            prev = previous_fy(eid, at, G["ebit"], ebit["end"])
+            prev_da = previous_fy(eid, at, G["da"], ebit["end"])
+            if prev and prev_da and prev["value"] + prev_da["value"] > 0 and ebitda > 0:
+                ch = (ebitda / (prev["value"] + prev_da["value"]) - 1) * 100
+                if abs(ch) > 50:
+                    K.append({"statut": "à vérifier", "texte": f"EBITDA en variation de {ch:+.0f} % sur l'exercice précédent : le multiple dépend d'une base qui a fortement bougé."})
+                else:
+                    K.append({"statut": "ok", "texte": f"EBITDA cohérent avec l'exercice précédent ({ch:+.0f} %)."})
+    f1 = lambda v: f"{v:,.{2 if abs(v) < 1 else 1}f}".replace(",", " ").replace(".", ",")   # 0,24 x mais 24,1 x
+    if out.get("ev") and out.get("ebitda") and out["ebitda"] > 0:
+        out["ev_ebitda"] = out["ev"] / out["ebitda"]
+        out["multiples"].append({"label": f"VE/EBITDA, {horizon}", "valeur": f"{f1(out['ev_ebitda'])} x", "formule": "valeur d'entreprise ÷ EBITDA publié"})
+        if out.get("ebitda_adj"):
+            out["multiples"].append({"label": "VE/EBITDA hors rémunération en actions", "valeur": f"{f1(out['ev'] / out['ebitda_adj'])} x",
+                                     "formule": "valeur d'entreprise ÷ EBITDA ajusté"})
+    if out.get("ev") and rev and rev["value"] > 0:
         out["ev_sales"] = out["ev"] / rev["value"]
+        out["multiples"].append({"label": f"VE/chiffre d'affaires, {horizon}", "valeur": f"{f1(out['ev_sales'])} x", "formule": "valeur d'entreprise ÷ chiffre d'affaires"})
     if eps and eps["value"] > 0:
         out["pe"] = p / eps["value"]
+        out["multiples"].append({"label": f"P/E, {horizon}", "valeur": f"{f1(out['pe'])} x",
+                                 "formule": f"cours ÷ bénéfice par action dilué ({str(round(eps['value'], 2)).replace('.', ',')} {cur})"})
+    elif eps:
+        K.append({"statut": "limite", "texte": "Bénéfice par action négatif : le P/E n'a pas de sens."})
+    # historique de la société : multiples aux cours déjà relevés (sans invalider un multiple inhabituel)
+    if out.get("ev_ebitda"):
+        older = db.q("SELECT day, price FROM quotes WHERE entity=? AND price IS NOT NULL AND day < ? ORDER BY day DESC", (eid, (date.fromisoformat(at[:10]) - timedelta(days=60)).isoformat()))
+        for o in older[:1]:
+            past = (o["price"] * sh["value"] + (out["ev"] - mcap)) / out["ebitda"]
+            if abs(out["ev_ebitda"] / past - 1) > 0.3:
+                K.append({"statut": "à vérifier", "texte": f"VE/EBITDA de {f1(out['ev_ebitda'])} x contre {f1(past)} x au cours du {o['day']} : écart de plus de 30 %, composantes revues ci-dessus."})
     return out
 
 
-def _md(v):
-    return f"{v / 1e9:,.1f} Md$".replace(",", " ").replace(".", ",")
-
-
-FR = {"us-gaap:LongTermDebt": "dette financière", "us-gaap:LongTermDebtNoncurrent": "dette à long terme", "us-gaap:DebtInstrumentCarryingAmount": "dette financière",
-      "us-gaap:ShortTermBorrowings": "emprunts à court terme", "us-gaap:CommercialPaper": "billets de trésorerie",
-      "us-gaap:CashAndCashEquivalentsAtCarryingValue": "trésorerie", "us-gaap:DebtSecuritiesCurrent": "placements de trésorerie",
-      "us-gaap:MarketableSecuritiesCurrent": "placements de trésorerie", "us-gaap:ShortTermInvestments": "placements à court terme",
-      "us-gaap:AvailableForSaleSecuritiesDebtSecuritiesCurrent": "placements de trésorerie", "aucune dette déclarée": "aucune dette déclarée"}
-
-
-def _fr_concepts(s: str) -> str:
-    for k, v in FR.items():
-        s = s.replace(k, v)
-    return s
+def multiples(company: str, at: str) -> dict | None:   # compatibilité
+    return valuation(company, at)
 
 
 def lines(company: str, at: str) -> list[str]:
-    """Lignes « Données du Desk » : cours du jour et multiples, chacun avec sa formule et ses entrées."""
+    """Lignes « Données du Desk » : cours du jour et multiples, chacun avec ses composantes, ajustements et contrôles."""
     try:
-        m = multiples(company, at)
+        v = valuation(company, at)
     except Exception:
         return []
-    if not m or not m.get("quote"):
+    if not v:
         return []
-    q, nm = m["quote"], m.get("name") or company
-    f = lambda v, d=2: f"{v:,.{d}f}".replace(",", " ").replace(".", ",")
-    L = [f"Cours et multiples de {nm}, calculés par le Desk (cours de clôture trouvé par recherche web ; agrégats SEC XBRL) :",
-         f"  {nm}, cours de clôture du {q['session']} : {f(q['price'])} {q['currency'] or 'USD'} (source : {q['source']} ; « {q['citation'][:160]} »)"]
-    if m.get("mcap"):
-        L.append(f"  {nm}, capitalisation au {q['session']} : {_md(m['mcap'])} (cours × {f(m['shares']['value'] / 1e9, 2)} Md d'actions en circulation au {m['shares']['end']})")
-    if m.get("ev") is not None:
-        nd = m["net_debt"]
-        net = f"dette nette de {_md(nd['value'])}" if nd["value"] >= 0 else f"moins une trésorerie nette de {_md(-nd['value'])}"
-        L.append(f"  {nm}, valeur d'entreprise au {q['session']} : {_md(m['ev'])} (capitalisation {'+ ' if nd['value'] >= 0 else ''}{net} au bilan du {nd['end']} : "
-                 f"{_fr_concepts(nd['detail'])})")
-    if m.get("rev"):
-        L.append(f"  {nm}, chiffre d'affaires sur douze mois glissants : {_md(m['rev']['value'])} ({m['rev']['detail']})")
-    if m.get("ebitda"):
-        L.append(f"  {nm}, EBITDA sur douze mois glissants : {_md(m['ebitda']['value'])} ({m['ebitda']['detail']})")
-    if m.get("ev_ebitda"):
-        L.append(f"  {nm}, VE/EBITDA sur douze mois glissants au {q['session']} : {f(m['ev_ebitda'], 1)} x")
-    if m.get("ev_sales"):
-        L.append(f"  {nm}, VE/chiffre d'affaires sur douze mois glissants au {q['session']} : {f(m['ev_sales'], 1)} x")
-    if m.get("pe"):
-        L.append(f"  {nm}, P/E (cours ÷ BPA dilué sur douze mois glissants de {f(m['eps']['value'])} $) au {q['session']} : {f(m['pe'], 1)} x")
+    nm = v["name"]
+    L = [f"Valorisation de {nm} calculée par le Desk (cours de clôture trouvé par recherche web ; comptes {v['source']}) :"]
+    q = v["quote"]
+    L.append(f"  {nm}, cours de clôture du {q['session']} : {str(q['price']).replace('.', ',')} {v['currency']} (« {(q.get('citation') or '')[:160]} »)")
+    for c in v["composantes"][1:]:
+        lab = c["label"] if c["label"][:2].isupper() else c["label"][0].lower() + c["label"][1:]
+        L.append(f"  {nm}, {lab} : {c['valeur']} ({c['detail']})")
+    for m in v["multiples"]:
+        L.append(f"  {nm}, {m['label']} au {q['session']} : {m['valeur']} ({m['formule']})")
+    for a in v["ajustements"]:
+        L.append(f"  Ajustement : {a}")
+    for k in v["controles"]:
+        L.append(f"  Contrôle ({k['statut']}) : {k['texte']}")
     return L

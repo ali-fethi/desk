@@ -289,6 +289,29 @@ Le Desk ne commente plus un document : il mène une enquête. **Événement → 
 - **`veille/suite.py` :** « Depuis cette analyse », calculé à la lecture. Il couvre les épisodes suivants, les événements ultérieurs sur la société, et les séries de la page depuis la valeur qu'elle avait lue.
 - **Lisibilité :** arrondis communs (`readDec`, `deskReadDec`) et libellés courts explicites (40 caractères).
 
+### Contrôles financiers et règle « informer et enseigner » (16 novembre, après-midi)
+
+- **Multiples (`cours.valuation`) :**
+  - chaque composante est exposée : cours et séance, actions, dette nette détaillée, VE, CA, EBITDA ;
+  - les ajustements sont explicites : EBITDA hors rémunération en actions, dette locative IFRS 16 ;
+  - des contrôles de cohérence avec l'historique sont faits (EBITDA de l'exercice précédent, actions contre moyenne diluée, trésorerie, cours déjà relevés). Ils signalent un écart « à vérifier » sans invalider le multiple.
+- **Cisco corrigé (24,1x au lieu de 25,5x) :**
+  - le concept le plus récent l'emporte (« Revenues » s'arrêtait en 2018) ;
+  - l'amortissement des incorporels acquis, déclaré à part, est ajouté une fois, sans double compte (Nvidia).
+- **Sociétés européennes (ESEF/IFRS) :**
+  - même calcul sur comptes annuels ;
+  - comptes trop anciens : capitalisation seule ;
+  - activité de financement consolidée (Renault) : pas de VE ;
+  - résultat d'exploitation non standard (Fnac Darty) : VE/CA seulement.
+- **Rail « Valorisation » des pages d'événement :** calculé à la lecture, sur le cours déjà trouvé.
+- **Quota macro retiré :** la préférence pour l'entreprise passe par le bonus d'angle.
+- **Doublon Anthropic :** l'événement du 16 novembre est fusionné et son histoire dissoute ; la presse du 14 au 16 est remise en file. `editorial._primary_used` empêche un document primaire déjà utilisé d'ouvrir un nouvel événement.
+- **`lecture.INFORMER_ENSEIGNER` :**
+  - la règle centrale est dans la boussole, l'analyste et le rédacteur ;
+  - un multiple dit ce qu'il signifie ;
+  - une décomposition dit ce qu'elle révèle ;
+  - les marges sont nommées.
+
 ### Points ouverts
 
 - **Golfe :** pas de source officielle accessible. Choix à faire par Ali : accès licencié (Argaam, LSEG) ou communiqués diffusés par les fils.
