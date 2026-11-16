@@ -29,11 +29,21 @@ SERIES = {
     "DTWEXBGS": ("Dollar, indice large", "points", "FRED"), "DEXUSEU": ("Dollar par euro", "$", "FRED"), "DEXJPUS": ("Yens par dollar", "¥", "FRED"),
     "CBBTCUSD": ("Bitcoin (Coinbase)", "$", "FRED"), "ECBDFR": ("Taux de la facilité de dépôt de la BCE", "%", "FRED"),
     "ECB:AAA_2Y": ("Taux zéro-coupon 2 ans, zone euro AAA (BCE)", "%", "BCE"), "ECB:AAA_10Y": ("Taux zéro-coupon 10 ans, zone euro AAA (BCE)", "%", "BCE"),
+    # statistiques macro (mensuelles ou trimestrielles) : le Desk calcule lui-même glissements et variations
+    "CPIAUCSL": ("Indice des prix à la consommation (CPI), États-Unis", "indice", "FRED"), "CPILFESL": ("CPI hors alimentation et énergie, États-Unis", "indice", "FRED"),
+    "PCEPILFE": ("Déflateur PCE hors alimentation et énergie, États-Unis", "indice", "FRED"), "UNRATE": ("Taux de chômage, États-Unis", "%", "FRED"),
+    "PAYEMS": ("Emplois salariés non agricoles, États-Unis", "milliers", "FRED"), "A191RL1Q225SBEA": ("Croissance du PIB réel, rythme annualisé, États-Unis", "%", "FRED"),
 }
+MACRO = {"CPIAUCSL", "CPILFESL", "PCEPILFE", "UNRATE", "PAYEMS", "A191RL1Q225SBEA"}
+# délai de publication après la fin de la période (jours) : une statistique n'est connue qu'après sa publication, jamais à la date de
+# la période elle-même (sinon une page du 5 novembre « connaîtrait » l'inflation d'octobre, publiée vers le 12)
+PUB_LAG = {"CPIAUCSL": 10, "CPILFESL": 10, "UNRATE": 3, "PAYEMS": 3, "PCEPILFE": 26, "A191RL1Q225SBEA": 26}
 
 PACKS = [  # (motifs, séries) : le premier motif trouvé dans l'histoire ajoute ses séries
     (r"treasur|obligat|rendement|yield|taux|fed\b|fomc|waller|bowman|powell|bond|dette souveraine|courbe", ["DGS2", "DGS10", "THREEFYTP10", "DFF"]),
-    (r"inflation|cpi|pce|prix à la consommation", ["T10YIE", "DGS10"]),
+    (r"inflation|cpi|pce|prix à la consommation|désinflation", ["CPIAUCSL", "CPILFESL", "PCEPILFE"]),
+    (r"emploi|chômage|payroll|jobs report|nonfarm|marché du travail|salaires", ["UNRATE", "PAYEMS"]),
+    (r"\bpib\b|\bgdp\b|croissance économique|récession", ["A191RL1Q225SBEA"]),
     (r"pétrol|petrol|\boil\b|brent|wti|opep|opec|\baie\b|\biea\b|iran|brut", ["DCOILBRENTEU", "DCOILWTICO"]),
     (r"\bbce\b|\becb\b|zone euro|eurozone|lagarde|schnabel", ["ECB:AAA_2Y", "ECB:AAA_10Y", "ECBDFR", "DEXUSEU"]),
     (r"spread|crédit privé|high yield|haut rendement|junk|crédit|private credit", ["BAMLC0A0CM", "BAMLH0A0HYM2"]),
@@ -122,11 +132,59 @@ def company_lines(company: str, at: str) -> tuple[list[str], str]:
     return ([f"{e['name']} ({'SEC XBRL' if e.get('cik') else 'ESEF'}) :"] + lines) if lines else [], ("SEC XBRL" if e.get("cik") else "ESEF")
 
 
-def pack(text: str, at: str, company: str = "") -> dict | None:
+def macro_lines(sid: str, at: str) -> list[str]:
+    """Statistique macro telle que publiée à la date : dernier point, glissement sur un an (indices), variation sur un mois."""
+    label, unit, src = SERIES[sid]
+    day = at[:10]
+    start = (date.fromisoformat(day) - timedelta(days=430)).isoformat()
+    def published(d):   # fin de la période (mois ou trimestre) + délai de publication
+        d0 = date.fromisoformat(d)
+        m = d0.month + (3 if sid == "A191RL1Q225SBEA" else 1)
+        end = date(d0.year + (m - 1) // 12, (m - 1) % 12 + 1, 1) - timedelta(days=1)
+        return (end + timedelta(days=PUB_LAG.get(sid, 10))).isoformat() <= day
+    obs = [o for o in observations(sid, start, day, as_of=at) if published(o[0])]
+    if len(obs) < 2:
+        return []
+    mois = lambda d: date.fromisoformat(d).strftime("%m/%Y")
+    last, prev = obs[-1], obs[-2]
+    L = [f"{label} ({sid}, {src}), telle que publiée au {day} :"]
+    if unit == "indice":
+        yr = _at_or_before(obs, (date.fromisoformat(last[0]) - timedelta(days=360)).isoformat())
+        want = (date.fromisoformat(last[0]) - timedelta(days=365)).isoformat()[:7]
+        if yr and yr[0][:7] == want:
+            L.append(f"  {label}, glissement sur un an en {mois(last[0])} : {100 * (last[1] / yr[1] - 1):.1f} % (indice {last[1]:.3f} contre {yr[1]:.3f} en {mois(yr[0])})")
+        else:
+            L.append(f"  {label}, glissement sur un an en {mois(last[0])} : non calculable, aucune valeur publiée pour {want[5:]}/{want[:4]}")
+        L.append(f"  {label}, variation sur un mois en {mois(last[0])} : {100 * (last[1] / prev[1] - 1):.1f} %")
+    elif unit == "milliers":
+        L.append(f"  {label}, variation en {mois(last[0])} : {last[1] - prev[1]:+.0f} milliers (niveau {last[1]:.0f} milliers)")
+    else:
+        L.append(f"  {label} au {last[0]} : {last[1]:.1f} % (période précédente, {prev[0]} : {prev[1]:.1f} %)")
+    return L
+
+
+def pack(text: str, at: str, company: str = "", category: str | None = None) -> dict | None:
     """Source « Données du Desk » pour une histoire datée « at » : séries de marché (valeurs à la date, il y a une semaine, un mois,
-    trois mois) et, pour une société, son historique financier déposé, tel que disponible à cette date."""
-    ids = choose(text)
+    trois mois), statistiques macro (glissements calculés par le Desk), et pour une société son historique financier déposé, son cours
+    du jour et ses multiples, tels que disponibles à cette date. Un sujet d'entreprise ne reçoit pas de courbes de marché par défaut :
+    la lecture est celle d'un banquier d'affaires, les taux et indices n'y entrent que s'ils changent la décision ou la valeur."""
+    from veille.lecture import ANGLE
+    corporate = ANGLE.get(category or "", "neutre") in ("coeur", "complement")
+    ids = [] if corporate else choose(text)
+    macro = [i for i in ids if i in MACRO]
+    ids = [i for i in ids if i not in MACRO]
     clines, csrc = company_lines(company, at)
+    qlines = []
+    if company:
+        from veille import cours
+        qlines = cours.lines(company, at)
+    mlines = []
+    for sid in macro:
+        try:
+            mlines += macro_lines(sid, at)
+        except Exception:
+            continue
+    clines = mlines + clines + qlines
     if not ids and not clines:
         return None
     day = at[:10]
@@ -158,6 +216,10 @@ def pack(text: str, at: str, company: str = "") -> dict | None:
         return None
     text = ("Données du Desk, telles qu'elles étaient disponibles le " + day + " (séries quotidiennes : une observation est disponible "
             "le lendemain de sa date). Les écarts et variations se calculent à partir de ces valeurs.\n" + "\n".join(lines))
-    return {"role": "donnees", "niveau": "officiel", "publisher": "Données du Desk (" + ", ".join(sorted({SERIES[s][2] for s in used} | ({csrc} if clines else set()))) + ")",
-            "url": "desk:donnees:" + ",".join(used) + ":" + day, "title": "Données de marché du Desk", "published_at": at, "text": text,
+    used += macro
+    srcs = {SERIES[s][2] for s in used} | ({csrc} if csrc else set()) | ({"cours du jour"} if qlines else set())
+    return {"role": "donnees", "niveau": "officiel", "publisher": "Données du Desk (" + ", ".join(sorted(x for x in srcs if x)) + ")",
+            "url": "desk:donnees:" + ",".join(used) + ":" + (company or "").lower().replace(" ", "-")[:40] + ":" + day + ":"
+                   + __import__("hashlib").sha1(text.encode()).hexdigest()[:10],   # une source par contenu : jamais réécrite par un autre événement
+            "title": "Données de marché du Desk", "published_at": at, "text": text,
             "lu": "séries du Desk", "series": used}

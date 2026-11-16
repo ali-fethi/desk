@@ -13,6 +13,17 @@ const sg = (v: number, d = 1) => (Math.abs(v) < 0.5 * 10 ** -d ? fr(0, d) : (v >
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const unitTxt = (u: string) => (u === '%' ? ' %' : u ? ` ${u}` : '')
 const rawDecimals = (raw?: string) => { const m = (raw || '').replace(/,(?=\d{3})/g, '').match(/[.,](\d+)/); return m ? Math.min(m[1].length, 3) : 0 }
+// lisibilité : trois chiffres significatifs pour un montant (96,2 Md$ et non 96,221), un décimal au-delà de 10 % (17,9 %), un pour un multiple ;
+// les taux sous 10 % gardent jusqu'à deux décimales (le point de base compte), un prix par action deux
+export const readDec = (v: number, u: string, raw?: number) => {
+  const a = Math.abs(v)
+  if (/^(Md|M|k)[$€£]/.test(u || '')) return a >= 100 ? 0 : a >= 10 ? 1 : 2
+  if (u === '%') return a >= 10 ? 1 : Math.min(raw ?? 2, 2)
+  if (u === 'pb') return 0
+  if (u === 'x') return 1
+  if (['$', '€', '£'].includes(u)) return 2
+  return Math.min(raw ?? 1, 1)
+}
 export const figTxt = (f: Fig, d?: number) => {
   // un compte d'actions ou un montant en unités se lit à l'échelle (825 M d'actions, 13,09 Md d'actions), jamais en neuf chiffres
   if (Math.abs(f.value) >= 1e6 && ['actions', '$', '€', ''].includes(f.unit)) {
@@ -22,7 +33,7 @@ export const figTxt = (f: Fig, d?: number) => {
   }
   const mm = /^M(.+)$/.exec(f.unit || '')   // 212 684 M$ se lit 212,7 Md$
   if (mm && ['$', '€', '£', '¥'].includes(mm[1]) && Math.abs(f.value) >= 10000) return `${fr(f.value / 1000, Math.abs(f.value) >= 100000 ? 1 : 2)} Md${mm[1]}`
-  return `${fr(f.value, d ?? (f.raw ? rawDecimals(f.raw) : Math.abs(f.value) >= 100 ? 0 : 2))}${unitTxt(f.unit === 'autre' ? '' : f.unit)}`
+  return `${fr(f.value, d ?? readDec(f.value, f.unit, f.raw ? rawDecimals(f.raw) : undefined))}${unitTxt(f.unit === 'autre' ? '' : f.unit)}`
 }
 
 function useWidth() {
@@ -277,7 +288,7 @@ function Controle({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any)
 
 // ---------------------------------------------------------------- introduction en Bourse : ce que le prix implique
 const scaleOf = (u: string) => (u.startsWith('Md') ? 1e9 : u.startsWith('M') ? 1e6 : u.startsWith('k') ? 1e3 : 1)
-const big = (v: number) => (Math.abs(v) >= 1e12 ? `${fr(v / 1e12, 2)} billion` : Math.abs(v) >= 1e9 ? `${fr(v / 1e9, Math.abs(v) >= 1e11 ? 0 : 1)} Md` : `${fr(v / 1e6, 0)} M`)
+const big = (v: number) => (Math.abs(v) >= 1e9 ? `${fr(v / 1e9, Math.abs(v) >= 1e11 ? 0 : 1)} Md` : `${fr(v / 1e6, 0)} M`)   // 3 925 Md plutôt que « 3,92 billion »
 function Ipo({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any) => void }) {
   const lo = figs[p.prix_bas_fig].value, hi = figs[p.prix_haut_fig].value, cur = figs[p.prix_bas_fig].unit.replace(/^[kM]d?/, '') || '$'
   const S = figs[p.actions_apres_fig].value * scaleOf(figs[p.actions_apres_fig].unit)
@@ -305,6 +316,67 @@ function Ipo({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any) => v
   )
 }
 
+const cur = (u: string) => u.replace(/^(Md|M|k)/, '') || '$'
+
+// Transaction : le multiple payé selon le prix, et ce que les synergies changent (un banquier ajuste le prix ou les synergies, et lit le multiple)
+function Transaction({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any) => void }) {
+  const P = figs[p.prix_fig], A = figs[p.agregat_fig], Sy = p.synergies_fig != null ? figs[p.synergies_fig] : null
+  const ND = p.dette_nette_fig != null ? figs[p.dette_nette_fig] : null
+  const c = cur(P.unit), p0 = P.value * scaleOf(P.unit), a = A.value * scaleOf(A.unit)
+  const s0 = Sy ? Sy.value * scaleOf(Sy.unit) : 0, nd = ND ? ND.value * scaleOf(ND.unit) : 0
+  const [k, setK] = useState(100)        // prix en % du prix annoncé
+  const [r, setR] = useState(100)        // synergies réalisées en % de l'annonce
+  const price = p0 * k / 100
+  const ev = p.base === 'titres' ? price + nd : price
+  const evKnown = p.base !== 'titres' || ND != null
+  const mult = ev / a, multS = ev / (a + s0 * r / 100)
+  useEffect(() => onState({ prix_pct_annonce: k, synergies_pct: r, multiple: mult, multiple_synergies: Sy ? multS : null }), [k, r])
+  const agr = A.label.charAt(0).toLowerCase() + A.label.slice(1)
+  return (
+    <div className="lv-mech">
+      <div className="lv-big"><span>{evKnown ? 'Valeur d\'entreprise' : 'Valeur des titres'} ÷ {agr}{k !== 100 ? `, au prix ajusté (${sg(k - 100, 0)} %)` : ', au prix annoncé'}</span>
+        <b>{fr(mult, 1)} x</b><small>{big(ev)}{c} payés{p.base === 'titres' && ND ? ` (titres ${big(price)}${c} + dette nette ${big(nd)}${c})` : ''} pour {big(a)}{c} de {agr}{!evKnown ? ' ; dette nette de la cible inconnue : multiple sur la valeur des titres' : ''}</small></div>
+      <Slider label="Prix payé, en % du prix annoncé" value={k} min={70} max={130} step={1} neutral={100} onChange={setK} fmt={v => `${fr(v, 0)} %`} />
+      {Sy && <Slider label="Synergies réalisées, en % de l'annonce" value={r} min={0} max={150} step={5} neutral={100} onChange={setR} fmt={v => `${fr(v, 0)} %`} />}
+      <div className="mk-grid">
+        {Sy && <div><span>Multiple synergies comprises</span><b>{fr(multS, 1)} x</b><small>{agr} + {big(s0 * r / 100)}{c} de synergies annuelles</small></div>}
+        {Sy && <div><span>Synergies pour revenir à {fr(mult * 0.8, 1)} x</span><b>{big(Math.max(0, ev / (mult * 0.8) - a))}{c}</b><small>montant annuel qui ramènerait le multiple 20 % plus bas</small></div>}
+        {k !== 100 && <div><span>Écart de prix</span><b>{sg((k - 100) * p0 / 100 / 1e9, 1)} Md{c}</b><small>par rapport au prix annoncé</small></div>}
+      </div>
+      <p className="lv-note">Multiple calculé sur les chiffres vérifiés de la page ; il ne dit pas si le prix est juste : il se compare aux transactions et sociétés comparables, et aux synergies qu'il faut croire pour le justifier.</p>
+    </div>
+  )
+}
+
+// Résultats : la variation du résultat décomposée entre croissance (à marge constante) et marge ; une marge supposée à faire varier
+function Resultats({ figs, p, onState }: { figs: Fig[]; p: any; onState: (s: any) => void }) {
+  const v = (i: number) => figs[i].value * scaleOf(figs[i].unit)
+  const c = cur(figs[p.ca_fig].unit)
+  const ca = v(p.ca_fig), ca0 = v(p.ca_prec_fig), re = v(p.res_fig), re0 = v(p.res_prec_fig)
+  const m = re / ca, m0 = re0 / ca0
+  const vol = (ca - ca0) * m0, mar = (m - m0) * ca
+  const [mh, setMh] = useState(+(m * 100).toFixed(1))
+  const reH = ca * mh / 100
+  useEffect(() => onState({ marge_supposee_pct: mh, resultat_suppose: reH }), [mh])
+  const res = figs[p.res_fig].label.replace(/,?\s*(du |de l'|de la |au )?\s*(T\d|trimestre|exercice|semestre|premier|deuxième|troisième|quatrième|FY\d).*$/i, '').trim()
+  const max = Math.max(Math.abs(re0), Math.abs(re), Math.abs(vol), Math.abs(mar))
+  const bar = (x: number) => `${Math.max(2, Math.abs(x) / max * 100)}%`
+  const rows: [string, number, string][] = [[figs[p.res_prec_fig].label, re0, 'b0'], ['Effet croissance (marge inchangée)', vol, vol >= 0 ? 'up' : 'dn'],
+    ['Effet marge', mar, mar >= 0 ? 'up' : 'dn'], [figs[p.res_fig].label, re, 'b1']]
+  return (
+    <div className="lv-mech">
+      <div className="mk-grid" style={{ marginTop: 0 }}>
+        <div><span>Croissance du chiffre d'affaires</span><b>{sg((ca / ca0 - 1) * 100, 1)} %</b><small>{big(ca0)} → {big(ca)}{c}</small></div>
+        <div><span>Marge ({res.charAt(0).toLowerCase() + res.slice(1)})</span><b>{fr(m * 100, 1)} %</b><small>contre {fr(m0 * 100, 1)} % ({sg((m - m0) * 100, 1)} point{Math.abs(m - m0) * 100 >= 2 ? 's' : ''})</small></div>
+      </div>
+      <div className="mk-bridge">{rows.map(([l, x, k]) => <div key={l}><span>{l}</span><i className={k} style={{ width: bar(x) }} /><b>{x >= 0 || k.startsWith('b') ? '' : '−'}{(k === 'up' ? '+' : '')}{big(Math.abs(x))}{c}</b></div>)}</div>
+      <Slider label="Marge supposée" value={mh} min={+Math.max(0, m0 * 100 - 10).toFixed(1)} max={+(m * 100 + 10).toFixed(1)} step={0.5} neutral={+(m * 100).toFixed(1)} onChange={setMh} fmt={x => `${fr(x, 1)} %`} />
+      {Math.abs(mh - m * 100) > 0.05 && <div className="mk-grid"><div><span>Résultat à {fr(mh, 1)} % de marge</span><b>{big(reH)}{c}</b><small>{sg((reH - re) / 1e9, 1)} Md{c} par rapport au résultat publié</small></div></div>}
+      <p className="lv-note">Effet croissance : variation du chiffre d'affaires × marge de la période comparable. Effet marge : variation de la marge × chiffre d'affaires de la période. Leur somme est la variation du résultat.</p>
+    </div>
+  )
+}
+
 export function MechanismView({ m, figs, onState }: { m: Mechanism; figs: Fig[]; onState: (s: any) => void }) {
   const p = m.params
   switch (m.type) {
@@ -320,6 +392,8 @@ export function MechanismView({ m, figs, onState }: { m: Mechanism; figs: Fig[];
     case 'scenario': return <Scenario figs={figs} p={p} onState={onState} />
     case 'controle': return <Controle figs={figs} p={p} onState={onState} />
     case 'ipo': return <Ipo figs={figs} p={p} onState={onState} />
+    case 'transaction': return <Transaction figs={figs} p={p} onState={onState} />
+    case 'resultats': return <Resultats figs={figs} p={p} onState={onState} />
   }
   return null
 }

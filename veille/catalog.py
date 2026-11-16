@@ -19,6 +19,8 @@ CATALOG = {
     "timeline": "Chronologie de 2 à 8 dates tirées de la source. Paramètre : events [{date, label}].",
     "scenario": "Un MONTANT vérifié (chiffre d'affaires, résultat, coût, flux) et 2 à 4 variantes en pourcentage de ce montant, présentées comme hypothèses ; pas pour un taux, un écart en pb ou une décision de politique monétaire. Paramètres : base_fig, scenarios [{label, pct}].",
     "controle": "Offre publique ou montée au capital : la participation de l'acquéreur face aux seuils du droit français (majorité, deux tiers en assemblée extraordinaire, 90 % du retrait obligatoire), et ce que change la part des titres restants apportés. Paramètres : detention_fig (% du capital), prix_fig (facultatif).",
+    "transaction": "Transaction (acquisition, fusion, prise de participation) : le multiple payé selon le prix, et ce que les synergies changent. Paramètres : prix_fig (montant payé : valeur d'entreprise, ou valeur des titres si base = « titres »), base (« ve » ou « titres »), agregat_fig (EBITDA, chiffre d'affaires ou résultat de la cible, sur la même période), synergies_fig (facultatif, synergies annuelles annoncées), dette_nette_fig (facultatif, dette nette de la cible, pour passer de la valeur des titres à la valeur d'entreprise).",
+    "resultats": "Résultats : décomposition de la variation du résultat entre l'effet croissance (chiffre d'affaires à marge constante) et l'effet marge, avec une marge supposée à faire varier. Paramètres : ca_fig, ca_prec_fig (chiffre d'affaires de la période et de la période comparable), res_fig, res_prec_fig (résultat d'exploitation ou autre résultat, mêmes périodes).",
     "ipo": "Introduction en Bourse : capitalisation implicite selon le prix dans la fourchette (et au-delà), produit levé, multiple d'un revenu publié. Paramètres : prix_bas_fig, prix_haut_fig, actions_apres_fig (actions en circulation après l'opération), actions_offertes_fig (facultatif), revenu_fig (facultatif, ex. revenu annualisé).",
 }
 TYPES = list(CATALOG)
@@ -53,9 +55,12 @@ PARAMS_SCHEMA = {
                                              "required": ["label", "fig"], "additionalProperties": False}},
         "events": {"type": "array", "items": {"type": "object", "properties": {"date": {"type": "string"}, "label": {"type": "string"}},
                                               "required": ["date", "label"], "additionalProperties": False}},
-        "base_fig": {"type": "integer"}, "detention_fig": {"type": "integer"}, "prix_fig": {"type": "integer"},
+        "base_fig": {"type": "integer"}, "detention_fig": {"type": "integer"},
         "prix_bas_fig": {"type": "integer"}, "prix_haut_fig": {"type": "integer"}, "actions_apres_fig": {"type": "integer"},
         "actions_offertes_fig": {"type": "integer"}, "revenu_fig": {"type": "integer"},
+        "prix_fig": {"type": "integer"}, "base": {"type": "string"}, "agregat_fig": {"type": "integer"}, "synergies_fig": {"type": "integer"},
+        "dette_nette_fig": {"type": "integer"}, "ca_fig": {"type": "integer"}, "ca_prec_fig": {"type": "integer"}, "res_fig": {"type": "integer"},
+        "res_prec_fig": {"type": "integer"},
         "scenarios": {"type": "array", "items": {"type": "object", "properties": {"label": {"type": "string"}, "pct": {"type": "number"}},
                                                  "required": ["label", "pct"], "additionalProperties": False}},
         "why": {"type": "string"},
@@ -64,7 +69,12 @@ PARAMS_SCHEMA = {
     "additionalProperties": False,
 }
 
-MONEY = {"$", "M$", "Md$", "k$", "€", "M€", "Md€", "USD", "EUR"}
+MONEY = {"$", "M$", "Md$", "k$", "€", "M€", "Md€", "£", "M£", "Md£", "USD", "EUR"}
+
+
+def _cur(unit: str) -> str:
+    """Devise d'une unité monétaire (M$ → $, Md€ → €)."""
+    return {"USD": "$", "EUR": "€"}.get(unit, re.sub(r"^(Md|M|k)", "", unit))
 
 
 def _fig(figs, i, units=None):
@@ -139,6 +149,23 @@ def validate(m: dict | None, figs: list[dict]) -> tuple[dict | None, str]:
                     out[k] = _fig(figs, m.get(k), units)
             if figs[out["prix_bas_fig"]]["value"] > figs[out["prix_haut_fig"]]["value"]:
                 raise ValueError("fourchette inversée")
+        elif t == "transaction":
+            out = {"prix_fig": _fig(figs, m.get("prix_fig"), MONEY), "agregat_fig": _fig(figs, m.get("agregat_fig"), MONEY),
+                   "base": "titres" if m.get("base") == "titres" else "ve"}
+            for k in ("synergies_fig", "dette_nette_fig"):
+                if m.get(k) is not None:
+                    out[k] = _fig(figs, m.get(k), MONEY)
+            cur = {_cur(figs[i]["unit"]) for k, i in out.items() if k.endswith("_fig")}
+            if len(cur) != 1:
+                raise ValueError("devises différentes")
+            if figs[out["agregat_fig"]]["value"] <= 0:
+                raise ValueError("agrégat négatif ou nul : pas de multiple")
+        elif t == "resultats":
+            out = {k: _fig(figs, m.get(k), MONEY) for k in ("ca_fig", "ca_prec_fig", "res_fig", "res_prec_fig")}
+            if len({_cur(figs[i]["unit"]) for i in out.values()}) != 1:
+                raise ValueError("devises différentes")
+            if min(figs[out["ca_fig"]]["value"], figs[out["ca_prec_fig"]]["value"]) <= 0:
+                raise ValueError("chiffre d'affaires nul")
         else:
             return None, f"type inconnu {t}"
     except (ValueError, TypeError, KeyError) as e:

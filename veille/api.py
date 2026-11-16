@@ -92,6 +92,11 @@ def event(eid: str):
     e["page"] = json.loads(rows[0]["page"]) if rows[0].get("page") else None   # page composée par le rédacteur en chef
     from veille import histoires
     e["histoire"] = histoires.of_event(eid)
+    try:   # page vivante : ce qui a suivi, calculé à la lecture (l'analyse datée n'est jamais réécrite)
+        from veille import suite
+        e["suite"] = suite.build(eid)
+    except Exception:
+        e["suite"] = None
     for s in e["sources"]:
         src = db.q("SELECT text FROM sources WHERE id=?", (s.get("id"),)) if s.get("id") else []
         s["has_text"] = bool(src)

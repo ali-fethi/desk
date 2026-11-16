@@ -26,6 +26,8 @@ from veille.catalog import CATALOG, REGLES, validate
 from veille.config import ANALYSIS_MODEL
 from veille.llm import call
 
+from veille.lecture import GRILLES, HIERARCHIE  # noqa: E402
+
 PRINCIPES = """Principes de rédaction (ils expliquent la qualité des pages de référence ; ils ne sont pas un gabarit) :
 1. Une idée centrale, en une phrase : pas le fait, mais ce qu'il signifie ou ce qu'il a de moins évident. Tout le reste la sert.
 2. Le titre dit le fait et son sens (70 caractères au plus, au conditionnel si l'information n'est que rapportée). Le chapeau dit, en deux ou
@@ -44,12 +46,8 @@ PRINCIPES = """Principes de rédaction (ils expliquent la qualité des pages de 
    à côté ; le texte, lui, parle du monde.
 8. Un événement simple reçoit une page simple (profondeur « simple ») : titre, chapeau, un visuel ou les chiffres, au plus un bloc.
 9. Chaque affirmation garde son statut ; si les éléments ne permettent pas de conclure, la page le dit clairement à l'endroit utile.
-Repères par nature d'événement, à adapter : marché et taux — situer le mouvement (période, niveau, comparaison de maturités), ce qu'il
-démontre et ce qu'il ne démontre pas ; introduction en Bourse — ce que le prix implique (capitalisation, multiples), structure de l'offre,
-qui achète et pourquoi, ce qui est confirmé par le prospectus et ce qui n'est que rapporté ; offre publique — contrôle, seuils, choix des
-minoritaires, ce que l'acquéreur obtient ou non ; résultats — ce qui explique l'écart (volume, marge, une ligne), comparaison de périodes ;
-dette — coût réel contre référence, ce qu'il dit du crédit ; banque centrale — trajectoire, données, ce que le marché peut ou ne peut pas
-signaler ; géopolitique, technologie, stratégie — le canal économique concret, chiffré quand les données existent."""
+10. Les chiffres se lisent sans effort : unité claire, arrondi lisible (trois chiffres significatifs pour un montant), libellé explicite.
+""" + HIERARCHIE + "\n\n" + GRILLES
 
 SYSTEM = """Tu es le rédacteur en chef d'une publication d'intelligence financière de premier plan, et un excellent professeur. Ton lecteur a
 une formation de banquier d'affaires et veut aller beaucoup plus loin. Tu reçois tout ce que la rédaction sait d'un événement : la carte de
@@ -60,8 +58,9 @@ suivie s'il y en a. Compose la page, en français, comme un tout.
 
 Exactitude :
 - Un chiffre que tu écris est un chiffre fourni (identifiant fig…/calc…) ou un chiffre que tu ajoutes dans « nouveaux_chiffres » avec la
-  citation EXACTE d'une source (numéro « source »), raw tel qu'écrit dans la citation. Unités : %, pb, $, M$, Md$, €, M€, Md€, actions,
-  M actions, Md actions, x, jours, ans, autre. Un calcul (écart, ratio, part, variation) se déclare dans « calculs » sur des identifiants.
+  citation EXACTE d'une source (numéro « source »), raw tel qu'écrit dans la citation. Unités : %, pb, $, M$, Md$, €, M€, Md€, £, M£, Md£,
+  actions, M actions, Md actions, x, jours, ans, points, pts (points de pourcentage, pour l'écart entre deux parts ou marges), emplois,
+  personnes (jamais d'unité vague ; un « trillion » s'écrit en Md$). Un calcul (écart, ratio, part, variation) se déclare dans « calculs » sur des identifiants.
 - Les nouveaux chiffres ont pour identifiant « new0 », « new1 »… dans l'ordre ; les calculs « k0 », « k1 »…
 - Tout nombre dérivé que tu écris (une part du capital, un multiple, un écart, une variation, une capitalisation) est déclaré dans
   « calculs » (op parmi somme, difference, ratio, part_pct, variation_pct, applique_pct ; inputs = identifiants), sinon il sera retiré :
@@ -82,19 +81,24 @@ Visuels (« visuel_central » et blocs de type visuel) : « type » = series | m
 Catalogue des mécanismes :
 {catalog}
 
-Blocs (« blocs ») : « type » = texte | concept | lecture | acteurs | inconnues | visuel ; « titre » court (phrase nominale, pas de
+Blocs (« blocs ») : « type » = texte | concept | lecture | acteurs | inconnues | precedent | visuel ; « titre » court (phrase nominale, pas de
 numérotation) ; « corps » : paragraphes courts ; « approfondir » : développement facultatif ; « items_json » selon le type :
 - concept : {{"terme": "…", "definition": "…", "ici": "…"}} ;
 - lecture : [{{"affirmation": "…", "statut": "établi|calculé|rapporté|hypothèse|non démontré", "appui": "…"}}] ;
 - acteurs : [{{"acteur": "…", "position": "…", "enjeu": "…"}}] ;
 - inconnues : [{{"manque": "…", "ce_que_ca_changerait": "…"}}] ;
+- precedent : [{{"date": "…", "fait": "…", "ce_qui_eclaire": "…", "differences": "…", "source": "…"}}], UNIQUEMENT à partir de
+  « precedents_verifies » (date, fait et source repris tels quels) ; les différences qui limitent l'analogie sont obligatoires. Sans
+  précédent vérifié, pas de bloc precedent et aucune analogie historique dans le texte ;
 - visuel : un visuel comme ci-dessus ({{"type": …, "legende": …, "params_json": …}}).
 Un bloc concept ne répète pas sa définition dans « corps » : le corps, s'il existe, dit ce que le concept fait comprendre de plus
 dans ce cas. Aucun bloc ne répète le chapeau.
 « regles_applicables » : des règles de droit, exactes ; utilise-les telles quelles (seuils, conditions, références), sans les
 présenter comme inconnues, et sans confondre la part non détenue par un acquéreur avec le flottant.
 « rubrique » et « zone » : ceux de l'événement lui-même (la zone de l'acteur, pas celle du journal qui le rapporte).
-« chiffres_cles » : deux à quatre identifiants, les chiffres qui portent l'idée centrale (pas ceux que le visuel montre déjà).
+« chiffres_cles » : deux à quatre identifiants, les chiffres qui portent l'idée centrale et l'analyse (prix et multiple payés,
+valorisation au cours du jour, croissance, marge, montant en jeu), pas ceux que le visuel montre déjà, jamais un détail anecdotique
+(âge d'un dirigeant, date, numéro d'article).
 « pistes » : au plus trois sujets que le lecteur pourrait vouloir creuser avec le professeur, formulés comme des pistes d'analyse."""
 
 
@@ -109,7 +113,7 @@ def _schema():
         "zone": {"type": "string", "enum": ["États-Unis", "Europe", "Golfe", "Asie", "Monde"]}, "chiffres_cles": a(s),
         "titre": s, "chapeau": s, "statut": {"type": "string", "enum": ["confirmé", "partiellement confirmé", "rapporté"]}, "statut_detail": s,
         "visuel_central": visual,
-        "blocs": a(o({"type": {"type": "string", "enum": ["texte", "concept", "lecture", "acteurs", "inconnues", "visuel"]}, "titre": s,
+        "blocs": a(o({"type": {"type": "string", "enum": ["texte", "concept", "lecture", "acteurs", "inconnues", "precedent", "visuel"]}, "titre": s,
                       "corps": a(s), "approfondir": a(s), "items_json": s}, ["type", "titre", "corps", "approfondir", "items_json"])),
         "nouveaux_chiffres": a(o({"label": s, "raw": s, "value": {"type": "number"}, "unit": s, "period": s, "quote": s, "source": {"type": "integer"}},
                                  ["label", "raw", "value", "unit", "period", "quote", "source"])),
@@ -124,6 +128,15 @@ def _sources(ev) -> list[dict]:
         r = db.q("SELECT text FROM sources WHERE id=?", (s.get("id"),)) if s.get("id") else []
         out.append({**s, "text": r[0]["text"] if r else ""})
     return out
+
+
+def _precedents(ev) -> list:
+    """Précédents vérifiés (veille.precedents) pour les événements qui le justifient ; jamais bloquant."""
+    try:
+        from veille import precedents
+        return precedents.find(ev["id"]) if precedents.wanted(ev) else []
+    except Exception:
+        return []
 
 
 def _context(ev, srcs) -> str:
@@ -156,7 +169,8 @@ def _context(ev, srcs) -> str:
                "series_du_desk": (c.get("donnees") or {}).get("series", []),
                "enquete": {k: inv.get(k) for k in ("questions", "conclusion", "manque_decisif")} if inv else None,
                "regles_applicables": [REGLES[k] for k in REGLES if k == "controle" and (ev.get("domain") in ("fusions-acquisitions",) or ev["category"] in ("fusions et acquisitions", "opérations sur le capital"))],
-               "histoire_suivie": th}
+               "histoire_suivie": th,
+               "precedents_verifies": _precedents(ev)}
     return json.dumps(payload, ensure_ascii=False) + "\n\n" + "\n\n".join(blocks)
 
 
@@ -379,9 +393,11 @@ def ensure_page(event_id: str, effort: str | None = None) -> dict:
         return p
 
 
-SHORT_SYSTEM = """Pour chaque chiffre, donne un libellé court (26 caractères au plus) qui dit ce qu'il mesure, sans la valeur, sans abréviation
-obscure, en français (ex. « Variation du 2 ans sur une semaine (pb) » → « 2 ans, sur la semaine » ; « Participation d'EP Group au capital et
-aux droits de vote » → « Part d'EP Group »)."""
+SHORT_SYSTEM = """Pour chaque chiffre, donne un libellé court (40 caractères au plus) qui dit EXACTEMENT ce qu'il mesure et de qui il s'agit,
+sans la valeur, sans abréviation obscure, en français. Le lecteur ne voit que le libellé et le nombre : il doit comprendre sans autre
+contexte. Ex. « Variation du 2 ans sur une semaine (pb) » → « Treasury 2 ans, variation sur la semaine » ; « Participation d'EP Group au
+capital et aux droits de vote » → « Part du capital détenue par EP Group » ; « Actions des deux investisseurs » (valeur des titres
+détenus) → « Valeur des titres d'Altimeter et Atreides » ; « CA Nvidia, trimestre 2026 » → « Chiffre d'affaires Nvidia, T3 2026 »."""
 
 
 def short_labels(page: dict) -> dict:
@@ -397,5 +413,6 @@ def short_labels(page: dict) -> dict:
                  "required": ["libelles"], "additionalProperties": False}, effort="low", thinking={"type": "disabled"})
     for x in r["data"]["libelles"]:
         if 0 <= x["n"] < len(page["figures"]) and x["court"].strip():
-            page["figures"][x["n"]]["court"] = x["court"].strip()[:32]
+            c = x["court"].strip()
+            page["figures"][x["n"]]["court"] = c if len(c) <= 52 else c[:52].rsplit(" ", 1)[0]   # jamais coupé au milieu d'un mot
     return page

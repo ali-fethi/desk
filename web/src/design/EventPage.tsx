@@ -53,6 +53,25 @@ function Depth({ items }: { items: string[] }) {
   </div>
 }
 
+const fmtPrecDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+  : /^\d{4}-\d{2}$/.test(d || '') ? new Date(d + '-01').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : d
+
+// Page vivante : l'analyse reste datée ; ce bloc dit ce qui a suivi (épisodes, autres événements, séries du Desk depuis la page)
+function Suite({ s }: { s: any }) {
+  if (!s || s.vide) return null
+  const d = (x: string) => new Date(x).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
+  return (
+    <aside className="ep-suite" aria-label="Ce qui a suivi">
+      <b>Depuis cette analyse du {d(s.depuis)}</b>
+      <ul>
+        {s.donnees.map((x: any) => <li key={x.serie}><span>{x.label}</span> {x.texte} <em>{x.variation}</em></li>)}
+        {s.episodes.map((x: any) => <li key={x.event_id}><span>{d(x.date)}</span> <a href={`#/e/${x.event_id}`}>{x.titre}</a>{x.change ? ` : ${x.change}` : ''}</li>)}
+        {s.autres.map((x: any) => <li key={x.event_id}><span>{d(x.date)}</span> <a href={`#/e/${x.event_id}`}>{x.titre}</a></li>)}
+      </ul>
+    </aside>
+  )
+}
+
 function BlockView({ b, page, eventDay, onState }: { b: Block; page: Page; eventDay: string; onState: (k: string, s: any) => void }) {
   const it = b.items
   return (
@@ -65,6 +84,9 @@ function BlockView({ b, page, eventDay, onState }: { b: Block; page: Page; event
         <span className={`ep-st st-${(x.statut || '').replace(/[^a-zé]/g, '')}`}>{LECT[x.statut] || x.statut}</span>
         <div><p>{x.affirmation}</p>{x.appui && <small>{x.appui}</small>}</div></li>)}</ul>}
       {b.type === 'acteurs' && Array.isArray(it) && <div className="ep-actors">{it.map((x: any, i: number) => <div key={i}><b>{x.acteur}</b><span>{x.position}</span><p>{x.enjeu}</p></div>)}</div>}
+      {b.type === 'precedent' && Array.isArray(it) && <ul className="ep-prec">{it.map((x: any, i: number) => <li key={i}>
+        <time>{fmtPrecDate(x.date)}</time><div><p className="fait">{x.fait}</p>{x.ce_qui_eclaire && <p>{x.ce_qui_eclaire}</p>}
+        <p className="diff"><b>Ce qui limite l'analogie.</b> {x.differences}</p>{x.source && <small>Source : {x.source}</small>}</div></li>)}</ul>}
       {b.type === 'inconnues' && Array.isArray(it) && <ul className="ep-unknown">{it.map((x: any, i: number) => <li key={i}><b>{x.manque}</b><span>{x.ce_que_ca_changerait}</span></li>)}</ul>}
       {b.type === 'visuel' && b.visuel && <figure className="ep-fig"><VisualView v={b.visuel} page={page} eventDay={eventDay} onState={s => onState(b.titre, s)} />
         {b.visuel.legende && <figcaption>{b.visuel.legende}</figcaption>}{b.visuel.a_explorer && <p className="ep-try">{b.visuel.a_explorer}</p>}</figure>}
@@ -131,6 +153,7 @@ export function EventPage({ id }: { id: string }) {
         <h1 className="ep-title">{page.titre}</h1>
         <p className="ep-lede">{page.chapeau}</p>
         {page.statut !== 'confirmé' && page.statut_detail && <p className="ep-statusline">{page.statut_detail}</p>}
+        <Suite s={e.suite} />
       </header>
       {page.visuel && <section className={`ep-hero${keyFigs.length && page.visuel.type !== 'chiffres' ? '' : ' solo'}`}>
         <figure className="ep-fig ep-fig-hero"><VisualView v={page.visuel} page={page} eventDay={eventDay} onState={onState('visuel_central')} />

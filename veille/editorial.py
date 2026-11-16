@@ -99,7 +99,9 @@ def _covered(g) -> bool:
 
 
 def select(n: int) -> list[dict]:
-    """Choix éditorial : note pondérée, puis équilibre des domaines (aucun domaine privilégié par défaut)."""
+    """Choix éditorial : note pondérée, ajustée par l'angle (lecture de banquier d'affaires : sujets d'entreprise d'abord, macro et marchés
+    en contexte, au plus CONTEXT_MAX_PER_RUN par passage sauf note ≥ CONTEXT_MUST_SCORE), puis équilibre des domaines."""
+    from veille.lecture import ANGLE, ANGLE_BONUS, CONTEXT_MAX_PER_RUN, CONTEXT_MUST_SCORE
     recent = db.q("SELECT domain FROM events WHERE status='published' AND published_at >= datetime('now','-1 day')")
     count: dict[str, int] = {}
     for e in recent:
@@ -109,8 +111,13 @@ def select(n: int) -> list[dict]:
     pool = merge(sorted(pool, key=lambda g: g["score"], reverse=True)[:60])
     chosen = []
     while pool and len(chosen) < n:
+        ctx = sum(1 for c in chosen if ANGLE.get(c.get("category") or "", "neutre") == "contexte")
         for g in pool:
-            g["adjusted"] = round(g["score"] - DOMAIN_PENALTY * count.get(g["domaine"], 0), 2)
+            angle = ANGLE.get(g.get("category") or "", "neutre")
+            g["angle"] = angle
+            g["adjusted"] = round(g["score"] + ANGLE_BONUS[angle] - DOMAIN_PENALTY * count.get(g["domaine"], 0), 2)
+            if angle == "contexte" and ctx >= CONTEXT_MAX_PER_RUN and g["score"] < CONTEXT_MUST_SCORE:
+                g["adjusted"] = -1.0          # assez de contexte dans ce passage
         pool.sort(key=lambda g: (g["adjusted"], g["score"]), reverse=True)
         g = pool.pop(0)
         if g["adjusted"] < KEEP_SCORE - 1:
@@ -301,7 +308,8 @@ def reanalyse(event_id: str) -> dict:
     items = [lead] + db.q("SELECT * FROM items WHERE event_id=? AND id != ?", (e["item_id"], e["item_id"]))
     tri = json.loads(lead.get("triage") or "{}")
     g = {"histoire": e.get("story") or tri.get("histoire") or e["title"], "company": e.get("company") or tri.get("company") or "",
-         "domaine": e.get("domain") or tri.get("domaine") or "autre", "items": items, "score": tri.get("importance", 0)}
+         "domaine": e.get("domain") or tri.get("domaine") or "autre", "items": items, "score": tri.get("importance", 0),
+         "category": e.get("category") or tri.get("category")}
     return publish(g, lead_id=lead["id"])
 
 
@@ -324,7 +332,8 @@ def publish(g, lead_id: str | None = None) -> dict:
     try:   # données du Desk d'abord : séries choisies pour l'histoire, telles qu'elles étaient disponibles à sa date
         from veille import donnees
         when = max(i["published_at"] for i in g["items"])
-        dp = donnees.pack(" ".join([g["histoire"], g.get("domaine") or "", " ".join(i["title"] for i in g["items"][:6])]), when, g.get("company") or "")
+        dp = donnees.pack(" ".join([g["histoire"], g.get("domaine") or "", " ".join(i["title"] for i in g["items"][:6])]), when, g.get("company") or "",
+                          g.get("category"))
         if dp:
             extra.insert(0, dp)
     except Exception:

@@ -14,6 +14,17 @@ Chaque arbitrage se juge à cette aune :
 - **Une seule base factuelle.** L'accueil, l'événement, l'histoire, l'atelier, l'enquête et le professeur lisent les mêmes faits et la même page rédigée. Un fait nouveau met à jour la compréhension actuelle sans réécrire ce qui était su à une date antérieure.
 - **Une expérience éditoriale et visuelle cohérente**, sur ordinateur comme sur mobile. Pas d'indicateur inutile au repos, pas de libellé tronqué, pas de source en double.
 
+## La lecture du Desk (16 nov. 2026)
+
+- **Banque d'affaires, le cœur :** stratégie, fusions-acquisitions, valorisation, allocation du capital, structure financière, synergies, transactions, création et destruction de valeur.
+- **Equity research, le complément :** modèles économiques, moteurs de croissance, rentabilité, prévisions, valorisation relative, avantages concurrentiels.
+- **Macro et marchés, le contexte :** une vraie analyse macro quand elle compte, jamais un DCF artificiel ; pas de courbe de taux par défaut sur un sujet d'entreprise.
+- **Un deal :** logique, prix et multiple payé, financement, synergies, autres acquéreurs, comparables. **Des résultats :** moteurs, marges, guidance, thèse, valorisation au cours du jour.
+- **Précédents :** datés et vérifiés, avec ce qui limite l'analogie ; sinon aucun.
+- **Données du Desk en priorité :** le Desk calcule lui-même (inflation, emploi, multiples).
+- **Pages vivantes :** l'analyse reste datée et signale ce qui a suivi.
+- **Chiffres lisibles :** unité claire, arrondi utile, libellé explicite, pas de rubrique « autre ».
+
 ## 1. L'intelligence d'abord
 
 Chaque événement publié dit :

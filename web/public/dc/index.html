@@ -1144,7 +1144,11 @@ const DESK_CH = ["cash", "equity", "bonds", "capital", "fed"];
 let DESK_F = {};  // faits du Desk par identifiant : valeur, unité, nature, vérification, source
 const deskV = id => (DESK_F[id] ? DESK_F[id].value : NaN);
 const deskFr = (v, d) => (v < 0 ? "−" : "") + Math.abs(v).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
-const deskU = (v, u, d) => deskFr(v, d) + (u === "%" ? " %" : u && u !== "autre" ? " " + u : "");
+// lisibilité : trois chiffres significatifs pour un montant (96,2 Md$), un décimal au-delà de 10 % (17,9 %), un pour un multiple
+const deskReadDec = (v, u, d) => { const a = Math.abs(v); if (/^(Md|M|k)[$€£]/.test(u || "")) return a >= 100 ? 0 : a >= 10 ? 1 : 2;
+  if (u === "%") return a >= 10 ? 1 : Math.min(d == null ? 2 : d, 2); if (u === "pb") return 0; if (u === "x") return 1;
+  if (["$", "€", "£"].includes(u)) return 2; return Math.min(d == null ? 1 : d, 1); };
+const deskU = (v, u, d) => deskFr(v, deskReadDec(v, u, d)) + (u === "%" ? " %" : u && u !== "autre" ? " " + u : "");
 const deskNature = f => !f ? "" : f.verification === "manual" ? "Saisi à la main, non vérifié"
   : f.nature === "calculated" ? "Calculé par le Desk" + (f.formula ? " : " + f.formula : "")
   : "Vérifié dans la source" + (f.source && f.source.title ? " : " + f.source.title : "");

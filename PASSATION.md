@@ -265,6 +265,30 @@ Le Desk ne commente plus un document : il mène une enquête. **Événement → 
     - le détail par passage est dans Qualité.
 - **Limite :** tant que la collecte tourne sur le Mac, une machine fermée ne fait pas de veille. `caffeinate` n'empêche pas la veille capot fermé. Le choix d'un hébergement (collecte, analyse, publication) reste à faire.
 
+### Lecture de banquier d'affaires (16 novembre)
+
+- **`veille/lecture.py`** porte la hiérarchie des angles et les grilles par nature d'événement. Ils sont partagés par le tri, l'analyste (`ANALYSIS_SYSTEM`) et le rédacteur en chef (`PRINCIPES`).
+- **Rubriques :** treize rubriques, plus de rubrique « autre » ; les anciens événements ont été reclassés.
+- **Sélection (`editorial.select`) :**
+  - bonus d'angle : +0,8 pour le cœur, +0,6 pour le complément, −0,4 pour le contexte ;
+  - au plus deux sujets macro ou marchés par passage, sauf note ≥ 8,5.
+- **`veille/cours.py` :**
+  - cours de clôture du jour par recherche web : un passage cité mot pour mot est vérifié, puis conservé dans la table `quotes` ;
+  - capitalisation, VE (dette nette au dernier bilan), CA et EBITDA sur douze mois glissants, VE/EBITDA, VE/CA, P/E, calculés à partir des dépôts SEC XBRL ;
+  - pas d'historique de cours ;
+  - limite : les sociétés ESEF (Europe) n'ont pas encore de multiples ;
+  - limite : la source du cours vient de la recherche, pas d'un fournisseur sous licence.
+- **`donnees.pack` :**
+  - un sujet d'entreprise ne reçoit plus de courbes de marché ; il reçoit son historique déposé, son cours et ses multiples ;
+  - statistiques macro (CPI, CPI sous-jacent, PCE sous-jacent, chômage, emplois, PIB) avec glissements calculés et délais de publication (pas de fuite temporelle).
+- **FRED :** une observation n'est plus réputée disponible avant que le Desk l'ait vue.
+- **Mécanismes `transaction` et `resultats` :**
+  - `transaction` : multiple payé selon le prix et les synergies ;
+  - `resultats` : pont du résultat entre effet croissance et effet marge, avec une marge supposée à faire varier.
+- **`veille/precedents.py` :** des candidats sont proposés, chacun est vérifié par un extrait cité, et le résultat est conservé dans `events.precedents`. Un bloc « precedent » est obligatoirement accompagné des différences qui limitent l'analogie.
+- **`veille/suite.py` :** « Depuis cette analyse », calculé à la lecture. Il couvre les épisodes suivants, les événements ultérieurs sur la société, et les séries de la page depuis la valeur qu'elle avait lue.
+- **Lisibilité :** arrondis communs (`readDec`, `deskReadDec`) et libellés courts explicites (40 caractères).
+
 ### Points ouverts
 
 - **Golfe :** pas de source officielle accessible. Choix à faire par Ali : accès licencié (Argaam, LSEG) ou communiqués diffusés par les fils.

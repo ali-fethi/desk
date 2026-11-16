@@ -225,12 +225,18 @@ def fred(series: str, start: str, end: str):
            f"&file_type=json&api_key={k}")
     txt, _ = get(url, ttl_s=6 * 3600, category=CAT)
     rows = []
+    have = {r["id"]: r["available_at"] for r in db.q("SELECT id, available_at FROM kb_values WHERE entity='marché' AND concept=? AND period_end >= ?",
+                                                      (f"FRED:{series}", start))}
+    now = db.now()
     for o in json.loads(txt).get("observations", []):
         if o["value"] in (".", ""):
             continue
-        rows.append((f"v_{_hid('fred', series, o['date'])}", "marché", f"FRED:{series}", FRED_MARKET.get(series, series), float(o["value"]), "%", None,
+        vid = f"v_{_hid('fred', series, o['date'])}"
+        # disponibilité : le lendemain de la date au plus tôt, et jamais avant que le Desk l'ait vue (FRED publie avec retard)
+        avail = have.get(vid) or max(_iso(o["date"], plus_days=1), now)
+        rows.append((vid, "marché", f"FRED:{series}", FRED_MARKET.get(series, series), float(o["value"]), "%", None,
                      o["date"], None, None, f"https://fred.stlouisfed.org/series/{series}", "FRED (Federal Reserve Bank of St. Louis)",
-                     _iso(o["date"], plus_days=1), db.now()))
+                     avail, db.now()))
     db.many("INSERT OR REPLACE INTO kb_values VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
     _done(key)
 

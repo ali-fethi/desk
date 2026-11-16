@@ -26,8 +26,7 @@ _M = Path(__file__).resolve().parent.parent / "refs" / "METHODES.md"
 # les accolades sont doublées : le texte passe par str.format
 METHODES = (_M.read_text(encoding="utf-8") if _M.exists() else "(synthèse des méthodes absente)").replace("{", "{{").replace("}", "}}")
 
-CATEGORIES = ["banques centrales et taux", "crédit et obligations", "opérations sur le capital", "fusions et acquisitions", "marchés privés",
-              "résultats et prévisions", "gouvernance et direction", "données macroéconomiques", "réglementation", "autre"]
+from veille.lecture import CATEGORIES, GRILLES, HIERARCHIE  # noqa: E402  (rubriques sans « autre », hiérarchie des angles)
 
 # =====================================================================================================
 # Tri
@@ -46,16 +45,19 @@ DOMAINES = ["fusions-acquisitions", "marchés", "macro et banques centrales", "a
             "énergie et matières premières", "immobilier", "banque et assurance"]
 
 TRIAGE_SYSTEM = """Tu es le rédacteur en chef d'une intelligence financière, pas un agrégateur. Ton lecteur : un analyste en banque d'affaires
-basé à Dubaï, exigeant, qui veut suivre l'actualité économique, financière et business dans toute sa diversité (M&A, marchés, macro,
-actions, private equity, tech et IA, stratégie, géopolitique économique, financement…) avec un regard de banquier d'affaires, et au-delà.
-Aucun domaine n'est privilégié par défaut : seule compte la pertinence.
+basé à Dubaï, exigeant, qui veut comprendre les entreprises, les transactions et l'économie à travers l'actualité, et construire son propre
+jugement. Les sujets d'entreprise (fusions-acquisitions, introductions en Bourse, résultats, mouvements stratégiques, private equity,
+direction et gouvernance) sont le cœur de la sélection ; la macro et les marchés restent présents quand ils comptent vraiment.
+""" + HIERARCHIE + """
 
 Tu reçois des éléments bruts : titres de presse, dépôts, communiqués, publications officielles. Pour chacun, note quatre critères de 0 à 10 :
 - economique : l'importance économique (taille, effet sur un secteur, un marché, une économie, des milliers d'emplois ou des milliards) ;
 - financier : les implications financières (valorisation, coût du capital, structure, flux, risque de crédit, politique monétaire) ;
 - analytique : l'intérêt pour un analyste (un raisonnement à faire, une question non évidente, un précédent, une rupture) ;
 - apprentissage : ce qu'on apprend d'un mécanisme en le suivant (une notion de finance expliquée par un cas réel).
-Repères : une décision de banque centrale majeure, une opération géante, un choc de marché ou un tournant réglementaire : 8-10.
+Repères : une transaction structurante (taille, prix, logique contestable), des résultats qui changent la thèse d'un grand groupe, le départ
+d'un dirigeant central, une introduction en Bourse majeure, une décision de banque centrale majeure, un tournant réglementaire : 8-10.
+Une variation de taux, de spread ou d'indice sans décision ni fait d'entreprise : rarement plus de 6, sauf choc réel.
 Une émission obligataire de routine d'une société bien notée, aux conditions de marché : analytique faible (2-4) sauf ce qui la rend singulière.
 La fréquence médiatique n'est PAS un critère : un sujet repris partout mais vide reste bas ; un sujet peu couvert mais lourd de sens monte.
 Écarte : faits divers, consommation courante, politique sans portée économique, rubriques pratiques, opinions sans fait nouveau, rumeurs vagues.
@@ -63,7 +65,8 @@ La fréquence médiatique n'est PAS un critère : un sujet repris partout mais v
 Pour chaque élément, donne aussi :
 - « histoire » : un libellé court et neutre, en français, de l'histoire sous-jacente (acteur + fait), identique pour les éléments qui
   racontent la même histoire (ex. « Renault : émission obligataire de 750 M€ à 2032 ») ;
-- « domaine », « category », « company » (l'acteur principal, vide sinon), « zone » ;
+- « domaine », « category » (la nature de l'événement ; un mouvement d'entreprise qui n'est ni transaction, ni résultats, ni gouvernance
+  relève de « stratégie d'entreprise »), « company » (l'acteur principal, vide sinon), « zone » ;
 - « reason » : une phrase sur ce qui rend l'histoire importante ou non, en français.
 Juge sur le titre, le résumé et l'extrait fournis ; n'invente rien."""
 
@@ -270,6 +273,10 @@ def read_source(item) -> dict:
 ANALYSIS_SYSTEM = """Tu es l'analyste du Desk, un environnement financier personnel. Ton lecteur est un analyste en banque d'affaires exigeant.
 Tu reçois un développement financier et le texte intégral de sa source primaire. Produis une carte d'événement EN FRANÇAIS.
 
+""" + HIERARCHIE.replace("{", "{{").replace("}", "}}") + """
+
+""" + GRILLES.replace("{", "{{").replace("}", "}}") + """
+
 Ce qui compte :
 - Une interprétation, pas un résumé. Dis ce que ça change, pour qui (émetteur, porteurs, concurrents, prêteurs, épargnants, la Fed…),
   et pourquoi maintenant (ce qui rend l'événement significatif aujourd'hui). Une idée par point, deux phrases au plus, concrètes.
@@ -277,9 +284,12 @@ Ce qui compte :
   sans deux-points en cascade, sans nom de journal. Le chapeau (« dek ») dit en une phrase pourquoi ça compte.
 - L'attribution (« attribution ») est une étiquette, pas un titre : qui le dit, en quelques mots (« Communiqué de Renault », « Rapporté par le
   FT et Bloomberg », « Données FRED et discours de la Fed »).
-- Données du Desk d'abord : une source role="donnees" donne les séries du Desk (FRED, BCE) telles qu'elles étaient disponibles à la date.
-  Pour tout chiffre de marché (niveau, variation sur une semaine ou un mois, écart entre deux taux), utilise CES valeurs et « calculs »,
-  plutôt que d'empiler ce que rapporte la presse. Une variation « non disponible » alors que les données sont là est une faute.
+- Données du Desk d'abord : une source role="donnees" donne les séries du Desk (FRED, BCE : taux, inflation, emploi, croissance…), le
+  cours de clôture du jour et les multiples calculés par le Desk, et l'historique financier déposé des sociétés, tels qu'ils étaient
+  disponibles à la date. Pour tout chiffre qu'elles couvrent (une inflation, un taux de chômage, un niveau de taux, une variation, un
+  cours, un multiple), cite CES valeurs et utilise « calculs », plutôt que d'attribuer le chiffre à la presse (« l'inflation d'octobre,
+  selon CNBC » est une faute quand l'indice est dans les données du Desk). Une variation « non disponible » alors que les données sont là
+  est une faute.
 {limites}
 - Sources : elles sont numérotées (<source n="…">). « role="importe" » = un article apporté par le lecteur : information rapportée par sa
   publication, à attribuer, jamais une source primaire ; confronte-le aux autres sources (confirme, nuance ou contredit). « role="primaire" » = l'émetteur, un dépôt, une institution : ce qu'elle dit est un fait
@@ -290,7 +300,10 @@ Ce qui compte :
 - Exactitude absolue :
   * Tout chiffre que tu donnes figure dans « figures », avec « source » = le numéro de la source citée et la citation EXACTE (copiée
     caractère pour caractère) d'un passage de CETTE source qui le contient, et « raw » = le nombre tel qu'il est écrit dans la citation (ex. « 2.5 », « 4.75 », « 1,250 »). « value » = ce nombre
-    sans séparateur de milliers. « unit » parmi : %, pb, $, M$, Md$, €, M€, Md€, actions, M actions, Md actions, x, jours, ans, autre.
+    sans séparateur de milliers. « unit » parmi : %, pb, $, M$, Md$, €, M€, Md€, £, M£, Md£, actions, M actions, Md actions, x, jours, ans, points, pts (points de pourcentage : l'écart entre deux
+    parts ou deux marges, ex. une marge qui passe de 70 % à 67,5 % recule de 2,5 pts), emplois, personnes.
+    Jamais d'unité vague : un « trillion » (en français « billion ») de dollars s'écrit en Md$ (value 4200 pour « $4.2 trillion », raw
+    « 4.2 ») ; un nombre sans unité claire ne se met pas dans « figures ».
     Exemple : citation « aggregate principal amount of $2.5 billion », raw « 2.5 », value 2.5, unit « Md$ ».
   * Un total, un écart, un ratio ou une variation que la source n'écrit pas (ex. somme de cinq tranches) : déclare-le dans « calculs »
     (opération + indices des chiffres d'entrée) ; le Desk le calcule lui-même à partir des chiffres vérifiés. Un calcul peut reprendre
@@ -303,9 +316,11 @@ Ce qui compte :
 - Mécanisme : choisis dans le catalogue celui qui aide le plus à comprendre. « params_json » est un objet JSON écrit en texte avec ses
   paramètres ; un paramètre « …_fig » est l'indice (à partir de 0) d'un chiffre de « figures ». Exemple :
   {{"coupon_fig": 0, "yield_fig": 1, "maturity": "2031-11-15"}}. Le mécanisme doit éclairer la thèse centrale de la carte, pas illustrer des chiffres au hasard :
-  émission obligataire → bond_sensitivity ou treasury_spread ; discours ou décision de banque centrale → real_rate ou series_chart
-  (DFEDTARU, DGS2, PCEPILFE…) ; statistique publiée → data_revision ou series_chart ; rachat, dividende, émission d'actions → dilution,
-  scenario ou comparison. Une comparaison n'a de sens qu'entre grandeurs comparables.
+  transaction → transaction (prix, agrégat de la cible, synergies : le multiple payé) ; résultats → resultats (croissance et marge
+  décomposées) ; introduction en Bourse → ipo ; offre publique → controle ; émission obligataire → bond_sensitivity ou treasury_spread ;
+  discours ou décision de banque centrale → real_rate ou series_chart ; statistique publiée → data_revision ou series_chart ; rachat,
+  dividende, émission d'actions → dilution, scenario ou comparison. Une comparaison n'a de sens qu'entre grandeurs comparables. Pas de
+  courbe de taux ou d'indice pour un sujet d'entreprise, sauf si elle change la décision ou la valeur.
   Choisis « none » (params_json « {{}} ») si rien n'est adapté. Catalogue :
 {catalog}
 - Raisonner avant de représenter (« raisonnement », à remplir AVANT le reste) : le type d'événement ; ce qui mérite vraiment d'être
@@ -376,12 +391,14 @@ def compute(calcs, figs):
             elif op in ("difference", "ratio", "part_pct", "variation_pct"):
                 if len(ins) != 2 or len(us) != 1: raise ValueError("deux chiffres de même unité")
                 a, b = ins[0]["value"], ins[1]["value"]
-                if op == "difference" and us == {"%"}:   # l'écart entre deux taux se lit en points de base
+                RATE = re.compile(r"taux|rendement|yield|spread|coupon|inflation|oat|bund|treasury|obligat|swap|sofr|euribor|fed funds|directeur|marge de crédit", re.I)
+                if op == "difference" and us == {"%"} and all(RATE.search(f["label"]) for f in ins):
+                    # l'écart entre deux TAUX se lit en points de base ; entre deux parts (capital, marché, marge) il reste en points de %
                     out.append({"label": c["label"], "value": round((a - b) * 100, 4), "unit": "pb", "period": "", "quote": "", "raw": "", "verified": True,
                                 "calc": {"op": op, "formula": f"({fmt(ins[0])} − {fmt(ins[1])}) × 100", "inputs": [{"label": f["label"], "value": f["value"], "unit": f["unit"], "quote": f["quote"]} for f in ins]}})
                     continue
                 if op != "difference" and b == 0: raise ValueError("division par zéro")
-                v, unit, formula = {"difference": (a - b, ins[0]["unit"], f"{fmt(ins[0])} − {fmt(ins[1])}"),
+                v, unit, formula = {"difference": (a - b, "pts" if us == {"%"} else ins[0]["unit"], f"{fmt(ins[0])} − {fmt(ins[1])}"),
                                     "ratio": (a / b if b else 0, "x", f"{fmt(ins[0])} ÷ {fmt(ins[1])}"),
                                     "part_pct": (a / b * 100 if b else 0, "%", f"{fmt(ins[0])} ÷ {fmt(ins[1])} × 100"),
                                     "variation_pct": ((a / b - 1) * 100 if b else 0, "%", f"({fmt(ins[0])} ÷ {fmt(ins[1])} − 1) × 100")}[op]
@@ -466,7 +483,8 @@ def analysis_schema():
         "questions": {"type": "array", "items": {"type": "string"}},
         "entities": {"type": "array", "items": {"type": "string"}},
         "raisonnement": {"type": "object", "properties": {
-            "type_evenement": {"type": "string", "enum": ["résultats", "fusion-acquisition", "dette", "capital", "banque centrale", "statistique", "gouvernance", "autre"]},
+            "type_evenement": {"type": "string", "enum": ["résultats", "fusion-acquisition", "introduction en Bourse", "capital", "private equity", "stratégie", "gouvernance",
+                                                           "dette", "banque centrale", "statistique", "marchés", "réglementation", "géopolitique"]},
             "a_comprendre": {"type": "string"}, "representation": {"type": "string"},
             "donnees_manquantes": {"type": "array", "items": {"type": "string"}},
             "questions_cles": {"type": "array", "items": {"type": "object", "properties": {
