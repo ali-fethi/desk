@@ -117,7 +117,11 @@ def call(model: str, system: str, user: str, *, max_tokens: int, purpose: str, r
     if thinking:
         params["thinking"] = thinking
     try:
-        resp = client().messages.create(**params)
+        if max_tokens > 8000:   # longue réponse (composition d'une page) : en flux, pour ne pas dépasser le délai d'une requête unique
+            with client().with_options(timeout=900).messages.stream(**params) as st:
+                resp = st.get_final_message()
+        else:
+            resp = client().messages.create(**params)
     except Exception as e:
         db.x("UPDATE llm_calls SET status='failed', reserved_usd=0, error=? WHERE id=?", (f"{type(e).__name__}: {str(e)[:300]}", call_id))
         raise

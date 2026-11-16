@@ -502,3 +502,21 @@
 .d3 .mk-scen .lv-slider { grid-template-columns: 1fr 72px; gap: 4px 10px; margin: 6px 0 0; font-size: 12.5px; }
 .d3 .mk-scen .lv-slider-label { grid-column: 1 / -1; }
 .d3 .mk-scen .lv-slider output { font-size: 13.5px; }
+
+/* parcours guidé : pistes de raisonnement, explication calculée, réglages et méthode repliés */
+.mk-pistes { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
+.mk-pistes button { cursor: pointer; border: 1px solid var(--dz-line); background: #fff; color: var(--dz-ink); border-radius: 999px; padding: 7px 14px;
+  font: 500 13px var(--dz-sans); text-align: left; max-width: 100%; }
+.mk-pistes button:hover { border-color: var(--dz-ink); }
+.mk-pistes button.on { background: var(--dz-ink); color: #fff; border-color: var(--dz-ink); }
+.mk-pistes button.reset { border-style: dashed; color: var(--dz-ink-2); }
+.mk-explain { margin-top: 12px; background: #FFF8F3; border: 1px solid #F3E2D4; border-radius: 10px; padding: 12px 16px; animation: rise .2s ease-out; }
+.mk-explain p { margin: 0 0 6px; font: 400 15.5px/1.5 var(--dz-serif); } .mk-explain p:last-child { margin: 0; color: var(--dz-ink-2); }
+.mk-explain b { font-weight: 500; }
+.mk-fold { margin-top: 12px; border-top: 1px solid var(--dz-line-2); padding-top: 8px; }
+.mk-fold summary { cursor: pointer; font: 500 12.5px var(--dz-sans); color: var(--dz-ink-2); }
+.mk-fold[open] summary { margin-bottom: 6px; }
+.mk-reg { border-top: 1px solid var(--dz-line-2); padding-top: 6px; margin-top: 6px; } .mk-reg > b { font: 500 13px var(--dz-sans); }
+.mk-comp tr.pick td { background: #FFF1EA; }
+@keyframes rise { from { opacity: 0; transform: translateY(3px) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .mk-explain { animation: none; } }

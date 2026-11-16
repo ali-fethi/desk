@@ -70,6 +70,16 @@ def run(max_analyses: int = MAX_ANALYSES_PER_RUN, with_gdelt=True) -> dict:
                 break
             inv = enquete.investigate(eid, "auto")
             stats["enquetes"].append({"event": eid, "status": inv["status"], "cost": round(inv["cost_usd"], 3)})
+        # rattrapage : les pages restées simples faute de budget du jour sont recomposées dès que le budget le permet (3 par passage)
+        stats["rattrapage"] = []
+        from veille import redaction
+        for r in db.q("SELECT id FROM events WHERE status='published' AND published_at >= datetime('now','-3 days') "
+                      "AND json_extract(page,'$.simple') = 1 AND json_extract(page,'$.erreur_composition') IS NULL ORDER BY published_at DESC LIMIT 3"):
+            b = budget.status()
+            if b["day_auto_spent_usd"] + 0.15 > b["day_cap_usd"]:
+                break
+            p = redaction.ensure_page(r["id"], effort="medium")
+            stats["rattrapage"].append({"event": r["id"], "simple": bool(p.get("simple"))})
         db.x("UPDATE items SET status='expired', reason='retenu mais pas analysé dans les 4 jours' WHERE status='kept' AND published_at < datetime('now','-4 days')")
     except Exception as e:
         err = f"{type(e).__name__}: {e}\n{traceback.format_exc()[-1500:]}"

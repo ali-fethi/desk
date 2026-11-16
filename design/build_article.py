@@ -34,9 +34,10 @@ def build():
     t = re.sub(r'<link href="https://fonts\.googleapis\.com/css2\?[^"]*" rel="stylesheet">', lambda m: fonts, t, count=1)
     # 2. liens de l'en-tête : vers l'accueil du Desk
     t = sub(t, 'href="Desk v11.dc.html"', 'href="/dc/"', 2)
-    # 3. bandeau : l'écart découle des réglages ; la réaction du marché est un rendement anormal sur la fenêtre d'événement
-    t = sub(t, '{{ expTxt }}</span> exposés à Huang</span>', '{{ expTxt }}</span> {{ expLabel }}</span>')
-    t = sub(t, 'Marché le 13 nov. : <span style="color:#B4440F;font-weight:600">−80 Md$</span>', '{{ mktLabel }} <span style="color:#B4440F;font-weight:600">{{ mktTxt }}</span>')
+    # 3. un seul bandeau fixe : la bande « Ta lecture » sous l'en-tête est retirée (l'écart pondéré ne s'affiche qu'une fois, dans le bloc sombre)
+    i = t.index('    <div style="border-top:1px solid #F3EAE1;background:rgba(255,255,255,0.55)">')
+    j = t.index("  </header>", i)
+    t = t[:i] + t[j:]
     # 4. légende de provenance : chiffres du Desk
     t = sub(t, '<span style="font-weight:500;border-bottom:1.5px solid #1A1410;color:#1A1410">162,85 $</span>', '<span style="font-weight:500;border-bottom:1.5px solid #1A1410;color:#1A1410">{{ px }}</span>')
     t = sub(t, '<span style="color:#B4440F;font-weight:600">202 Md$</span>calculé à partir des faits', '<span style="color:#B4440F;font-weight:600">{{ legendCalc }}</span>calculé à partir des faits')
@@ -69,31 +70,26 @@ def build():
     t = sub(t, "letter-spacing:-0.03em;color:#FFB07A;font-variant-numeric:tabular-nums\">{{ expTxt }}</span>",
             "letter-spacing:-0.03em;color:#FFB07A;font-variant-numeric:tabular-nums;white-space:nowrap\">{{ expTxt }}</span>")
     t = sub(t, '<span style="font-size:15px;color:#E2D6CB">soit {{ expPct }} de la capitalisation</span>', '<span style="font-size:15px;color:#E2D6CB">{{ expSub }}</span>')
-    # 10. section 1 : la phrase et la note disent ce que le calcul mesure (avec les flux) et ce qu'il ignore
-    t = sub(t, "Pour justifier 19,4×, l'EBITDA doit croître de <span style=\"color:#B4440F;font-weight:500\">{{ gETxt }} par an</span>",
-            "Avec la trésorerie produite en route, le prix est compatible avec un EBITDA qui croît de <span style=\"color:#B4440F;font-weight:500\">{{ gETxt }} par an</span>")
-    t = sub(t, "puis être valorisé <span", "puis une sortie à <span")
-    t = sub(t, "Calcul simplifié : on traite la capitalisation comme la valeur de l'entreprise et on ignore la trésorerie versée entre-temps. On suppose que la marge d'EBITDA suit la marge opérationnelle.", "{{ s1Note }}")
-    t = sub(t, "On le lit à l'envers : quelle croissance faut-il pour que payer 19,4× aujourd'hui reste raisonnable ?", "On le lit à l'envers : quelle croissance rend le prix d'aujourd'hui cohérent, sous des hypothèses que tu règles ?")
-    t = sub(t, "<span style=\"color:#B5A79A\">1</span> Ce que 19,4× suppose sur l'avenir", "<span style=\"color:#B5A79A\">1</span> Ce que {{ multTxt }} suppose sur l'avenir")
+    # 10. sections 1 à 3 : parcours guidé (pistes → manipulation → explication calculée), mêmes composants et styles ; curseurs, méthode et
+    #     limites repliés ; section 2 chiffrée sur les multiples calculés par le Desk (la barre découpée sans chiffres est retirée)
+    frag = (ROOT / "article_sections.html").read_text(encoding="utf-8")
+    parts = {k: frag.split(f"<!-- @{k} -->")[1].split("<!-- @")[0].strip("\n") for k in ("s1", "s2", "s3")}
+    for k in ("s1", "s2", "s3"):
+        i = t.index(f'<section id="{k}"')
+        j = t.index("</section>", i) + len("</section>")
+        t = t[:i] + parts[k].lstrip() + t[j:]
     t = sub(t, "1 · Ce que 19,4× suppose", "1 · Ce que {{ multTxt }} suppose")
-    # 11. section 3 : la méthode des scénarios (même DCF, chaque risque compté une fois) ; repères de l'échelle
-    t = re.sub(r'Chaque valeur = EBITDA <span style="color:#B4440F;font-weight:500">202 Md\$</span> × effet sur la croissance × \(marge ÷ <span style="font-weight:500;border-bottom:1\.5px solid #1A1410">66,2 %</span>\) × multiple\. Continuité réglée par défaut sur le prix actuel\.',
-               "{{ s3Intro }}", t, count=1)
-    assert "{{ s3Intro }}" in t, "introduction des scénarios introuvable"
-    t = sub(t, ">avant le 13 nov.</text>", ">{{ preLab }}</text>")
-    t = sub(t, ">aujourd'hui 3 925</text>", ">{{ nowLab }}</text>")
-    # 12. chevauchements : titres des scénarios (le bloc titre prend la largeur disponible) ; « ? » des boutons du professeur
-    t = sub(t, '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">\n                <div>',
-            '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">\n                <div style="flex:1 1 auto;min-width:0">')
-    t = sub(t, '<span style="font:400 22px/1.1 \'Newsreader\', serif;letter-spacing:-0.015em">{{ c.name }}</span>',
-            '<span style="font:400 22px/1.15 \'Newsreader\', serif;letter-spacing:-0.015em;display:block">{{ c.name }}</span>')
-    t = sub(t, 'border-radius:999px;padding:7px 14px;font:500 13px \'Geist\', sans-serif" style-hover="border-color:#1A1410">Ces hypothèses',
-            'border-radius:999px;padding:7px 14px;font:500 13px \'Geist\', sans-serif;white-space:nowrap;max-width:100%" style-hover="border-color:#1A1410">Ces hypothèses')
-    t = sub(t, 'border-radius:999px;padding:7px 14px;font:500 13px \'Geist\', sans-serif" style-hover="border-color:#1A1410">Que penses-tu',
-            'border-radius:999px;padding:7px 14px;font:500 13px \'Geist\', sans-serif;white-space:nowrap;max-width:100%" style-hover="border-color:#1A1410">Que penses-tu')
-    t = sub(t, "Ces hypothèses sont-elles réalistes, professeur ?", "Ces hypothèses sont-elles réalistes, professeur&nbsp;?")
-    t = sub(t, "Que penses-tu de mes scénarios, professeur ?", "Que penses-tu de mes scénarios, professeur&nbsp;?")
+    # 11. note de conception retirée (elle s'adressait à Ali, pas au lecteur)
+    i = t.index('<section style="border:1px dashed #D6C9BD')
+    j = t.index("</section>", i) + len("</section>")
+    t = t[:i] + t[j:]
+    # 12. plus de carte orpheline : les six fiches en trois colonnes (une seule sur un écran étroit), comme les scénarios
+    t = sub(t, '<section style="display:grid;grid-template-columns:repeat(auto-fit, minmax(230px, 1fr));gap:12px">',
+            '<section class="dcgrid3" style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:12px">')
+    t = sub(t, "</style>\n</helmet>", ".dcgrid3{grid-template-columns:repeat(3,minmax(0,1fr))!important}@media (max-width:820px){.dcgrid3{grid-template-columns:1fr!important}}"
+            "\ndetails>summary{list-style:none}details>summary::-webkit-details-marker{display:none}details>summary::before{content:'+ ';color:#B4440F}details[open]>summary::before{content:'− '}"
+            "\n</style>\n</helmet>")
+    # sticky : sans la bande, les ancres des sections se calent sous l'en-tête
     # 13. survol : style-hover (ignoré par le moteur) → classe et règle :hover équivalente
     hovers = {}
 

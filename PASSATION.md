@@ -346,6 +346,29 @@ Le Desk ne commente plus un document : il mène une enquête. **Événement → 
   - `redaction._enrich` les retire si les données manquent (valorisation, comparables calculés, précédent vérifié).
 - **Accueil :** anneau « Notions comprises », pastilles de notions, cartes de révision et lexique retirés du gabarit, et non plus masqués.
 
+### Parcours d'apprentissage généralisé (16 novembre, nuit)
+
+- **Principe :** une piste concrète (« Et si… ? ») → une manipulation → les données réagissent → trois phrases calculées (ce que ça démontre, ce que ça implique, la limite).
+  - Curseurs sous « Régler toi-même », méthode sous « Méthode et limites », repliés.
+  - Aucun quiz, aucun chiffre écrit par un modèle de langage dans ces explications.
+- **`web/src/live/models.js` :** pistes et explications par mécanisme, partagées par l'article Claude Design et les pages React.
+  - `inversePistes`/`inverseExplain` : lecture inverse du multiple ;
+  - `resultatsPistes`/`resultatsExplain` : effet volume et effet marge ;
+  - `mixPistes`/`mixExplain` : modèle économique, effets mix et taux ;
+  - `compPistes`/`compExplain` : valeur au multiple d'un pair ;
+  - `scenPistes`/`scenExplain` : pondération.
+- **Nouveau mécanisme `modele_economique` :** chiffre d'affaires et marges par activité.
+  - Pour les résultats, `redaction._add_business_model` lit le compte de résultat publié (lignes REVENUE et COST OF SALES de la source primaire, citées telles quelles) et calcule les marges brutes par activité. Il ajoute le bloc sans intervention.
+  - Sans tableau ventilé, aucun bloc.
+- **Rédacteur en chef :** il assemble les blocs selon la nature de l'événement (résultats : resultats, modele_economique, lecture_inverse ; transaction : transaction, comparables ; gouvernance : scenarios, lecture_inverse, precedent_compare).
+- **Article Nvidia :**
+  - pistes par section ;
+  - section 2 chiffrée (multiples du Desk pour Nvidia, AMD et Broadcom, valeur au multiple d'un pair), facteurs en qualitatif, la barre découpée est retirée ;
+  - un seul bandeau fixe ; écart pondéré affiché une fois ; fiches et scénarios en trois colonnes ; note de conception retirée ; méthode et curseurs repliés.
+- **Fiabilité :**
+  - les longues compositions passent en flux (`llm.call`, max_tokens > 8 000), après un délai dépassé sur Cisco ;
+  - `_resolve_visual` accepte un `params_json` déjà décodé dans un bloc visuel.
+
 ### Points ouverts
 
 - **Golfe :** pas de source officielle accessible. Choix à faire par Ali : accès licencié (Argaam, LSEG) ou communiqués diffusés par les fils.

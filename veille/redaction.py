@@ -96,6 +96,20 @@ dans ce cas. Aucun bloc ne répète le chapeau.
 « regles_applicables » : des règles de droit, exactes ; utilise-les telles quelles (seuils, conditions, références), sans les
 présenter comme inconnues, et sans confondre la part non détenue par un acquéreur avec le flottant.
 « rubrique » et « zone » : ceux de l'événement lui-même (la zone de l'acteur, pas celle du journal qui le rapporte).
+Parcours d'apprentissage : chaque mécanisme interactif du Desk propose de lui-même des pistes de raisonnement (« Et si… ? ») dont
+l'explication est calculée ; ton rôle est de choisir et d'assembler les blocs qui servent l'événement, pas d'écrire ces calculs. Assemble
+selon la nature de l'événement, sans gabarit fixe :
+- résultats : « resultats » (effet volume et effet marge, sur le résultat de la période et de la période comparable, avec des montants
+  publiés) ; « modele_economique » quand la source publie le chiffre d'affaires par activité pour les deux périodes (ajoute ces MONTANTS
+  dans « nouveaux_chiffres » avec leur citation exacte, et les marges par activité si elles sont publiées pour toutes) ; « lecture_inverse »
+  si « valorisation_du_desk_disponible », pour raisonner sur la performance future que le prix suppose. Nomme chaque marge (brute,
+  opérationnelle ; publiée ou ajustée) ;
+- transaction : « transaction », et « comparables » quand des sociétés cotées comparables existent ;
+- direction, gouvernance, choc sur une société cotée : « scenarios » et « lecture_inverse » si la valorisation est disponible,
+  « precedent_compare » si un précédent est vérifié ;
+- introduction en Bourse : « ipo » ; macro et taux : séries et données du Desk.
+Un mécanisme par bloc « visuel », placé là où il sert le raisonnement ; deux ou trois au plus. Aucun texte ne présente comme chiffrée une
+décomposition qui n'est pas calculée.
 Mécanismes de valorisation (lecture_inverse, scenarios, comparables, precedent_compare) : choisis-les seulement quand l'événement pose
 une question de valeur (que suppose le prix, que vaut l'entreprise selon les histoires possibles, l'écart avec les comparables tient-il,
 le précédent ressemble-t-il vraiment) ; jamais par habitude. lecture_inverse et scenarios exigent « valorisation_du_desk_disponible » ;
@@ -209,6 +223,78 @@ def _bad(text, figs) -> list[str]:
     return _unsourced_numbers({"headline": text, "dek": "", "points": [], "caveat": ""}, figs)
 
 
+_ROW = re.compile(r"^\s*([A-Z][A-Za-z&,' /-]{1,40}?)\s*\|\s*\$?\s*([\d,]+(?:\.\d+)?)\s*\|\s*\$?\s*([\d,]+(?:\.\d+)?)\s*$")
+
+
+def _statement_block(text: str, head: str, total: str) -> list[tuple[str, str, str, str]]:
+    """Lignes « Libellé | période | période comparable » entre un titre (REVENUE:) et sa ligne de total, dans un tableau publié."""
+    i = text.find(head)
+    if i < 0:
+        return []
+    j = text.find(total, i)
+    if j < 0 or j - i > 1500:
+        return []
+    rows = []
+    for line in text[i + len(head):j].splitlines():
+        m = _ROW.match(line)
+        if m:
+            rows.append((m.group(1).strip(), m.group(2), m.group(3), line.strip()))
+    return rows
+
+
+def _add_business_model(out: dict, ev: dict, srcs: list) -> None:
+    """Modèle économique : quand le compte de résultat publié ventile le chiffre d'affaires (et le coût des ventes) par activité, le
+    code lit ces lignes (citations exactes du tableau), calcule les marges brutes par activité et ajoute le bloc « modele_economique ».
+    Rien n'est estimé : sans tableau ventilé, aucun bloc."""
+    if ev.get("category") != "résultats et prévisions":
+        return
+    if any(((b.get("visuel") or {}).get("mechanism") or {}).get("type") == "modele_economique" for b in out["blocs"]):
+        return
+    prim = next((s for s in srcs if s.get("role") == "primaire" and s.get("text")), None)
+    if not prim:
+        return
+    t = prim["text"]
+    unit = "M$" if re.search(r"\(In millions", t) else None
+    if not unit:
+        return
+    rev = _statement_block(t, "REVENUE:", "Total revenue")
+    cos = {r[0]: r for r in _statement_block(t, "COST OF SALES:", "Total cost of sales")}
+    if len(rev) < 2:
+        return
+    num = lambda x: float(x.replace(",", ""))
+    figs, segs, base = out["figures"], [], len(out["figures"])
+    nom_fr = {"Product": "Produits", "Products": "Produits", "Services": "Services", "Service": "Services"}
+    for name, a, b, line in rev:
+        lab = nom_fr.get(name, name)
+        ids = []
+        for val, raw, per in ((num(a), a, "période"), (num(b), b, "période comparable")):
+            figs.append({"id": f"st{len(figs)}", "label": f"Chiffre d'affaires {lab.lower()}, {per}", "raw": raw, "value": val, "unit": unit, "period": per,
+                         "quote": line, "source": 0, "verified": True, "nature": "verifie", "source_publisher": prim.get("publisher")})
+            ids.append(len(figs) - 1)
+        seg = {"nom": lab, "ca_fig": ids[0], "ca_prec_fig": ids[1]}
+        c = cos.get(name)
+        if c:
+            mids = []
+            for k, (rv, cv) in enumerate(((num(a), num(c[1])), (num(b), num(c[2])))):
+                figs.append({"id": f"st{len(figs)}", "label": f"Marge brute {lab.lower()} (publiée), {'période' if k == 0 else 'période comparable'}",
+                             "value": round((rv - cv) / rv * 100, 2), "unit": "%", "period": "", "quote": "", "raw": "", "verified": True,
+                             "calc": {"op": "marge", "formula": f"({rv:,.0f} − {cv:,.0f}) ÷ {rv:,.0f}".replace(",", " "),
+                                      "inputs": [{"label": f"Chiffre d'affaires {lab.lower()}", "value": rv, "unit": unit, "quote": line},
+                                                 {"label": f"Coût des ventes {lab.lower()}", "value": cv, "unit": unit, "quote": c[3]}]}})
+                mids.append(len(figs) - 1)
+            seg.update(marge_fig=mids[0], marge_prec_fig=mids[1])
+        segs.append(seg)
+    mech, why = validate({"type": "modele_economique", "segments": segs, "why": ""}, figs)
+    if not mech:
+        del figs[base:]
+        return
+    names = " et ".join(x["nom"].lower() for x in segs)
+    block = {"type": "visuel", "titre": f"Le modèle économique : {names}", "corps": [], "approfondir": [], "items_json": "",
+             "visuel": {"type": "mecanisme", "legende": "", "a_explorer": "", "mechanism": mech}}
+    pos = next((i for i, b in enumerate(out["blocs"]) if b["type"] in ("concept", "lecture")), None)
+    out["blocs"].insert(pos + 1 if pos is not None else 0, block)   # après la notion qui l'introduit
+
+
 def _valo_at(ev: dict) -> str:
     """Date d'information de la valorisation : celle de la source « Données du Desk » de l'événement."""
     d = next((x for x in ev.get("sources") or [] if x.get("role") == "donnees"), None)
@@ -254,8 +340,9 @@ def _enrich(mech: dict, ev: dict) -> dict | None:
 
 def _resolve_visual(v: dict, idx: dict, figs: list, series_ok: set, ev: dict | None = None) -> dict | None:
     """Visuel validé et prêt à rendre (identifiants de chiffres → indices), ou None."""
-    try:
-        p = json.loads(v.get("params_json") or "{}")
+    raw = v.get("params_json") or "{}"
+    try:   # dans un bloc « visuel », items_json est lui-même du JSON : params_json y arrive souvent déjà décodé
+        p = raw if isinstance(raw, dict) else json.loads(raw)
     except ValueError:
         return None
     t = v.get("type")
@@ -359,6 +446,10 @@ def compose(event_id: str, model: str = ANALYSIS_MODEL, effort: str = "high") ->
            "figures": kept, "sources": _dedupe([{k: s.get(k) for k in ("role", "publisher", "url", "published_at", "lu", "niveau")} for s in srcs]),
            "retires": dropped, "chiffres_refuses": [{k: f.get(k) for k in ("label", "raw", "unit", "quote", "source")} for f in new if not f.get("verified")],
            "cost_usd": cost, "at": db.now()}
+    try:   # résultats : le modèle économique, lu dans le compte de résultat publié, s'il ventile le chiffre d'affaires par activité
+        _add_business_model(out, ev, srcs)
+    except Exception:
+        pass
     try:
         out = short_labels(out)
     except Exception:

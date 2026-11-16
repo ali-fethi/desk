@@ -21,6 +21,7 @@ CATALOG = {
     "controle": "Offre publique ou montée au capital : la participation de l'acquéreur face aux seuils du droit français (majorité, deux tiers en assemblée extraordinaire, 90 % du retrait obligatoire), et ce que change la part des titres restants apportés. Paramètres : detention_fig (% du capital), prix_fig (facultatif).",
     "transaction": "Transaction (acquisition, fusion, prise de participation) : le multiple payé selon le prix, et ce que les synergies changent. Paramètres : prix_fig (montant payé : valeur d'entreprise, ou valeur des titres si base = « titres »), base (« ve » ou « titres »), agregat_fig (EBITDA, chiffre d'affaires ou résultat de la cible, sur la même période), synergies_fig (facultatif, synergies annuelles annoncées), dette_nette_fig (facultatif, dette nette de la cible, pour passer de la valeur des titres à la valeur d'entreprise).",
     "resultats": "Résultats : décomposition de la variation du résultat entre l'effet croissance (chiffre d'affaires à marge constante) et l'effet marge, avec une marge supposée à faire varier. Paramètres : ca_fig, ca_prec_fig (chiffre d'affaires de la période et de la période comparable), res_fig, res_prec_fig (résultat d'exploitation ou autre résultat, mêmes périodes).",
+    "modele_economique": "Modèle économique : le chiffre d'affaires par activité (produits, services, segments) de la période et de la période comparable, et si possible la marge de chaque activité ; le Desk calcule la contribution de chacune à la croissance, l'effet mix et l'effet taux sur la marge. Paramètres : segments [{nom, ca_fig, ca_prec_fig, marge_fig (facultatif, %), marge_prec_fig (facultatif, %)}], deux à cinq activités, montants publiés (pas des taux de croissance).",
     "lecture_inverse": "Lecture inverse du multiple (société cotée dont le Desk calcule la valorisation) : la croissance de l'EBITDA compatible avec la valeur d'entreprise du jour, flux intermédiaires compris (DCF résolu), avec durée, multiple de sortie, marge, taux et conversion en trésorerie réglables. Aucun paramètre.",
     "scenarios": "Scénarios pondérés (société cotée dont le Desk calcule la valorisation) : deux ou trois histoires valorisées par le même DCF ; l'exécution passe par la croissance et la marge, l'incertitude par une prime ajoutée au taux, le multiple de sortie est commun (aucun risque compté deux fois). L'écart pondéré découle des réglages, jamais une valeur attribuable à une personne. Paramètres : scenarios [{nom, description, ecart_croissance_pts, marge_pts (écart de marge d'EBITDA en fin de période), prime_pts, probabilite, invalide_si}].",
     "comparables": "Comparables décomposés : le multiple VE/EBITDA de la société face à une à trois sociétés cotées comparables (valorisations calculées par le Desk), avec croissance et marge d'EBITDA de chacune, pour voir quelle part de l'écart s'explique par la croissance, la marge, le risque ou le modèle économique. Paramètres : pairs [noms exacts de sociétés cotées].",
@@ -68,6 +69,9 @@ PARAMS_SCHEMA = {
         "scenarios": {"type": "array", "items": {"type": "object", "properties": {"label": {"type": "string"}, "pct": {"type": "number"}},
                                                  "required": ["label", "pct"], "additionalProperties": False}},
         "pairs": {"type": "array", "items": {"type": "string"}}, "precedent": {"type": "string"},
+        "segments": {"type": "array", "items": {"type": "object", "properties": {"nom": {"type": "string"}, "ca_fig": {"type": "integer"}, "ca_prec_fig": {"type": "integer"},
+                                                                            "marge_fig": {"type": "integer"}, "marge_prec_fig": {"type": "integer"}},
+                                               "required": ["nom", "ca_fig", "ca_prec_fig"], "additionalProperties": False}},
         "lignes": {"type": "array", "items": {"type": "object", "properties": {"critere": {"type": "string"}, "precedent": {"type": "string"},
                                                                           "cas": {"type": "string"}, "pourquoi": {"type": "string"}},
                                              "required": ["critere", "precedent", "cas", "pourquoi"], "additionalProperties": False}},
@@ -176,6 +180,20 @@ def validate(m: dict | None, figs: list[dict]) -> tuple[dict | None, str]:
                 raise ValueError("chiffre d'affaires nul")
         elif t == "lecture_inverse":
             out = {}
+        elif t == "modele_economique":
+            seg = []
+            for x in (m.get("segments") or [])[:5]:
+                r = {"nom": str(x["nom"])[:40], "ca_fig": _fig(figs, x.get("ca_fig"), MONEY), "ca_prec_fig": _fig(figs, x.get("ca_prec_fig"), MONEY)}
+                if x.get("marge_fig") is not None and x.get("marge_prec_fig") is not None:
+                    r.update(marge_fig=_fig(figs, x["marge_fig"], {"%"}), marge_prec_fig=_fig(figs, x["marge_prec_fig"], {"%"}))
+                seg.append(r)
+            if len(seg) < 2:
+                raise ValueError("modèle économique : au moins deux activités avec leurs montants")
+            if len({_cur(figs[i]["unit"]) for r in seg for i in (r["ca_fig"], r["ca_prec_fig"])}) != 1:
+                raise ValueError("devises différentes")
+            if 0 < sum(1 for r in seg if "marge_fig" in r) < len(seg):   # marges pour toutes ou pour aucune : sinon l'effet mix serait faux
+                seg = [{k: v for k, v in r.items() if not k.startswith("marge")} for r in seg]
+            out = {"segments": seg}
         elif t == "scenarios" and m.get("scenarios") and isinstance(m["scenarios"][0], dict) and "nom" in m["scenarios"][0]:
             sc = []
             for x in m["scenarios"][:3]:

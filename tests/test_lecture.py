@@ -114,3 +114,20 @@ def test_abnormal_return_window(monkeypatch):
     r = reaction.window("Acme", "2026-11-11", "2026-11-13", ("Idx", "indice"), shares=1e9)
     assert round(r["cumul"]["societe"], 4) == -0.069 and round(r["bhar_marche"], 4) == round(0.931 / 0.992 - 1, 4)
     assert round(r["valeur_anormale_marche"] / 1e9, 2) == round(100 * r["bhar_marche"], 2)
+
+
+def test_business_model_from_published_statement():
+    from veille import redaction
+    text = ("CONSOLIDATED STATEMENTS OF OPERATIONS\n(In millions, except per-share amounts)\nREVENUE:\nProduct | 14,667 | 11,077\nServices | 3,850 | 3,806\n"
+            "Total revenue | 18,517 | 14,883\nCOST OF SALES:\nProduct | 5,610 | 3,934\nServices | 1,119 | 1,204\nTotal cost of sales | 6,729 | 5,138\n")
+    out = {"figures": [], "blocs": [{"type": "concept", "titre": "x", "corps": [], "approfondir": []}]}
+    redaction._add_business_model(out, {"category": "résultats et prévisions"}, [{"role": "primaire", "text": text, "publisher": "SEC EDGAR"}])
+    b = out["blocs"][1]
+    assert b["visuel"]["mechanism"]["type"] == "modele_economique"
+    seg = b["visuel"]["mechanism"]["params"]["segments"]
+    F = out["figures"]
+    assert [s["nom"] for s in seg] == ["Produits", "Services"]
+    assert F[seg[0]["ca_fig"]]["quote"] == "Product | 14,667 | 11,077" and F[seg[0]["marge_fig"]]["value"] == round((14667 - 5610) / 14667 * 100, 2)
+    out2 = {"figures": [], "blocs": []}   # sans tableau ventilé : aucun bloc
+    redaction._add_business_model(out2, {"category": "résultats et prévisions"}, [{"role": "primaire", "text": "(In millions)\nREVENUE:\nTotal revenue | 1 | 2\n"}])
+    assert out2["blocs"] == []

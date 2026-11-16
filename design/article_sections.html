@@ -1,0 +1,195 @@
+<!-- Sections 1 à 3 de l'article Nvidia, réorganisées en parcours guidé (piste → manipulation → données → explication calculée).
+     Chaque élément reprend les styles en ligne du gabarit de Claude Design (cartes, pastilles, encadré de résultat, graphique, tableau,
+     échelle) ; seule leur disposition change. Insérées par design/build_article.py à la place des sections d'origine. -->
+<!-- @s1 -->
+      <section id="s1" style="scroll-margin-top:80px;background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;overflow:hidden">
+        <div style="padding:26px 32px 0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:baseline">
+          <h2 style="font:400 clamp(26px, 2.4vw, 36px)/1.1 'Newsreader', serif;letter-spacing:-0.025em;margin:0"><span style="color:#B5A79A">1</span> Ce que {{ multTxt }} suppose sur l'avenir</h2>
+          <span style="font-size:13px;color:#8C8077">Réflexe : partir du prix et demander ce qu'il exige</span>
+        </div>
+        <div style="padding:20px 32px 28px;display:flex;flex-direction:column;gap:18px">
+          <p style="margin:0;font:400 17px/1.55 'Newsreader', serif;max-width:900px;text-wrap:pretty">Un <button onClick="{{ tg.mult }}" style="cursor:help;border:0;background:transparent;padding:0;font:inherit;color:inherit;border-bottom:1px dotted #B4440F">multiple</button> condense trois paris : combien l'EBITDA va croître, avec quelles marges, et pendant combien de temps. On le lit à l'envers : quelle croissance rend le prix d'aujourd'hui cohérent ? Choisis une piste.</p>
+          <sc-if value="{{ op.mult }}" hint-placeholder-val="{{ false }}"><div style="background:#FFF6EF;border-radius:8px;padding:8px 12px;font-size:13.5px;line-height:1.5;animation:rise .2s">{{ def.mult }}</div></sc-if>
+          <div style="display:flex;flex-wrap:wrap;gap:20px 40px;align-items:stretch">
+            <div style="flex:1 1 420px;min-width:0;background:#FFF8F3;border:1px solid #F3E2D4;border-radius:10px;padding:18px 20px">
+              <p style="margin:0;font:400 20px/1.45 'Newsreader', serif;text-wrap:pretty">Avec la trésorerie produite en route, le prix est compatible avec un EBITDA qui croît de <span style="color:#B4440F;font-weight:500">{{ gETxt }} par an</span> pendant <span style="background:#FFE4D2;color:#7A2E0B;border-radius:4px;padding:0 5px">{{ nTxt }}</span>, puis une sortie à <span style="background:#FFE4D2;color:#7A2E0B;border-radius:4px;padding:0 5px">{{ exitTxt }}</span>.</p>
+              <p style="margin:10px 0 0;font:400 15.5px/1.5 'Newsreader', serif;color:#5C524A;text-wrap:pretty">{{ s1Rev }}</p>
+            </div>
+            <div style="flex:1 1 380px;min-width:0">
+              <div style="display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:#8C8077"><span>EBITDA compatible avec le prix, en Md$</span><span>{{ s1Formula }}</span></div>
+              <svg viewBox="0 0 560 200" style="width:100%;height:auto;display:block;margin-top:8px;overflow:visible">
+                <line x1="0" x2="560" y1="176" y2="176" style="stroke:#EADFD4;stroke-width:1"></line>
+                <sc-for list="{{ bars }}" as="b" hint-placeholder-count="6">
+                  <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="3" style="fill:{{ b.fill }};transition:all .25s"></rect>
+                  <text x="{{ b.cx }}" y="194" style="fill:#8C8077;font-size:11px;text-anchor:middle;font-family:'Geist', sans-serif">{{ b.lab }}</text>
+                  <text x="{{ b.cx }}" y="{{ b.ty }}" style="fill:{{ b.tfill }};font-size:12px;font-weight:600;text-anchor:middle;font-family:'Geist', sans-serif">{{ b.val }}</text>
+                </sc-for>
+              </svg>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <sc-for list="{{ p1 }}" as="q" hint-placeholder-count="4">
+              <button onClick="{{ q.on }}" style="cursor:pointer;border:1px solid {{ q.line }};background:{{ q.bg }};color:{{ q.fg }};border-radius:999px;padding:7px 14px;font:500 13.5px 'Geist', sans-serif;text-align:left" style-hover="border-color:#1A1410">{{ q.q }}</button>
+            </sc-for>
+          </div>
+          <sc-if value="{{ e1.on }}" hint-placeholder-val="{{ false }}">
+            <div style="background:#FFF8F3;border:1px solid #F3E2D4;border-radius:10px;padding:14px 18px;display:flex;flex-direction:column;gap:6px;animation:rise .2s">
+              <p style="margin:0;font:400 16.5px/1.5 'Newsreader', serif"><span style="font-weight:500">Ce que ça démontre.</span> {{ e1.d }}</p>
+              <p style="margin:0;font:400 16.5px/1.5 'Newsreader', serif"><span style="font-weight:500">Ce que ça implique.</span> {{ e1.i }}</p>
+              <p style="margin:0;font:400 15.5px/1.5 'Newsreader', serif;color:#5C524A"><span style="font-weight:500;color:#1A1410">Limite.</span> {{ e1.l }}</p>
+            </div>
+          </sc-if>
+          <details style="border-top:1px solid #F3EAE1;padding-top:10px">
+            <summary style="cursor:pointer;font:500 13px 'Geist', sans-serif;color:#5C524A">Régler toi-même</summary>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:14px 32px;margin-top:12px">
+              <sc-for list="{{ s1Sliders }}" as="sl" hint-placeholder-count="4">
+                <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center">
+                  <button onClick="{{ sl.tg }}" style="cursor:help;justify-self:start;border:0;background:transparent;padding:0;font:500 13.5px 'Geist', sans-serif;color:#1A1410;border-bottom:1px dotted #B4440F;text-align:left">{{ sl.label }}</button>
+                  <span style="background:#FFE4D2;color:#7A2E0B;border-radius:4px;padding:1px 7px;font:600 13px 'Geist', sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap">{{ sl.disp }}</span>
+                  <input type="range" min="{{ sl.min }}" max="{{ sl.max }}" step="{{ sl.step }}" value="{{ sl.val }}" onChange="{{ sl.on }}" style="grid-column:1 / -1;width:100%"></input>
+                  <sc-if value="{{ sl.open }}" hint-placeholder-val="{{ false }}"><div style="grid-column:1 / -1;background:#FFF6EF;border-radius:8px;padding:8px 12px;font-size:13px;line-height:1.5;animation:rise .2s">{{ sl.def }}</div></sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </details>
+          <details style="border-top:1px solid #F3EAE1;padding-top:10px">
+            <summary style="cursor:pointer;font:500 13px 'Geist', sans-serif;color:#5C524A">Méthode et limites</summary>
+            <div style="font-size:12.5px;line-height:1.5;color:#8C8077;margin-top:8px">{{ s1Note }} {{ s1Compare }}</div>
+          </details>
+          <button onClick="{{ askS1 }}" style="cursor:pointer;align-self:flex-start;border:1px solid #E3D6CA;background:#FFFFFF;color:#1A1410;border-radius:999px;padding:7px 14px;font:500 13px 'Geist', sans-serif;white-space:nowrap;max-width:100%" style-hover="border-color:#1A1410">Ces hypothèses sont-elles réalistes, professeur&nbsp;?</button>
+        </div>
+      </section>
+<!-- @s2 -->
+      <section id="s2" style="scroll-margin-top:80px;background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;overflow:hidden">
+        <div style="padding:26px 32px 0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:baseline">
+          <h2 style="font:400 clamp(26px, 2.4vw, 36px)/1.1 'Newsreader', serif;letter-spacing:-0.025em;margin:0"><span style="color:#B5A79A">2</span> Pourquoi AMD ou Broadcom ne révèlent pas une « prime Huang »</h2>
+          <span style="font-size:13px;color:#8C8077">Réflexe : ne comparer que ce qui est comparable</span>
+        </div>
+        <div style="padding:20px 32px 28px;display:flex;flex-direction:column;gap:18px">
+          <p style="margin:0;font:400 17px/1.55 'Newsreader', serif;max-width:900px;text-wrap:pretty">L'idée tentante : si Nvidia se payait plus cher que ses voisins, l'écart serait la valeur de son patron. Les multiples calculés par le Desk sur les comptes déposés disent d'abord qui se paie le plus cher.</p>
+          <div style="border:1px solid #EADFD4;border-radius:10px;overflow:hidden">
+            <div style="display:grid;grid-template-columns:minmax(120px,1fr) repeat(4, minmax(0,1fr));background:#FFF8F3;font-size:12.5px;font-weight:600;color:#8C8077">
+              <span style="padding:10px 16px">Société</span><span style="padding:10px 16px">VE/EBITDA</span><span style="padding:10px 16px">Croissance de l'EBITDA</span><span style="padding:10px 16px">Marge d'EBITDA</span><span style="padding:10px 16px">Conversion en trésorerie</span>
+            </div>
+            <sc-for list="{{ comps }}" as="r" hint-placeholder-count="3">
+              <div style="display:grid;grid-template-columns:minmax(120px,1fr) repeat(4, minmax(0,1fr));border-top:1px solid #F3EAE1;background:{{ r.bg }}">
+                <span style="padding:12px 16px;font-size:13px;font-weight:{{ r.fw }}">{{ r.nom }}</span>
+                <span style="padding:12px 16px;font:400 16px/1.3 'Newsreader', serif;color:#B4440F;font-weight:500">{{ r.mult }}</span>
+                <span style="padding:12px 16px;font:400 15px/1.3 'Newsreader', serif">{{ r.g }}</span>
+                <span style="padding:12px 16px;font:400 15px/1.3 'Newsreader', serif">{{ r.m }}</span>
+                <span style="padding:12px 16px;font:400 15px/1.3 'Newsreader', serif">{{ r.c }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <sc-for list="{{ p2 }}" as="q" hint-placeholder-count="2">
+              <button onClick="{{ q.on }}" style="cursor:pointer;border:1px solid {{ q.line }};background:{{ q.bg }};color:{{ q.fg }};border-radius:999px;padding:7px 14px;font:500 13.5px 'Geist', sans-serif;text-align:left" style-hover="border-color:#1A1410">{{ q.q }}</button>
+            </sc-for>
+          </div>
+          <sc-if value="{{ e2.on }}" hint-placeholder-val="{{ false }}">
+            <div style="background:#FFF8F3;border:1px solid #F3E2D4;border-radius:10px;padding:14px 18px;display:flex;flex-direction:column;gap:6px;animation:rise .2s">
+              <p style="margin:0;font:400 16.5px/1.5 'Newsreader', serif"><span style="font-weight:500">Ce que ça démontre.</span> {{ e2.d }}</p>
+              <p style="margin:0;font:400 16.5px/1.5 'Newsreader', serif"><span style="font-weight:500">Ce que ça implique.</span> {{ e2.i }}</p>
+              <p style="margin:0;font:400 15.5px/1.5 'Newsreader', serif;color:#5C524A"><span style="font-weight:500;color:#1A1410">Limite.</span> {{ e2.l }}</p>
+            </div>
+          </sc-if>
+          <div style="font-size:12.5px;color:#8C8077">Ce que chaque multiple mélange, sans pouvoir le chiffrer séparément :</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:12px">
+            <sc-for list="{{ factorNotes }}" as="n" hint-placeholder-count="4">
+              <div style="background:#FFF8F3;border:1px solid #F3E2D4;border-radius:10px;padding:14px 16px">
+                <div style="font-size:12.5px;font-weight:600;color:#B4440F">{{ n.name }}</div>
+                <div style="font:400 15px/1.5 'Newsreader', serif;margin-top:4px;text-wrap:pretty">{{ n.text }}</div>
+              </div>
+            </sc-for>
+          </div>
+          <p style="margin:0;font:400 17px/1.55 'Newsreader', serif;color:#B4440F;max-width:900px;text-wrap:pretty">{{ s2Conclusion }}</p>
+          <details style="border-top:1px solid #F3EAE1;padding-top:10px">
+            <summary style="cursor:pointer;font:500 13px 'Geist', sans-serif;color:#5C524A">Méthode et limites</summary>
+            <div style="font-size:12.5px;line-height:1.5;color:#8C8077;margin-top:8px">{{ s2Method }}</div>
+          </details>
+        </div>
+      </section>
+<!-- @s3 -->
+      <section id="s3" style="scroll-margin-top:80px;background:#FFFFFF;border:1px solid #EADFD4;border-radius:10px;overflow:hidden">
+        <div style="padding:26px 32px 0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:baseline">
+          <h2 style="font:400 clamp(26px, 2.4vw, 36px)/1.1 'Newsreader', serif;letter-spacing:-0.025em;margin:0"><span style="color:#B5A79A">3</span> Trois scénarios, trois valeurs</h2>
+          <span style="font-size:13px;color:#8C8077">Réflexe : chiffrer chaque histoire, puis la <button onClick="{{ tg.pond }}" style="cursor:help;border:0;background:transparent;padding:0;font:inherit;color:inherit;border-bottom:1px dotted #B4440F">pondérer</button></span>
+        </div>
+        <sc-if value="{{ op.pond }}" hint-placeholder-val="{{ false }}"><div style="margin:12px 32px 0;background:#FFF6EF;border-radius:8px;padding:8px 12px;font-size:13.5px;line-height:1.5;animation:rise .2s">{{ def.pond }}</div></sc-if>
+        <div style="padding:16px 32px 0">
+          <div style="font:400 15.5px/1.5 'Newsreader', serif;color:#5C524A;max-width:900px">Chaque histoire est chiffrée par la même méthode qu'en 1, puis pondérée. Les probabilités et les écarts par défaut sont des hypothèses de la rédaction : choisis une piste pour voir lesquelles comptent.</div>
+        </div>
+        <div class="dcgrid3" style="padding:18px 32px 0;display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:14px">
+          <sc-for list="{{ scen }}" as="c" hint-placeholder-count="3">
+            <div style="border:1px solid {{ c.line }};border-radius:10px;padding:18px 18px 16px;display:flex;flex-direction:column;gap:12px;background:{{ c.bg }};transition:border-color .2s">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+                <div style="flex:1 1 auto;min-width:0">
+                  <div style="display:flex;gap:8px;align-items:center"><span style="flex:none;width:10px;height:10px;border-radius:50%;background:{{ c.dot }}"></span><span style="font:400 22px/1.15 'Newsreader', serif;letter-spacing:-0.015em;display:block">{{ c.name }}</span></div>
+                  <div style="font:400 14.5px/1.45 'Newsreader', serif;color:#5C524A;margin-top:6px;text-wrap:pretty">{{ c.desc }}</div>
+                </div>
+                <span style="flex:none;background:#FFE4D2;color:#7A2E0B;border-radius:4px;padding:2px 7px;font:600 12.5px 'Geist', sans-serif;font-variant-numeric:tabular-nums">{{ c.wTxt }}</span>
+              </div>
+              <div style="font-size:12.5px;line-height:1.5;color:#5C524A">{{ c.hyp }}</div>
+              <div style="border-top:1px solid #F3EAE1;padding-top:12px;margin-top:auto">
+                <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
+                  <span style="font:400 32px/1 'Newsreader', serif;color:#B4440F;font-variant-numeric:tabular-nums;white-space:nowrap">{{ c.vTxt }}</span>
+                  <span style="font-size:13px;font-weight:500;color:{{ c.dFg }};font-variant-numeric:tabular-nums">{{ c.dTxt }}</span>
+                </div>
+              </div>
+              <div style="font-size:13px;line-height:1.5;color:#5C524A"><span style="font-weight:600;color:#1A1410">Invalidé si </span>{{ c.invalid }}</div>
+              <details>
+                <summary style="cursor:pointer;font:500 12.5px 'Geist', sans-serif;color:#5C524A">Régler ce scénario</summary>
+                <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+                  <sc-for list="{{ c.sliders }}" as="sl" hint-placeholder-count="4">
+                    <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center">
+                      <span style="font-size:12.5px;color:#5C524A">{{ sl.label }}</span>
+                      <span style="font:600 12.5px 'Geist', sans-serif;color:#7A2E0B;font-variant-numeric:tabular-nums">{{ sl.disp }}</span>
+                      <input type="range" min="{{ sl.min }}" max="{{ sl.max }}" step="{{ sl.step }}" value="{{ sl.val }}" onChange="{{ sl.on }}" style="grid-column:1 / -1;width:100%"></input>
+                    </div>
+                  </sc-for>
+                </div>
+              </details>
+            </div>
+          </sc-for>
+        </div>
+        <div style="padding:18px 32px 0;display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <sc-for list="{{ p3 }}" as="q" hint-placeholder-count="3">
+              <button onClick="{{ q.on }}" style="cursor:pointer;border:1px solid {{ q.line }};background:{{ q.bg }};color:{{ q.fg }};border-radius:999px;padding:7px 14px;font:500 13.5px 'Geist', sans-serif;text-align:left" style-hover="border-color:#1A1410">{{ q.q }}</button>
+            </sc-for>
+          </div>
+          <sc-if value="{{ e3.on }}" hint-placeholder-val="{{ false }}">
+            <div style="background:#FFF8F3;border:1px solid #F3E2D4;border-radius:10px;padding:14px 18px;display:flex;flex-direction:column;gap:6px;animation:rise .2s">
+              <p style="margin:0;font:400 16.5px/1.5 'Newsreader', serif"><span style="font-weight:500">Ce que ça démontre.</span> {{ e3.d }}</p>
+              <p style="margin:0;font:400 16.5px/1.5 'Newsreader', serif"><span style="font-weight:500">Ce que ça implique.</span> {{ e3.i }}</p>
+              <p style="margin:0;font:400 15.5px/1.5 'Newsreader', serif;color:#5C524A"><span style="font-weight:500;color:#1A1410">Limite.</span> {{ e3.l }}</p>
+            </div>
+          </sc-if>
+        </div>
+        <div style="padding:22px 32px 28px;display:flex;flex-direction:column;gap:14px">
+          <div>
+            <div style="display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:#8C8077"><span>Les valeurs sur une même échelle, en Md$</span><span>taille du point = poids</span></div>
+            <svg viewBox="0 0 640 110" style="width:100%;height:auto;display:block;margin-top:6px;overflow:visible">
+              <line x1="0" x2="640" y1="64" y2="64" style="stroke:#EADFD4;stroke-width:2"></line>
+              <sc-for list="{{ ticks }}" as="t" hint-placeholder-count="5">
+                <line x1="{{ t.x }}" x2="{{ t.x }}" y1="60" y2="68" style="stroke:#D6C9BD;stroke-width:1"></line>
+                <text x="{{ t.x }}" y="88" style="fill:#8C8077;font-size:11px;text-anchor:middle;font-family:'Geist', sans-serif">{{ t.lab }}</text>
+              </sc-for>
+              <line x1="{{ preX }}" x2="{{ preX }}" y1="22" y2="64" style="stroke:#A89A8E;stroke-width:1;stroke-dasharray:3 3"></line>
+              <text x="{{ preX }}" y="14" style="fill:#8C8077;font-size:11px;text-anchor:start;font-family:'Geist', sans-serif">{{ preLab }}</text>
+              <line x1="{{ nowX }}" x2="{{ nowX }}" y1="36" y2="64" style="stroke:#1A1410;stroke-width:1.5"></line>
+              <text x="{{ nowX }}" y="30" style="fill:#1A1410;font-size:11px;text-anchor:end;font-family:'Geist', sans-serif">{{ nowLab }}</text>
+              <sc-for list="{{ dots }}" as="d" hint-placeholder-count="3">
+                <circle cx="{{ d.x }}" cy="64" r="{{ d.r }}" style="fill:{{ d.fill }};fill-opacity:0.85;stroke:#FFFFFF;stroke-width:2;transition:all .25s"></circle>
+              </sc-for>
+              <rect x="{{ wX }}" y="55" width="12" height="12" transform="{{ wRot }}" style="fill:#F06A2A;stroke:#FFFFFF;stroke-width:2;transition:all .25s"></rect>
+              <text x="{{ wLabX }}" y="106" style="fill:#B4440F;font-size:12px;font-weight:600;text-anchor:middle;font-family:'Geist', sans-serif">pondéré {{ wTxt }}</text>
+            </svg>
+          </div>
+          <details style="border-top:1px solid #F3EAE1;padding-top:10px">
+            <summary style="cursor:pointer;font:500 13px 'Geist', sans-serif;color:#5C524A">Méthode et limites</summary>
+            <div style="font-size:12.5px;line-height:1.5;color:#8C8077;margin-top:8px">{{ s3Intro }}</div>
+          </details>
+          <button onClick="{{ askS3 }}" style="cursor:pointer;align-self:flex-start;border:1px solid #E3D6CA;background:#FFFFFF;color:#1A1410;border-radius:999px;padding:7px 14px;font:500 13px 'Geist', sans-serif;white-space:nowrap;max-width:100%" style-hover="border-color:#1A1410">Que penses-tu de mes scénarios, professeur&nbsp;?</button>
+        </div>
+      </section>

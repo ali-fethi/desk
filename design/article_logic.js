@@ -54,8 +54,8 @@ const PREC = [
 ];
 
 class Component extends DCLogic {
-  state = { D: null, err: null, open: {}, s1: { n: 5, exit: 12, mN: null, r: 10, conv: null },
-    fac: { g: false, m: false, r: false, b: false }, prec: 0, last: null,
+  state = { D: null, err: null, open: {}, s1: { n: 5, exit: 12, mN: null, r: 10, conv: null }, a1: null, a2: null, a3: null,
+    prec: 0, last: null,
     sc: [{ dg: 0, mN: null, prime: 0, w: 60 }, { dg: -3, mN: null, prime: 0, w: 25 }, { dg: 0, mN: null, prime: 1, w: 15 }],
     chatInput: "", messages: [], chatBusy: false };
 
@@ -80,8 +80,12 @@ class Component extends DCLogic {
     const wv = weighted(vals, s.sc.map(c => c.w));
     const R = D.reaction;
     const mkt = R && R.valeur_anormale_marche != null ? R.valeur_anormale_marche / 1e9 : null;
-    return { M, g, d, gNo, gRev, vals, wv, exp: vals[0] - wv, mkt, R };
+    const ibase = { e0: D.ebitda, ev0: D.ve, mult: D.ve_ebitda, m0 };
+    const idef = { n: 5, r: 0.10, exit: 12, conv: Math.round(D.conversion * 100) / 100, mN: m0 };
+    const scM = s.sc.map((c, i) => ({ nom: SCEN[i].name, dg: c.dg, dm: Math.round((c.mN - m0 * 100) * 10) / 10, prime: c.prime, w: c.w }));
+    return { M, g, d, gNo, gRev, vals, wv, exp: vals[0] - wv, mkt, R, m0, B, ibase, idef, scM };
   }
+  defaultSc(m0p) { return [{ dg: 0, mN: m0p, prime: 0, w: 60 }, { dg: -3, mN: Math.round((m0p - 3.2) * 10) / 10, prime: 0, w: 25 }, { dg: 0, mN: m0p, prime: 1, w: 15 }]; }
 
   async ask(q) {
     const s = this.state, D = s.D;
@@ -92,7 +96,7 @@ class Component extends DCLogic {
     try {
       const m = D ? this.model() : null;
       const reglages = D ? { lecture_inverse: { ...s.s1, croissance_compatible_pct: +(m.g * 100).toFixed(1), sans_flux_pct: +(m.gNo * 100).toFixed(1) },
-        facteurs_coches: Object.keys(s.fac).filter(k => s.fac[k]), scenarios: s.sc.map((c, i) => ({ nom: SCEN[i].name, ...c, valeur_mds: Math.round(m.vals[i]) })),
+        pistes_ouvertes: { multiple: s.a1, comparables: s.a2, scenarios: s.a3 }, scenarios: s.sc.map((c, i) => ({ nom: SCEN[i].name, ...c, valeur_mds: Math.round(m.vals[i]) })),
         ecart_pondere_mds: Math.round(m.exp), reaction_anormale_mds: m.mkt != null ? Math.round(m.mkt) : null, dernier_reglage: s.last } : {};
       const r = await fetch("/api/professor/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q.trim(),
         context: { snapshot: "F3", event_id: AID, mode: "copilot", register: "auto", page: { route: location.pathname, title: document.title },
@@ -123,18 +127,18 @@ class Component extends DCLogic {
       return { ...chat, expTxt: dash, expW: "0%", mktPos: "0%", mktTxt: dash, mktLabel: "Marché", expLabel: "écart selon tes réglages", expSub: s.err ? "Données indisponibles : " + s.err : "Chargement des données du Desk",
         verdict: "", px: dash, chg13: dash, chg12: dash, capTxt: dash, multTxt: dash, growthTxt: dash, ebitdaLine: "", qDate: dash, qRev: dash, qMargin: dash, reactLine: "", reactBody: "",
         legendCalc: dash, s1Sliders: [], gETxt: dash, nTxt: dash, exitTxt: dash, s1Compare: "", s1Rev: "", s1Formula: "", s1Note: "", bars: [], askS1: () => {},
-        factors: [], blocks: [], factorNotes: [], s2Fg: "#1A1410", s2Conclusion: "", s3Intro: "", scen: [], ticks: [], dots: [], preX: 0, nowX: 0, wX: 0, wRot: "", wLabX: 0, wTxt: "",
+        factorNotes: [], s2Conclusion: "", s2Method: "", comps: [], p1: [], p2: [], p3: [], e1: { on: false }, e2: { on: false }, e3: { on: false }, s3Intro: "", scen: [], ticks: [], dots: [], preX: 0, nowX: 0, wX: 0, wRot: "", wLabX: 0, wTxt: "",
         preLab: "", nowLab: "", askS3: () => {}, prec: [] };
     }
     const m = this.model(), R = m.R;
-    const set1 = (k, lab) => e => this.setState(st => ({ s1: { ...st.s1, [k]: +e.target.value }, last: lab }));
+    const set1 = (k, lab) => e => this.setState(st => ({ s1: { ...st.s1, [k]: +e.target.value }, last: lab, a1: null }));
     // ---- bandeau et bloc sombre : l'écart pondéré DÉCOULE des réglages ; ce n'est pas une valeur attribuable à Huang
     const scale = Math.max(Math.abs(m.exp), Math.abs(m.mkt || 0), 1) * 1.4;
     const ratio = m.mkt ? m.exp / Math.abs(m.mkt) : null;
-    const verdict = m.mkt == null ? `Avec tes réglages, l'écart pondéré est de ${md(m.exp)}.` :
-      `Avec tes réglages, l'écart entre la continuité et la valeur pondérée est de ${md(m.exp)}, ${ratio > 1.25 ? `${nf(ratio, 1)} fois` : ratio < 0.8 ? `moins que` : "proche de"} ce que le marché a retiré en rendement anormal les ${dayFr(R.jours[0].jour)} et ${dayFr(R.t1)} (${md(m.mkt)}). ` +
+    const verdict = m.mkt == null ? "Cet écart découle de tes réglages." :
+      `C'est ${ratio > 1.25 ? `${nf(ratio, 1)} fois` : ratio < 0.8 ? `moins que` : "à peu près"} ce que le marché a retiré en rendement anormal les ${dayFr(R.jours[0].jour)} et ${dayFr(R.t1)} (${md(m.mkt)}). ` +
       (ratio > 1.25 ? "Soit tes réglages sont plus prudents que le marché, soit il n'a pas encore intégré le risque d'exécution." : ratio < 0.8 ? "Tes réglages sont plus sereins que le marché : soit il surréagit, soit tu sous-estimes le risque." : "Tes réglages rejoignent à peu près la réaction du marché.") +
-      " Ce chiffre dépend des probabilités et hypothèses choisies : il ne mesure pas la valeur de Huang.";
+      " Il dépend des probabilités et hypothèses choisies : il ne mesure pas la valeur de Huang.";
     // ---- section 1 : lecture inverse avec les flux
     const s1Sliders = [
       { k: "n", label: "Durée de forte croissance", min: 2, max: 10, step: 1, disp: `${s.s1.n}${NB}ans` },
@@ -146,10 +150,7 @@ class Component extends DCLogic {
     const path = m.d.path, bw = 560 / path.length, top = Math.max(...path);
     const bars = path.map((v, i) => { const h = 150 * v / top; return { x: i * bw + 6, w: bw - 12, h, y: 176 - h, cx: i * bw + bw / 2, ty: 176 - h - 6,
       lab: T(i === 0 ? "aujourd'hui" : `an ${i}`), val: T(nf(v, 0)), fill: i === 0 ? "#1A1410" : i === path.length - 1 ? "#F06A2A" : "#FFB07A", tfill: i === 0 ? "#1A1410" : "#B4440F" }; });
-    // ---- section 2 : comparables décomposés (schéma, faute de données comparables dans le dossier)
-    const checked = FACTORS.filter(f => s.fac[f.key]);
-    const blocks = [...checked.map(f => ({ flex: f.flex, label: f.name, bg: "#F1E8DF", fg: "#5C524A" })),
-      { flex: checked.length === 4 ? 1.4 : 1.4 + FACTORS.filter(f => !s.fac[f.key]).reduce((a, f) => a + f.flex, 0), label: checked.length === 4 ? "Reste inexpliqué" : "« Prime Huang » supposée", bg: "#F06A2A", fg: "#FFFFFF" }];
+    // ---- section 2 : comparables chiffrés (multiples du Desk) ; les facteurs restent qualitatifs
     const NOTE = {
       g: `Un multiple paie la croissance future. Avec un EBITDA en hausse de ${pc(D.croissance_ebitda, 0)} sur un an (comptes SEC), Nvidia se paierait plus cher qu'un voisin plus lent, avec ou sans Huang.`,
       m: `À chiffre d'affaires égal, une marge d'EBITDA de ${pc(D.marge_ebitda)} produit beaucoup plus de flux. Le marché paie aussi la solidité de cette marge.`,
@@ -158,7 +159,7 @@ class Component extends DCLogic {
     };
     // ---- section 3 : scénarios valorisés par le même DCF
     const scen = s.sc.map((c, i) => {
-      const setK = (k, lab) => e => this.setState(st => ({ sc: st.sc.map((x, j) => j === i ? { ...x, [k]: +e.target.value } : x), last: `${SCEN[i].name}, ${lab.toLowerCase()}` }));
+      const setK = (k, lab) => e => this.setState(st => ({ sc: st.sc.map((x, j) => j === i ? { ...x, [k]: +e.target.value } : x), last: `${SCEN[i].name}, ${lab.toLowerCase()}`, a3: null }));
       const v = m.vals[i], dv = v - D.capitalisation, wsum = s.sc.reduce((a, x) => a + x.w, 0) || 1;
       return { name: SCEN[i].name, desc: SCEN[i].desc, dot: SCEN[i].dot, invalid: SCEN[i].invalid, wTxt: nf(100 * c.w / wsum, 0) + " %",
         line: i === 0 ? "#EADFD4" : "#F3E2D4", bg: "#FFFFFF",
@@ -168,6 +169,7 @@ class Component extends DCLogic {
           { label: "Prime de risque ajoutée au taux", min: 0, max: 5, step: 0.25, val: c.prime, disp: "+" + nf(c.prime, 2) + " pt", on: setK("prime", "prime de risque") },
           { label: "Probabilité", min: 0, max: 100, step: 5, val: c.w, disp: nf(100 * c.w / wsum, 0) + " %", on: setK("w", "probabilité") }],
         formula: `g ${nf((m.g + c.dg / 100) * 100, 1)} %, marge ${nf(c.mN, 1)} %, r ${nf(s.s1.r + c.prime, 1)} %, sortie ${nf(s.s1.exit, 1)}× ; + trésorerie nette ${md(-D.dette_nette)}`,
+        hyp: `Croissance ${sgn(c.dg, 1)} pt par an, marge d'EBITDA ${nf(c.mN, 1)}${NB}% en fin de période, prime de taux +${nf(c.prime, 2)} pt.`,
         vTxt: md(v), dTxt: Math.abs(dv) < 1 ? "= prix actuel" : (dv > 0 ? "+" : "−") + md(Math.abs(dv)), dFg: Math.abs(dv) < 1 ? "#8C8077" : dv < 0 ? "#C2361D" : "#1E8A5A" };
     });
     const cap0 = R && R.cap_t0 ? R.cap_t0 / 1e9 : D.capitalisation;
@@ -180,8 +182,45 @@ class Component extends DCLogic {
     const day12 = R && R.jours[0], day13 = R && R.jours[R.jours.length - 1];
     const reactLine = R ? `Rendement anormal du ${dayFr(R.jours[0].jour)} au ${dayFr(R.t1)} : ${pc(R.bhar_marche)} contre le S&P 500, soit ${md(m.mkt)} ; ${pc(R.bhar_secteur)} contre ${R.references.secteur}.` : "Réaction du marché indisponible.";
     const reactBody = R ? `Nvidia ${pc(R.cumul.societe)} (${pc(day12.r_societe)} le ${dayFr(day12.jour)}, ${pc(day13.r_societe)} le ${dayFr(day13.jour)}), le S&P 500 ${pc(R.cumul.marche)}, ${R.references.secteur} ${pc(R.cumul.secteur)}, depuis la clôture du ${dayFr(R.t0)} (capitalisation ${md(cap0)}).` : "";
+    // ---- pistes guidées (models.js) : une question, le réglage qu'elle applique, une explication calculée
+    const pill = (on, q, pick) => ({ q, on: pick, line: on ? "#1A1410" : "#E3D6CA", bg: on ? "#1A1410" : "#FFFFFF", fg: on ? "#FFFFFF" : "#1A1410" });
+    const E = e => e ? { on: true, d: e.demontre, i: e.implique, l: e.limite } : { on: false, d: "", i: "", l: "" };
+    const P1 = inversePistes(m.ibase, m.idef);
+    const cfg1 = { n: s.s1.n, r: s.s1.r / 100, exit: s.s1.exit, conv: s.s1.conv / 100, mN: s.s1.mN / 100 };
+    const p1 = P1.map((x, i) => pill(s.a1 === i, x.q, () => this.setState(st => {
+      if (st.a1 === i) return { a1: null, s1: { ...st.s1, n: 5, exit: 12, r: 10, conv: Math.round(D.conversion * 100) } };
+      const c = { ...m.idef, ...x.set };
+      return { a1: i, last: x.q, s1: { ...st.s1, n: c.n, exit: c.exit, r: Math.round(c.r * 1000) / 10, conv: Math.round(c.conv * 100) } };
+    })));
+    const e1 = E(s.a1 != null ? inverseExplain(m.ibase, m.idef, cfg1) : null);
+    const rows = (D.comparables || []).map(x => ({ ...x, nom: x.nom === x.nom.toUpperCase() ? x.nom.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()).replace(/ (Inc|Corp)$/, "") : x.nom.replace(/,?\s+(Inc|Corp)\.?$/, "") }));
+    if (rows[0]) rows[0].nom = "Nvidia";
+    const P2 = rows.length > 1 ? compPistes(rows) : [];
+    const p2 = P2.map((x, i) => pill(s.a2 === i, x.q, () => this.setState(st => ({ a2: st.a2 === i ? null : i, last: x.q }))));
+    const e2 = E(s.a2 != null ? compExplain(rows, P2[s.a2].set, { ebitda: D.ebitda, netDebt: D.dette_nette, cap: D.capitalisation }) : null);
+    const pairPick = s.a2 != null ? P2[s.a2].set.pair : null;
+    const comps = rows.map((x, i) => ({ nom: x.nom, mult: x.ve_ebitda ? nf(x.ve_ebitda, 1) + "×" : "—", g: x.croissance != null ? pc(x.croissance, 0) : "—",
+      m: x.marge != null ? pc(x.marge) : "—", c: x.conversion != null ? pc(x.conversion, 0) : "—", fw: i === 0 ? 600 : 400, bg: x.nom === pairPick ? "#FFF1EA" : i === 0 ? "#FFF8F3" : "#FFFFFF" }));
+    const cheaper = rows.length > 1 && rows.slice(1).every(x => x.ve_ebitda > rows[0].ve_ebitda);
+    const P3 = scenPistes(m.scM);
+    const p3 = P3.map((x, i) => pill(s.a3 === i, x.q, () => this.setState(st => {
+      const def = this.defaultSc(Math.round(D.marge_ebitda * 1000) / 10);
+      if (st.a3 === i) return { a3: null, sc: def };
+      const set = x.set, sc = def.map((c, j) => j !== set.idx ? c : { ...c, ...(set.w != null ? { w: set.w } : {}), ...(set.prime != null ? { prime: set.prime } : {}),
+        ...(set.dm != null ? { mN: Math.round((Math.round(D.marge_ebitda * 1000) / 10 + set.dm) * 10) / 10 } : {}) });
+      return { a3: i, sc, last: x.q };
+    })));
+    let e3 = E(null);
+    if (s.a3 != null) {
+      const def = this.defaultSc(Math.round(D.marge_ebitda * 1000) / 10), B0 = { ...m.M, g: m.g, netDebt: D.dette_nette };
+      const val = list => { const v = list.map(c => scenarioValue(B0, { dg: c.dg / 100, m: c.mN / 100, prime: c.prime / 100 }).equity); return { vals: v, wv: weighted(v, list.map(c => c.w)), cont: v[0] }; };
+      e3 = E(scenExplain(val(def), val(s.sc), SCEN[P3[s.a3].set.idx].name));
+    }
     return {
-      ...chat,
+      ...chat, p1, e1, p2, e2, comps, p3, e3,
+      s2Conclusion: rows.length > 1 ? (cheaper ? `Nvidia se paie moins cher que ses voisins par dollar d'EBITDA (${comps[0].mult} contre ${comps.slice(1).map(c => c.mult).join(" et ")}) : la comparaison ne fait apparaître aucune « prime Huang » à expliquer. Les multiples plus élevés des voisins reflètent leurs propres perspectives, pas un manque chez Nvidia. C'est pourquoi on passe aux scénarios.`
+        : `L'écart de multiple existe, mais la croissance et la marge l'expliquent en partie ; ce qui reste mélange l'effet d'un dirigeant, l'exécution et l'humeur du marché. C'est pourquoi on passe aux scénarios.`) : "",
+      s2Method: `Multiples calculés par le Desk au cours de clôture du ${rows[0] ? dayFr(rows[0].seance) : ""} (cours trouvés par recherche et vérifiés par citation) sur les comptes déposés à la SEC, douze mois glissants : valeur d'entreprise = capitalisation + dette nette ; EBITDA publié, non retraité ; croissance de l'EBITDA mesurée sur l'exercice précédent. Valeur implicite = multiple du pair × EBITDA de Nvidia + trésorerie nette. Les facteurs ci-dessous ne sont pas chiffrés séparément : un multiple les mêle tous.`,
       expTxt: md(m.exp), expLabel: "d'écart pondéré, selon tes réglages", expW: Math.min(100, 100 * Math.abs(m.exp) / scale) + "%", mktPos: Math.min(100, 100 * Math.abs(m.mkt || 0) / scale) + "%",
       mktLabel: R ? `Rendement anormal ${dayFr(R.jours[0].jour).replace(/\s.*/, "")}-${dayFr(R.t1)} :` : "Marché :", mktTxt: m.mkt != null ? md(m.mkt) : "n.d.",
       expSub: `soit ${pc(m.exp / D.capitalisation)} de la capitalisation ; écart entre la continuité et la valeur pondérée de tes scénarios. Réglages par défaut : choix de conception, pas une valeur de Huang.`,
@@ -197,13 +236,8 @@ class Component extends DCLogic {
       s1Formula: `flux ${nf(m.d.pvFlows, 0)} + sortie ${nf(m.d.pvExit, 0)} = VE ${nf(D.ve, 0)}`,
       s1Note: `Ce que le calcul mesure : la croissance de l'EBITDA qui rend la valeur actuelle des flux disponibles (${nf(s.s1.conv, 0)} % de l'EBITDA) et de la valeur de sortie égale à la valeur d'entreprise. Ce n'est pas la croissance « exigée par le marché » : le marché fixe le prix, pas ces hypothèses. Le calcul ignore les rachats d'actions et suppose que la conversion en trésorerie reste celle des douze derniers mois.`,
       bars, askS1: () => this.ask("Ces hypothèses sont-elles réalistes ?"),
-      factors: FACTORS.map(f => ({ name: f.name, icon: s.fac[f.key] ? "✓" : "+", line: s.fac[f.key] ? "#1A1410" : "#E3D6CA", bg: s.fac[f.key] ? "#1A1410" : "#FFFFFF",
-        fg: s.fac[f.key] ? "#FFFFFF" : "#1A1410", on: () => this.setState(st => ({ fac: { ...st.fac, [f.key]: !st.fac[f.key] }, last: "facteur " + f.name.toLowerCase() })) })),
-      blocks, factorNotes: checked.map(f => ({ name: f.name, text: NOTE[f.key] })),
-      s2Fg: checked.length === 4 ? "#B4440F" : "#1A1410",
-      s2Conclusion: checked.length === 4 ? "Même une fois tout expliqué, le reste mélange l'effet Huang, la qualité de l'exécution et l'humeur du marché. Une comparaison ne peut pas isoler la valeur d'un homme : c'est pourquoi on passe aux scénarios."
-        : checked.length ? "Chaque facteur coché sort de l'écart une part que le dirigeant n'explique pas. Coche les autres." : "Coche un facteur pour voir quelle part de l'écart il explique.",
-      s3Intro: `Chaque valeur = flux disponibles actualisés sur ${s.s1.n} ans + valeur de sortie (même méthode qu'en 1), plus la trésorerie nette de ${md(-D.dette_nette)}. La croissance et la marge portent l'exécution ; la prime ajoutée au taux porte l'incertitude ; le multiple de sortie, réglé en 1, est commun aux trois : aucun risque n'est compté deux fois, car le multiple d'aujourd'hui contient déjà la croissance attendue. Continuité = la croissance compatible avec le prix actuel. Probabilités et réglages par défaut : choix de conception, à régler toi-même.`,
+      factorNotes: FACTORS.map(f => ({ name: f.name, text: NOTE[f.key] })),
+      s3Intro: `Chaque valeur = flux disponibles actualisés sur ${s.s1.n} ans + valeur de sortie (même méthode qu'en 1), plus la trésorerie nette de ${md(-D.dette_nette)}. La croissance et la marge portent l'exécution ; la prime ajoutée au taux porte l'incertitude ; le multiple de sortie, réglé en 1, est commun aux trois : aucun risque n'est compté deux fois, car le multiple d'aujourd'hui contient déjà la croissance attendue. Continuité = la croissance compatible avec le prix actuel. Probabilités et écarts par défaut : hypothèses de la rédaction. L'écart pondéré qui en découle n'est pas une valeur attribuable à Huang.`,
       scen, ticks, preX: X(cap0), nowX: X(D.capitalisation), preLab: T(R ? `avant le ${dayFr(R.jours[0].jour)}` : ""), nowLab: T(`aujourd'hui ${nf(D.capitalisation, 0)}`),
       dots: m.vals.map((v, i) => ({ x: X(v), r: 5 + 12 * s.sc[i].w / wsum, fill: SCEN[i].dot })),
       wX: X(m.wv) - 6, wRot: `rotate(45 ${X(m.wv)} 61)`, wLabX: X(m.wv), wTxt: T(md(m.wv)),
