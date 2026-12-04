@@ -46,7 +46,7 @@ def meta():
 
 
 def limits():
-    p = ROOT / "LIMITES.md"
+    p = ROOT / "docs" / "LIMITES.md"
     if not p.exists():
         return []
     return [l[2:].strip() for l in p.read_text().splitlines() if l.startswith("- ")]

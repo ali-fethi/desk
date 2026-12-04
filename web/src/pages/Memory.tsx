@@ -79,7 +79,7 @@ export function Limits() {
   return (
     <div className="page" style={{ maxWidth: 860 }}>
       <h1>Limites du prototype</h1>
-      <p className="muted small">Ce qui n'est pas fait, ce qui est approximé, ce qui reste à valider (copie de LIMITES.md).</p>
+      <p className="muted small">Ce qui n'est pas fait, ce qui est approximé, ce qui reste à valider (copie de docs/LIMITES.md).</p>
       <ul>{meta?.limits.map((l, i) => <li key={i} className="small" style={{ marginBottom: 4 }}>{l}</li>)}</ul>
     </div>
   )

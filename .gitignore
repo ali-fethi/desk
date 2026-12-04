@@ -24,3 +24,6 @@ refs/financial-services/
 
 # base veille vide créée à la racine de data/
 data/veille.db
+
+# configuration locale de Claude Code
+.claude/
