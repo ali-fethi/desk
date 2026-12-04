@@ -21,3 +21,6 @@ data/veille/
 cours/*.pdf
 cours/index.db
 refs/financial-services/
+
+# base veille vide créée à la racine de data/
+data/veille.db
